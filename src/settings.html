@@ -1,0 +1,64 @@
+<header><h1>Innstillinger</h1><p class=dim>Alt endres med en gang. Du kan alltid gå tilbake til standard.</p></header>
+<div class=cols><nav id=nav aria-label=Kapitler></nav><div id=body>
+
+<section id=utseende><h2>Utseende</h2>
+<div class=row><div><b>Tema</b></div><div class=seg data-seg=mode><button value=auto>Følg Windows</button><button value=light>Lyst</button><button value=dark>Mørkt</button></div></div>
+<div class="row top"><div><b>Farger</b><small>Velg et ferdig sett, eller lag ditt eget under.</small></div><div id=presets class=presets></div></div>
+<div class=row><div><b>Egen grunnfarge</b><small>Resten av fargene tilpasses så teksten alltid kan leses.</small></div><div class=pick><input type=color data-color=base aria-label=Grunnfarge><button class=plain data-reset=base>Standard</button></div></div>
+<div class=row><div><b>Uthevingsfarge</b></div><div class=pick><input type=color data-color=accent aria-label=Uthevingsfarge><button class=plain data-reset=accent>Standard</button></div></div>
+<div class=row><div><b>Størrelse</b></div><div class=seg data-seg=density><button value=0>Kompakt</button><button value=1>Normal</button><button value=2>Romslig</button></div></div>
+</section>
+
+<section id=faner><h2>Faner</h2>
+<div class=row><div><b>Plassering</b></div><div class=seg data-seg=side_tabs><button value=false>Øverst</button><button value=true>På siden</button></div></div>
+<div class=row data-if=side_tabs><div><b>Bredde på sidefeltet</b><small>Helt til venstre viser bare ikoner. Du kan også dra i kanten av feltet.</small></div><input type=range min=56 max=400 step=4 data-range=side_width aria-label="Bredde på sidefeltet"></div>
+<div class=row data-unless=side_tabs><div><b>Største bredde på en fane</b></div><input type=range min=90 max=360 step=5 data-range=tab_width aria-label="Fanebredde"></div>
+<div class=row><div><b>Lukk ned ubrukte faner</b><small>Frigjør minne. Fanen blir stående og lastes på nytt når du åpner den.</small></div><select data-num=sleep_minutes><option value=5>Etter 5 minutter<option value=15>Etter 15 minutter<option value=30>Etter 30 minutter<option value=60>Etter en time<option value=0>Aldri</select></div>
+<label class=row><div><b>Åpne fanene fra sist når Nattugle starter</b></div><input type=checkbox data-bool=restore></label>
+</section>
+
+<section id=verktoylinje><h2>Verktøylinje</h2>
+<p class=dim>Dra knappene i den rekkefølgen du vil ha, eller bruk pilene. Slå av dem du ikke trenger.</p>
+<ul id=tools class=tools></ul>
+<div class=row><div><b>Bokmerkelinje</b></div><div class=seg data-seg=marks_bar><button value=never>Aldri</button><button value=start>På startsiden</button><button value=always>Alltid</button></div></div>
+<label class=row><div><b>Vis hele adressen</b><small>Ellers vises den uten https:// og www. til du klikker i feltet.</small></div><input type=checkbox data-bool=full_url></label>
+</section>
+
+<section id=start><h2>Startside og søk</h2>
+<div class=row><div><b>Startside</b><small>La feltet stå tomt for å bruke Nattugles egen.</small></div><input type=text data-text=home placeholder="Nattugles startside" aria-label=Startside></div>
+<label class=row><div><b>Bruk startsiden også i nye faner</b></div><input type=checkbox data-bool=newtab_home></label>
+<label class=row><div><b>Klokke</b></div><input type=checkbox data-bool=start_clock></label>
+<label class=row><div><b>Antall blokkerte annonser</b></div><input type=checkbox data-bool=start_count></label>
+<label class=row><div><b>Bokmerker</b></div><input type=checkbox data-bool=start_marks></label>
+<div class=row><div><b>Bakgrunnsbilde</b><small>Bildet blir på denne PC-en.</small></div><div class=pick><input type=file id=img accept="image/*" hidden><button id=pickimg>Velg bilde …</button><button class=plain id=noimg>Fjern</button></div></div>
+<div class=row><div><b>Søkemotor</b></div><select id=search></select></div>
+<div class=row id=customsearch><div><b>Adressen til egen søkemotor</b><small>Skriv %s der søkeordet skal stå.</small></div><input type=text data-text=search_custom placeholder="https://eksempel.no/søk?q=%s" aria-label="Egen søkemotor"></div>
+<label class=row><div><b>Forslag i adressefeltet</b><small>Kommer bare fra dine egne bokmerker og din historikk.</small></div><input type=checkbox data-bool=suggest></label>
+</section>
+
+<section id=blokkering><h2>Blokkering</h2>
+<div id=lists></div>
+<label class=row><div><b>Stopp vinduer som åpner seg selv</b></div><input type=checkbox data-bool=block_popups></label>
+<div class=stack><b>Nettsteder uten blokkering</b><div id=allow></div><form id=addallow class=pick><input type=text placeholder=eksempel.no aria-label="Nettsted uten blokkering"><button>Legg til</button></form></div>
+<div class=stack><b>Egne regler</b><small>Én per linje, samme skrivemåte som i uBlock Origin. Elementer du skjuler på en side, havner også her.</small><textarea id=mine rows=7 spellcheck=false placeholder="||reklame.eksempel.no^&#10;eksempel.no##.reklameboks" aria-label="Egne regler"></textarea><div><button id=savemine>Lagre reglene</button> <span id=minestate class=dim role=status></span></div></div>
+</section>
+
+<section id=personvern><h2>Personvern</h2>
+<label class=row><div><b>Prøv alltid HTTPS først</b></div><input type=checkbox data-bool=https_first></label>
+<label class=row><div><b>Fjern sporingskoder fra lenker</b><small>For eksempel utm_source og fbclid.</small></div><input type=checkbox data-bool=clean_links></label>
+<label class=row><div><b>Be nettsteder om ikke å selge data om deg</b><small>Sender Global Privacy Control.</small></div><input type=checkbox data-bool=gpc></label>
+<label class=row><div><b>Strengt sporingsvern</b><small>Slå av hvis innlogging på tvers av nettsteder ikke virker.</small></div><input type=checkbox data-bool=strict></label>
+<label class=row><div><b>Varsle om svindelsider</b><small>Microsoft SmartScreen. Adresser kan bli sendt til Microsoft.</small></div><input type=checkbox data-bool=smartscreen></label>
+<label class=row><div><b>Tilby å lagre passord</b></div><input type=checkbox data-bool=save_passwords></label>
+<label class=row><div><b>Slett nettleserdata når Nattugle lukkes</b><small>Du blir logget ut overalt. Bokmerkene beholdes.</small></div><input type=checkbox data-bool=clear_on_exit></label>
+</section>
+
+<section id=hurtigtaster><h2>Hurtigtaster</h2>
+<p class=dim>Klikk på en tast og trykk den nye kombinasjonen. Esc avbryter, Delete fjerner tasten.</p>
+<div id=keys></div>
+</section>
+
+<section id=nullstill><h2>Tilbake til standard</h2>
+<div class=row><div><b>Nullstill innstillingene</b><small>Bokmerker, historikk, egne regler og unntak beholdes.</small></div><button class=plain id=reset>Nullstill …</button></div>
+</section>
+</div></div>
