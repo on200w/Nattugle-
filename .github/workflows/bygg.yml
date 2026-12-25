@@ -31,6 +31,9 @@ jobs:
       - run: npm run dist
       - run: node tests/installert.mjs
         env: { SHOTS: bilder }
+      - run: node tests/minne.mjs
+        continue-on-error: true
+        env: { SHOTS: bilder }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: bilder, path: bilder }
