@@ -1,6 +1,7 @@
 (() => {
+  const port = window['__NATTUGLE_PORT__'];
+  delete window['__NATTUGLE_PORT__'];
   if (window.__nattuglePick) return window.__nattuglePick();
-  const port = window.chrome.webview;
   const host = document.createElement('div');
   host.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
   const root = host.attachShadow({ mode: 'closed' });
@@ -45,21 +46,21 @@
     const sel = selector(cur), style = document.createElement('style');
     style.textContent = sel + '{display:none!important}';
     document.documentElement.append(style);
-    port.postMessage({ t: 'pick', sel });
+    port.post({ t: 'pick', sel });
     stop();
     text.textContent = 'Skjult. Regelen ligger i innstillingene.';
     btn.textContent = 'Angre';
-    btn.onclick = () => { style.remove(); port.postMessage({ t: 'unpick' }); done(); };
+    btn.onclick = () => { style.remove(); port.post({ t: 'unpick' }); done(); };
     setTimeout(done, 7000);
   };
   const key = (e) => {
-    if (e.key === 'Escape') { swallow(e); done(); port.postMessage({ t: 'pick', sel: '' }); }
+    if (e.key === 'Escape') { swallow(e); done(); port.post({ t: 'pick', sel: '' }); }
     if (e.key === 'ArrowUp' && cur && ok(cur.parentElement)) { swallow(e); cur = cur.parentElement; show(); }
   };
   const events = [['mousemove', move], ['mousedown', swallow], ['mouseup', swallow], ['pointerdown', swallow], ['click', click], ['keydown', key]];
   const stop = () => { box.hidden = true; events.forEach(([n, f]) => window.removeEventListener(n, f, true)); delete window.__nattuglePick; };
   const done = () => { stop(); host.remove(); };
-  window.__nattuglePick = () => { done(); port.postMessage({ t: 'pick', sel: '' }); };
+  window.__nattuglePick = () => { done(); port.post({ t: 'pick', sel: '' }); };
   events.forEach(([n, f]) => window.addEventListener(n, f, true));
   text.textContent = 'Klikk på det du vil skjule. Pil opp velger et større område.';
   btn.textContent = 'Avbryt';

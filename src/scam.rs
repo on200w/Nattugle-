@@ -1,13 +1,12 @@
 //! Svindelvern: kjente svindeladresser, og adresser som etterligner kjente merker.
 //! Listen lagres som sorterte 64-bits tall, så over hundre tusen adresser bare tar rundt 1 MB.
-use std::{fs, path::Path};
 
 fn hash(s: &str) -> u64 {
     s.bytes().fold(0xcbf29ce484222325, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
 }
 
 /// Plukker vertsnavnene ut av regler på formen `||navn^`.
-pub fn build(texts: &[String], out: &Path) -> std::io::Result<()> {
+pub fn build(texts: &[String]) -> Vec<u8> {
     let mut v: Vec<u64> = texts
         .iter()
         .flat_map(|t| t.lines())
@@ -17,17 +16,18 @@ pub fn build(texts: &[String], out: &Path) -> std::io::Result<()> {
         .collect();
     v.sort_unstable();
     v.dedup();
-    let tmp = out.with_extension("tmp");
-    fs::write(&tmp, v.iter().flat_map(|h| h.to_le_bytes()).collect::<Vec<u8>>())?;
-    fs::rename(tmp, out)
+    v.iter().flat_map(|h| h.to_le_bytes()).collect()
 }
 
 pub struct ScamList(Vec<u64>);
 
 impl ScamList {
-    pub fn load(path: &Path) -> Option<ScamList> {
-        let b = fs::read(path).ok()?;
-        Some(ScamList(b.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect()))
+    pub fn load(b: &[u8]) -> ScamList {
+        ScamList(b.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 
     /// Står adressen, eller et domene over den, på listen?
@@ -152,11 +152,16 @@ fn one_off(a: &str, b: &str) -> bool {
         || x.len() > 1 && y.len() > 1 && x[0] == y[1] && x[1] == y[0] && x[2..] == y[2..]
 }
 
+/// Adressene til kjente merker, som BankID og Vipps. De brukes ofte inne i andre nettsteder.
+pub fn is_official(root: &str) -> bool {
+    BRANDS.iter().any(|b| b.official.contains(&root))
+}
+
 /// Merket adressen utgir seg for å være, hvis den ligner uten å tilhøre det.
 pub fn impersonates(host: &str) -> Option<&'static Brand> {
     let host = host.trim_end_matches('.').to_lowercase();
     let root = root(&host).to_string();
-    if BRANDS.iter().any(|b| b.official.contains(&root.as_str())) {
+    if is_official(&root) {
         return None;
     }
     let (label, tld) = root.split_once('.')?;
@@ -196,7 +201,8 @@ const RISKY: &[&str] = &[
 ];
 const HARMLESS: &[&str] = &["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "jpg", "jpeg", "png", "gif", "txt", "mp3", "mp4", "zip", "csv"];
 
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum FileRisk {
     None,
     Program,
@@ -244,12 +250,9 @@ mod tests {
 
     #[test]
     fn list_and_root() {
-        let p = std::env::temp_dir().join(format!("nattugle-scam-{}", std::process::id()));
-        build(&["! x\n||ond.no^\n||a.b.com^\n||c.no/sti^".into()], &p).unwrap();
-        let l = ScamList::load(&p).unwrap();
+        let l = ScamList::load(&build(&["! x\n||ond.no^\n||a.b.com^\n||c.no/sti^".into()]));
         assert!(l.contains("ond.no") && l.contains("www.ond.no") && l.contains("a.b.com"));
         assert!(!l.contains("b.com") && !l.contains("tond.no") && !l.contains("no") && !l.contains("c.no"));
-        fs::remove_file(p).unwrap();
         assert_eq!((root("nettbank.dnb.no"), root("a.b.co.uk"), root("localhost")), ("dnb.no", "b.co.uk", "localhost"));
     }
 

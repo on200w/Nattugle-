@@ -1,6 +1,6 @@
-//! Innstillinger, bokmerker, historikk og økt. Alt ligger lokalt i JSON-filer.
+//! Innstillinger, bokmerker, historikk og økt. Alt ligger lokalt i JSON-filer, som leses og skrives av app/main.js.
 use serde::{Deserialize, Serialize};
-use std::{collections::{BTreeMap, BTreeSet}, fs, path::PathBuf};
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -48,8 +48,6 @@ pub struct Settings {
     pub https_first: bool,
     pub gpc: bool,
     pub strict: bool,
-    pub smartscreen: bool,
-    pub save_passwords: bool,
     pub clear_on_exit: bool,
     pub scam_guard: bool,
     pub check_downloads: bool,
@@ -110,8 +108,6 @@ impl Default for Settings {
             https_first: true,
             gpc: true,
             strict: true,
-            smartscreen: true,
-            save_passwords: true,
             clear_on_exit: false,
             scam_guard: true,
             check_downloads: true,
@@ -229,7 +225,6 @@ pub struct Session {
 }
 
 pub struct Store {
-    pub dir: PathBuf,
     pub settings: Settings,
     pub bookmarks: Vec<Page>,
     pub history: Vec<Page>,
@@ -238,70 +233,54 @@ pub struct Store {
 
 const MAX_HISTORY: usize = 3000;
 
-fn read<T: for<'a> Deserialize<'a> + Default>(p: PathBuf) -> T {
-    fs::read(p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+fn read<T: for<'a> Deserialize<'a> + Default>(text: &str) -> T {
+    serde_json::from_str(text).unwrap_or_default()
 }
 
-/// Flytter dataene fra et tidligere navn. Er mappen i bruk, kopieres det som lar seg kopiere.
-pub fn migrate(old: &std::path::Path, new: &std::path::Path) {
-    if new.join("settings.json").exists() || new.join("session.json").exists() || !old.exists() {
-        return;
-    }
-    let _ = fs::remove_dir(new); // bare hvis den er tom
-    if fs::rename(old, new).is_err() {
-        let _ = fs::create_dir_all(new);
-        for f in ["settings.json", "bookmarks.json", "history.json", "session.json"] {
-            let _ = fs::copy(old.join(f), new.join(f));
+/// Øktfilen, også fra versjoner der startsiden hadde en annen adresse.
+pub fn session(text: &str) -> Session {
+    let mut s: Session = read(text);
+    for t in &mut s.tabs {
+        for old in ["https://vern.localhost/", "https://nattugle.localhost/"] {
+            if let Some(rest) = t.url.strip_prefix(old) {
+                t.url = format!("{}{rest}", crate::pages::ORIGIN);
+            }
         }
     }
-    let session = new.join("session.json");
-    if let Ok(s) = fs::read_to_string(&session) {
-        let _ = fs::write(session, s.replace("https://vern.localhost/", crate::pages::ORIGIN));
-    }
+    s
 }
 
 impl Store {
-    pub fn open(dir: PathBuf) -> Store {
-        let _ = fs::create_dir_all(&dir);
-        let mut settings: Settings = read(dir.join("settings.json"));
+    pub fn open(settings: &str, bookmarks: &str, history: &str) -> Store {
+        let mut settings: Settings = read(settings);
         settings.tidy();
-        Store {
-            settings,
-            bookmarks: read(dir.join("bookmarks.json")),
-            history: read(dir.join("history.json")),
-            dir,
-            dirty: false,
-        }
-    }
-
-    fn write<T: Serialize>(&self, name: &str, v: &T) {
-        // Skriv ved siden av og bytt navn, så en krasj aldri gir en halv fil.
-        let tmp = self.dir.join(format!("{name}.tmp"));
-        if let Ok(b) = serde_json::to_vec(v) {
-            if fs::write(&tmp, b).is_ok() {
-                let _ = fs::rename(tmp, self.dir.join(name));
-            }
-        }
+        Store { settings, bookmarks: read(bookmarks), history: read(history), dirty: false }
     }
 
     pub fn touch(&mut self) {
         self.dirty = true;
     }
 
-    pub fn save(&mut self) {
-        if std::mem::take(&mut self.dirty) {
-            self.write("settings.json", &self.settings);
-            self.write("bookmarks.json", &self.bookmarks);
-            self.write("history.json", &self.history);
-        }
+    /// Filene som må skrives, hvis noe er endret.
+    pub fn save(&mut self) -> Option<serde_json::Value> {
+        std::mem::take(&mut self.dirty).then(|| serde_json::json!({
+            "settings.json": self.settings, "bookmarks.json": self.bookmarks, "history.json": self.history,
+        }))
     }
 
-    pub fn load_session(&self) -> Session {
-        read(self.dir.join("session.json"))
-    }
-
-    pub fn save_session(&self, s: &Session) {
-        self.write("session.json", s);
+    /// Standardinnstillinger. Brukerens egne lister og tellere beholdes.
+    pub fn reset(&mut self) {
+        let s = &mut self.settings;
+        let old = std::mem::take(s);
+        s.my_filters = old.my_filters;
+        s.allow = old.allow;
+        s.keep = old.keep;
+        s.not_keep = old.not_keep;
+        s.logins = old.logins;
+        s.fingerprint_off = old.fingerprint_off;
+        s.total_blocked = old.total_blocked;
+        s.window = old.window;
+        self.dirty = true;
     }
 
     pub fn visit(&mut self, url: &str, title: &str, time: u64) {
@@ -497,22 +476,17 @@ mod tests {
     }
 
     #[test]
-    fn moves_data_from_old_name() {
-        let d = std::env::temp_dir().join(format!("nattugle-flytt-{}", std::process::id()));
-        fs::create_dir_all(d.join("Vern")).unwrap();
-        fs::write(d.join("Vern/session.json"), r#"{"tabs":[{"url":"https://vern.localhost/start","title":""}],"active":0}"#).unwrap();
-        fs::write(d.join("Vern/bookmarks.json"), r#"[{"url":"https://a.no/","title":"A"}]"#).unwrap();
-        migrate(&d.join("Vern"), &d.join("Nattugle"));
-        let s = Store::open(d.join("Nattugle"));
-        assert!(s.is_bookmarked("https://a.no/") && !d.join("Vern").exists());
-        assert_eq!(s.load_session().tabs[0].url, crate::pages::START);
-        fs::remove_dir_all(d).unwrap();
+    fn reads_older_files() {
+        let s = session(r#"{"tabs":[{"url":"https://vern.localhost/start","title":""},{"url":"https://nattugle.localhost/settings","title":""}],"active":0}"#);
+        assert_eq!((s.tabs[0].url.as_str(), s.tabs[1].url.as_str()), (crate::pages::START, crate::pages::SETTINGS));
+        assert!(session("{ødelagt").tabs.is_empty());
+        let s = Store::open(r##"{"smartscreen":true,"accent":"#ff0000"}"##, "[]", "");
+        assert_eq!(s.settings.accent, "#ff0000");
     }
 
     #[test]
     fn completion_and_bookmarks() {
-        let d = std::env::temp_dir().join(format!("nattugle-store-{}", std::process::id()));
-        let mut s = Store::open(d.clone());
+        let mut s = Store::open("", "", "");
         s.visit("https://www.nrk.no/sport/ski", "Ski", 1);
         assert_eq!(s.complete("nr").as_deref(), Some("nrk.no"));
         assert_eq!(s.complete("nrk.no/sp").as_deref(), Some("nrk.no/sport/ski"));
@@ -523,11 +497,12 @@ mod tests {
         assert_eq!(s.suggest("ski nrk", 5).len(), 1);
         s.history.pop();
         s.toggle_bookmark("https://a.no/", "A");
-        s.save();
-        let mut s = Store::open(d.clone());
+        let f = s.save().unwrap();
+        assert!(s.save().is_none());
+        let text = |k: &str| f[k].to_string();
+        let mut s = Store::open(&text("settings.json"), &text("bookmarks.json"), &text("history.json"));
         assert!(s.is_bookmarked("https://a.no/") && s.history.len() == 1);
         s.toggle_bookmark("https://a.no/", "A");
         assert!(!s.is_bookmarked("https://a.no/"));
-        fs::remove_dir_all(d).unwrap();
     }
 }

@@ -1,7 +1,7 @@
-((cfg) => {
+((cfg, conn) => {
   'use strict';
   const top = window === window.top;
-  const port = top && window.chrome && window.chrome.webview;
+  const port = top && conn;
   if (cfg.gpc) try { Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true, configurable: true }); } catch {}
 
   // Stilark
@@ -105,23 +105,22 @@
   const generic = cfg.generic && port;
   const ask = () => {
     if (!generic || !(classes.length || ids.length)) return;
-    port.postMessage({ t: 'css', classes: classes.splice(0, 3000), ids: ids.splice(0, 3000) });
+    port.post({ t: 'css', classes: classes.splice(0, 3000), ids: ids.splice(0, 3000) });
     if (classes.length || ids.length) setTimeout(ask, 50);
   };
   if (port) {
     const collapse = (url) => {
       for (const e of document.querySelectorAll('iframe,img')) if (e.src === url) e.style.setProperty('display', 'none', 'important');
     };
-    port.addEventListener('message', (m) => {
-      if (!m.data) return;
-      if (m.data.t === 'css') addCss(m.data.css);
+    port.on((m) => {
+      if (m.t === 'css') addCss(m.css);
       // Skjul tomrommet etter en blokkert ramme eller et blokkert bilde.
-      if (m.data.t === 'gone') { collapse(m.data.url); setTimeout(collapse, 700, m.data.url); }
+      if (m.t === 'gone') { collapse(m.url); setTimeout(collapse, 700, m.url); }
     });
     let dirty = false;
-    addEventListener('input', (e) => { if (e.isTrusted && !dirty) { dirty = true; port.postMessage({ t: 'dirty' }); } }, true);
+    addEventListener('input', (e) => { if (e.isTrusted && !dirty) { dirty = true; port.post({ t: 'dirty' }); } }, true);
     let login = false;
-    addEventListener('input', (e) => { if (e.isTrusted && !login && e.target.type === 'password') { login = true; port.postMessage({ t: 'login' }); } }, true);
+    addEventListener('input', (e) => { if (e.isTrusted && !login && e.target.type === 'password') { login = true; port.post({ t: 'login' }); } }, true);
   }
 
   let pending = new Set(), timer = 0;

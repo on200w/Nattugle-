@@ -5,7 +5,7 @@ use adblock::{
     resources::{InMemoryResourceStorage, PermissionMask, Resource},
     Engine,
 };
-use std::{collections::{BTreeSet, HashSet}, fs, io::Read, path::Path};
+use std::collections::{BTreeSet, HashSet};
 
 pub struct List {
     pub file: &'static str,
@@ -16,7 +16,6 @@ pub struct List {
     pub trusted: bool,
     /// Bare vertsnavn til svindelvernet, ikke vanlige filterregler.
     pub scam: bool,
-    bundled: &'static [u8],
 }
 
 /// Hva som skal legges inn på en side i tillegg til filtrene.
@@ -32,10 +31,10 @@ pub struct Extras {
 
 macro_rules! list {
     (scam $file:literal, $url:literal) => {
-        List { file: $file, name: "", url: $url, trusted: false, scam: true, bundled: include_bytes!(concat!("../assets/lists/", $file, ".gz")) }
+        List { file: $file, name: "", url: $url, trusted: false, scam: true }
     };
     ($file:literal, $name:literal, $url:literal, $trusted:literal) => {
-        List { file: $file, name: $name, url: $url, trusted: $trusted, scam: false, bundled: include_bytes!(concat!("../assets/lists/", $file, ".gz")) }
+        List { file: $file, name: $name, url: $url, trusted: $trusted, scam: false }
     };
 }
 
@@ -54,46 +53,42 @@ pub static LISTS: &[List] = &[
     list!(scam "scam-threats.txt", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.mini.txt"),
 ];
 
+/// Byttes ut med et tilfeldig navn i app/preload.js. Der henter skriptet forbindelsen til nettleseren,
+/// og sletter den før siden får kjøre noe selv.
+pub const KEY: &str = "\"__NATTUGLE_PORT__\"";
+
 const TRUSTED: PermissionMask = PermissionMask::from_bits(1);
 
-pub fn bundled_text(l: &List) -> String {
-    let mut s = String::new();
-    let _ = flate2::read::GzDecoder::new(l.bundled).read_to_string(&mut s);
-    s
-}
-
-/// En nedlastet liste brukes bare hvis den ser ut som en filterliste og ikke er mistenkelig kort.
-pub fn looks_valid(text: &str, bundled_len: usize) -> bool {
-    let head = text.trim_start_matches('\u{feff}').trim_start();
-    (head.starts_with('!') || head.starts_with('[')) && text.len() > bundled_len / 3
-}
-
-/// Bygger motoren fra listene og skriver den ferdig serialisert. Kjøres i en egen, kortlevd prosess
+/// Bygger filtermotoren ferdig serialisert. Kjøres i en egen, kortlevd prosess
 /// slik at minnet byggingen trenger, aldri blir liggende i nettleseren.
-pub fn build(list_dir: &Path, out: &Path, scam_out: &Path, off: &BTreeSet<String>, mine: &str) -> std::io::Result<()> {
-    let mut set = FilterSet::new(false);
-    let mut scam = vec![];
-    for l in LISTS.iter().filter(|l| l.name.is_empty() || !off.contains(l.file)) {
-        let bundled = bundled_text(l);
-        let text = fs::read(list_dir.join(l.file))
-            .ok()
-            .map(|b| String::from_utf8_lossy(&b).into_owned())
-            .filter(|t| looks_valid(t, bundled.len()))
-            .unwrap_or(bundled);
+pub struct Builder {
+    set: FilterSet,
+    scam: Vec<String>,
+}
+
+impl Builder {
+    pub fn new() -> Builder {
+        Builder { set: FilterSet::new(false), scam: vec![] }
+    }
+
+    pub fn wants(l: &List, off: &BTreeSet<String>) -> bool {
+        l.name.is_empty() || !off.contains(l.file)
+    }
+
+    pub fn add(&mut self, l: &List, text: String) {
         if l.scam {
-            scam.push(text);
-            continue;
+            return self.scam.push(text);
         }
         let permissions = if l.trusted { TRUSTED } else { PermissionMask::default() };
-        set.add_filter_list(text, ParseOptions { permissions, ..Default::default() });
+        self.set.add_filter_list(text, ParseOptions { permissions, ..Default::default() });
     }
-    crate::scam::build(&scam, scam_out)?;
-    drop(scam);
-    set.add_filter_list(mine.to_string(), ParseOptions::default());
-    let data = Engine::new_with_filter_set(set).serialize();
-    let tmp = out.with_extension("tmp");
-    fs::write(&tmp, data)?;
-    fs::rename(tmp, out)
+
+    /// Gir filtermotoren og svindellisten.
+    pub fn finish(mut self, mine: &str) -> (Vec<u8>, Vec<u8>) {
+        let scam = crate::scam::build(&self.scam);
+        self.set.add_filter_list(mine.to_string(), ParseOptions::default());
+        (Engine::new_with_filter_set(self.set).serialize(), scam)
+    }
 }
 
 pub struct Blocker {
@@ -103,14 +98,14 @@ pub struct Blocker {
 pub enum Verdict {
     Allow,
     Block,
-    /// Ufarlig erstatning: MIME-type og innhold.
-    Replace(String, Vec<u8>),
+    /// Ufarlig erstatning som data-adresse.
+    Replace(String),
 }
 
 impl Blocker {
-    pub fn load(path: &Path) -> Option<Blocker> {
+    pub fn load(data: &[u8]) -> Option<Blocker> {
         let mut engine = Engine::default();
-        engine.deserialize(&fs::read(path).ok()?).ok()?;
+        engine.deserialize(data).ok()?;
         let res: Vec<Resource> = serde_json::from_slice(include_bytes!("../assets/resources.json")).ok()?;
         engine.use_resource_storage(InMemoryResourceStorage::from_resources(res));
         Some(Blocker { engine })
@@ -122,7 +117,7 @@ impl Blocker {
         if !r.should_block() {
             return Verdict::Allow;
         }
-        r.redirect.as_deref().and_then(parse_data_url).map(|(m, b)| Verdict::Replace(m, b)).unwrap_or(Verdict::Block)
+        r.redirect.filter(|u| u.starts_with("data:")).map(Verdict::Replace).unwrap_or(Verdict::Block)
     }
 
     /// Adressen uten sporingsparametere, hvis noe ble fjernet.
@@ -156,7 +151,8 @@ impl Blocker {
             last += include_str!("sponsor.js");
         }
         format!(
-            "(()=>{{if(location.hostname!=={host})return;\n{first}{core}\n({{css:{css},proc:{proc},generic:{generic},gpc:{gpc}}});\n(()=>{{{script}\n}})();\n{last}\n}})();",
+            "(()=>{{const port=window[{key}];delete window[{key}];if(location.hostname!=={host})return;\n{first}{core}\n({{css:{css},proc:{proc},generic:{generic},gpc:{gpc}}},port);\n(()=>{{{script}\n}})();\n{last}\n}})();",
+            key = KEY,
             host = js(host.into()),
             core = include_str!("inject.js").trim_end().trim_end_matches(';'),
             css = js(css.into()),
@@ -178,28 +174,28 @@ impl Blocker {
     }
 }
 
-fn parse_data_url(u: &str) -> Option<(String, Vec<u8>)> {
-    use base64::Engine as _;
-    let (mime, data) = u.strip_prefix("data:")?.split_once(";base64,")?;
-    Some((mime.to_string(), base64::engine::general_purpose::STANDARD.decode(data).ok()?))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    pub fn bundled(l: &List) -> String {
+        let mut s = String::new();
+        let data = std::fs::read(format!("assets/lists/{}.gz", l.file)).unwrap();
+        std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&data[..]), &mut s).unwrap();
+        s
+    }
+
     fn blocker() -> Blocker {
-        // Hver test bygger i sin egen fil, siden testene kjører samtidig.
-        let id = format!("{:?}", std::thread::current().id()).replace(['(', ')'], "");
-        let d = std::env::temp_dir().join(format!("nattugle-{}-{id}", std::process::id()));
-        fs::create_dir_all(&d).unwrap();
-        build(&d, &d.join("e.dat"), &d.join("s.dat"), &BTreeSet::new(), "||min-regel.test^\nskjul.test##.boks").unwrap();
-        eprintln!("engine.dat: {} kB", fs::metadata(d.join("e.dat")).unwrap().len() / 1024);
-        assert!(crate::scam::ScamList::load(&d.join("s.dat")).unwrap().contains("example.com") == false);
-        eprintln!("s.dat: {} kB", fs::metadata(d.join("s.dat")).unwrap().len() / 1024);
-        let b = Blocker::load(&d.join("e.dat")).unwrap();
-        fs::remove_dir_all(d).unwrap();
-        b
+        let mut b = Builder::new();
+        for l in LISTS {
+            let t = bundled(l);
+            assert!(t.starts_with(['!', '[', '#']), "{}", l.file);
+            b.add(l, t);
+        }
+        let (engine, scam) = b.finish("||min-regel.test^\nskjul.test##.boks");
+        eprintln!("filtre: {} kB, svindel: {} kB", engine.len() / 1024, scam.len() / 1024);
+        assert!(!crate::scam::ScamList::load(&scam).contains("example.com"));
+        Blocker::load(&engine).unwrap()
     }
 
     #[test]
@@ -240,6 +236,5 @@ mod tests {
         assert!(yt.contains("adPlacements"));
         assert!(!b.generic_css("https://example.com/", &["a-dserver".into(), "above-header-advert".into()], &[]).is_empty());
         assert!(b.generic_css("https://example.com/", &["content".into()], &[]).is_empty());
-        if let Ok(p) = std::env::var("DUMP") { fs::write(p, yt).unwrap(); }
     }
 }

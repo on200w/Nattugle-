@@ -1,34 +1,27 @@
 [package]
 name = "nattugle"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Lett nettleser med innebygd annonse- og sporingsblokkering"
+
+# Bygges til WebAssembly og lastes av app/core.js. rlib brukes av testene.
+[lib]
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 adblock = { version = "0.14", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "single-thread", "css-validation"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-base64 = "0.22"
-flate2 = "1"
 addr = { version = "0.15", default-features = false, features = ["psl"] }
 idna = "1"
 
-[target.'cfg(windows)'.dependencies]
-webview2-com = "0.39"
-windows = { version = "0.62", features = [
-  "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_GdiPlus", "Win32_Graphics_Dwm",
-  "Win32_System_Com", "Win32_Security", "Win32_System_Com_Urlmon", "Win32_System_Diagnostics_Debug", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_Registry",
-  "Win32_System_WinRT", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_ProcessStatus",
-  "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell",
-  "Win32_UI_WindowsAndMessaging" ] }
+[dev-dependencies]
+flate2 = "1"
 
 [profile.release]
-opt-level = "s"
+opt-level = 3
 lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
-
-[build-dependencies]
-embed-resource = "3.0.12"

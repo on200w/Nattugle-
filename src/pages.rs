@@ -4,11 +4,12 @@ use crate::{
     store::{decode, encode, host, site, Page, Store, BUTTONS, SEARCH},
 };
 
-pub const ORIGIN: &str = "https://nattugle.localhost/";
-pub const START: &str = "https://nattugle.localhost/start";
-pub const SETTINGS: &str = "https://nattugle.localhost/settings";
-pub const BACKGROUND: &str = "https://nattugle.localhost/background";
-pub const HISTORY: &str = "https://nattugle.localhost/history";
+pub const ORIGIN: &str = "nattugle://app/";
+pub const START: &str = "nattugle://app/start";
+pub const SETTINGS: &str = "nattugle://app/settings";
+pub const BACKGROUND: &str = "nattugle://app/background";
+pub const DOWNLOADS: &str = "nattugle://app/downloads";
+pub const HISTORY: &str = "nattugle://app/history";
 
 pub fn is_internal(url: &str) -> bool {
     url.starts_with(ORIGIN)
@@ -16,6 +17,10 @@ pub fn is_internal(url: &str) -> bool {
 
 pub fn blocked_url(url: &str) -> String {
     format!("{ORIGIN}blocked?{}", encode(url))
+}
+
+pub fn error_url(code: &str, url: &str) -> String {
+    format!("{ORIGIN}error?{}&{}", encode(code), encode(url))
 }
 
 /// Advarsel før en side som står på svindellisten eller etterligner et kjent merke.
@@ -32,8 +37,8 @@ const CSS: &str = include_str!("pages.css");
 fn page(title: &str, class: &str, theme: &str, body: &str, js: &str) -> String {
     format!(
         "<!doctype html><html lang=nb class=\"{class}\" style=\"{theme}\"><meta charset=utf-8><title>{title}</title><style>{CSS}</style>\
-         <main>{body}</main><script>const send=m=>chrome.webview.postMessage(m);\
-         chrome.webview.addEventListener('message',e=>{{if(e.data.t=='theme')document.documentElement.style.cssText=e.data.css}});{js}</script></html>"
+         <main>{body}</main><script>const send=m=>nattugle.post(m);\
+         nattugle.on(m=>{{if(m.t=='theme')document.documentElement.style.cssText=m.css}});{js}</script></html>"
     )
 }
 
@@ -139,6 +144,21 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 "b.onclick=()=>history.length>1?history.back():send({t:'home'});p.onclick=()=>send({t:'proceed'})",
             )
         }
+        "downloads" => page("Nedlastinger", "", theme, "<h1>Nedlastinger</h1><div id=d class=downloads></div>", include_str!("downloads.js")),
+        "error" => {
+            let (code, target) = query.split_once('&').unwrap_or((query, ""));
+            let target = decode(target);
+            let code = decode(code);
+            let h = esc(host(&target));
+            let (title, text) = match code.as_str() {
+                "ERR_NAME_NOT_RESOLVED" | "ERR_NAME_RESOLUTION_FAILED" => ("Fant ikke nettstedet", format!("Det finnes ikke noe nettsted på <b>{h}</b>. Sjekk at adressen er riktig skrevet.")),
+                "ERR_INTERNET_DISCONNECTED" | "ERR_NETWORK_CHANGED" | "ERR_ADDRESS_UNREACHABLE" => ("Ingen nettforbindelse", "Sjekk nettverket eller det trådløse nettet, og prøv igjen.".into()),
+                c if c.starts_with("ERR_CERT") || c.starts_with("ERR_SSL") => ("Forbindelsen er ikke trygg", format!("Nattugle kunne ikke bekrefte at dette virkelig er <b>{h}</b>. Noen kan prøve å lese det du sender, eller nettstedet er satt opp feil. Siden er derfor ikke åpnet.")),
+                "ERR_CONNECTION_TIMED_OUT" | "ERR_TIMED_OUT" => ("Nettstedet svarer ikke", format!("<b>{h}</b> brukte for lang tid på å svare. Prøv igjen om litt.")),
+                _ => ("Siden kunne ikke åpnes", format!("Noe gikk galt da Nattugle hentet siden fra <b>{h}</b>.")),
+            };
+            page(title, "", theme, &format!("<h1>{title}</h1><p>{text}</p><p class=url>{}</p><p class=dim>{}</p><button id=r>Prøv igjen</button>", esc(&target), esc(&code)), "r.onclick=()=>send({t:'retry'})")
+        }
         _ => return None,
     })
 }
@@ -148,23 +168,22 @@ mod tests {
     use super::*;
     #[test]
     fn escapes_everything_from_outside() {
-        let mut s = Store::open(std::env::temp_dir().join(format!("nattugle-pages-{}", std::process::id())));
+        let mut s = Store::open("", "", "");
         s.visit("https://x.no/\"><script>1</script>", "<img onerror=1>", 0);
         s.toggle_bookmark("https://x.no/\"><script>1</script>", "<img onerror=1>");
         s.settings.my_filters = "</script><script>1".into();
-        for u in [START.to_string(), SETTINGS.to_string(), warning_url("https://x.no/\"><script>1</script>"), HISTORY.to_string(), blocked_url("https://x.no/\"><script>1</script>")] {
+        for u in [START.to_string(), SETTINGS.to_string(), warning_url("https://x.no/\"><script>1</script>"), HISTORY.to_string(), blocked_url("https://x.no/\"><script>1</script>"), error_url("ERR_<script>1", "https://x.no/\"><script>1</script>")] {
             let h = render(&u, &s, "").unwrap();
             assert!(!h.contains("<script>1") && !h.contains("<img"), "{u}");
         }
         // tests/ui.mjs åpner de ferdige sidene i en ekte nettleser.
         if let Ok(dir) = std::env::var("NATTUGLE_PAGES") {
-            let st = Store::open(s.dir.join("ny"));
+            let st = Store::open("", "", "");
             let css = crate::theme::theme(false, None, None).css();
-            for (name, u) in [("start", START.to_string()), ("settings", SETTINGS.to_string()), ("warning", warning_url("https://vipps-betaling.com/x")), ("listed", warning_url("https://falsk.example/"))] {
+            for (name, u) in [("start", START.to_string()), ("settings", SETTINGS.to_string()), ("warning", warning_url("https://vipps-betaling.com/x")), ("listed", warning_url("https://falsk.example/")), ("error", error_url("ERR_NAME_NOT_RESOLVED", "https://finnesikke.no/")), ("downloads", DOWNLOADS.to_string())] {
                 std::fs::write(format!("{dir}/{name}.html"), render(&u, &st, &css).unwrap()).unwrap();
             }
         }
         assert_eq!(thousands(1234567), "1\u{a0}234\u{a0}567");
-        let _ = std::fs::remove_dir_all(&s.dir);
     }
 }

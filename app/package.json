@@ -1,0 +1,15 @@
+{
+  "name": "nattugle",
+  "productName": "Nattugle Chromium",
+  "version": "0.3.0",
+  "description": "Lett nettleser med innebygd annonse- og sporingsblokkering",
+  "license": "GPL-3.0-or-later",
+  "author": "Nattugle",
+  "main": "main.js",
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "overrides": {
+    "semver": "^7.8.6"
+  }
+}

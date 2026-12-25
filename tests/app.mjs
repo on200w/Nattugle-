@@ -1,0 +1,243 @@
+// Kjører hele Nattugle mot en liten nettserver på denne maskinen, der alle adresser fører. Kjør: npm test
+import { createServer } from 'node:http';
+import { createServer as createTls } from 'node:https';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { screenshot } from './skjermbilde.mjs';
+
+const require = createRequire(import.meta.url);
+const { _electron } = createRequire(process.env.PW || import.meta.url)('playwright');
+const root = path.resolve(import.meta.dirname, '..');
+const dir = mkdtempSync(path.join(tmpdir(), 'nattugle-'));
+const shots = process.env.SHOTS && path.resolve(process.env.SHOTS);
+
+let bad = 0;
+const check = (name, ok, extra = '') => { console.log(ok ? 'ok  ' : 'FEIL', name, ok ? '' : JSON.stringify(extra)); if (!ok) bad++; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(f, ms = 6000) { const end = Date.now() + ms; for (;;) { let v; try { v = await f(); } catch {} if (v || Date.now() > end) return v; await sleep(60); } }
+
+// ---- nettserveren ----
+
+const doc = (body) => `<!doctype html><meta charset=utf-8><title>Prøve</title>${body}`;
+const canvas = `<script>const c=document.createElement('canvas');c.width=60;c.height=20;const g=c.getContext('2d');g.fillStyle='#369';g.fillRect(0,0,60,20);g.fillText('hei',5,12);window.pic=c.toDataURL();window.pic2=c.toDataURL()</script>`;
+const PAGES = {
+  'www.avis.test/': doc(`${canvas}<p id=main class=content>Innhold</p><div id=ad class=above-header-advert>annonse</div><iframe id=f src="https://googleads.g.doubleclick.net/pagead/ads?x=1"></iframe>
+    <script>window.seen=Object.getOwnPropertyNames(window).filter(k=>/^n\\d{10,}/.test(k)||k==='nattugle')</script>
+    <script src="/app.js"></script><script src="https://www.google-analytics.com/analytics.js"></script><script src="https://www.googletagservices.com/tag/js/gpt.js" onload="window.standin=1"></script>
+    <img src="https://ukjent.com/bilde"><input id=i><input id=pw type=password><a id=link href="https://andre.test/" target=_blank>lenke</a>
+    <script>setTimeout(()=>{const d=document.createElement('div');d.id='late';d.className='a-dserver';d.textContent='sen annonse';document.body.append(d)},300);
+    try{const s=new WebSocket('wss://securepubads.g.doubleclick.net/x');s.onerror=()=>window.ws='stoppet'}catch{window.ws='stoppet'}</script>`),
+  'andre.test/': doc(`${canvas}<script>window.hadOpener=!!opener</script>andre`),
+  'butikk.test/': doc(`<nav><button onclick="window.feil=1">Avvis</button></nav><div class=cookie-banner>Vi bruker informasjonskapsler <a href="/les-mer">Avvis</a><button onclick="window.ja=1">Godta alle</button><button onclick="window.nei=(window.nei||0)+1;this.closest('div').remove()">Kun nødvendige</button></div>`),
+  'www.youtube.com/watch': doc(`<script>var ytInitialPlayerResponse={videoDetails:{title:'v'},adPlacements:[1],playerAds:[1],adSlots:[1]};window.parsed=JSON.parse('{"videoDetails":{"title":"v"},"adPlacements":[1],"playerAds":[1]}')</script>`),
+  'sprett.test/': doc(`<button id=b onclick="window.open('https://andre.test/')">åpne</button><script>window.auto=window.open('https://andre.test/')</script>`),
+  'slem.test/': doc(`<iframe src="nattugle://app/settings"></iframe><script>setTimeout(()=>{location.href='nattugle://app/settings'},100)</script>`),
+  'strict.test/': doc(`<p>csp</p>`),
+  'svindel.test/': doc('svindel'), 'vipps-betaling.com/': doc('falsk'), 'www.usikker.example/': doc('uten https'),
+};
+const seen = [];
+const PLAIN_ONLY = 'www.usikker.example';
+function serve(q, r) {
+  const url = new URL(q.url, 'http://' + q.headers.host), key = url.hostname + url.pathname;
+  seen.push({ key, search: url.search, headers: q.headers, method: q.method, tls: !!q.socket.encrypted });
+  if (url.pathname === '/app.js') return r.writeHead(200, { 'Content-Type': 'text/javascript' }).end('window.ran=(window.ran||0)+1');
+  if (key === 'ukjent.com/bilde') return r.writeHead(200, { 'Set-Cookie': 'spor=1; Secure; SameSite=None', 'Content-Type': 'image/gif' }).end();
+  if (key.startsWith('sponsor.ajay.app/')) return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end('[]');
+  if (key.endsWith('/fil')) return r.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${url.searchParams.get('navn')}"` }).end('innhold');
+  const body = PAGES[key] ?? PAGES[url.hostname + '/'];
+  if (!body) return r.writeHead(404).end();
+  const h = { 'Content-Type': 'text/html; charset=utf-8' };
+  if (url.hostname === 'www.avis.test') h['Set-Cookie'] = 'besok=1; Max-Age=9999; Path=/';
+  if (url.hostname === 'strict.test') h['Content-Security-Policy'] = "default-src 'none'";
+  r.writeHead(200, h).end(body);
+}
+execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', `${dir}/k.pem`, '-out', `${dir}/c.pem`, '-days', '2', '-subj', '/CN=nattugle-test'], { stdio: 'ignore' });
+const pub = execFileSync('openssl', ['pkey', '-pubout', '-outform', 'DER', '-in', `${dir}/k.pem`]);
+const pin = createHash('sha256').update(pub).digest('base64'); // bare dette ene sertifikatet godtas
+const web = createServer(serve).listen(0, '127.0.0.1');
+const tls = createTls({ key: readFileSync(`${dir}/k.pem`), cert: readFileSync(`${dir}/c.pem`), SNICallback: (name, done) => (name === PLAIN_ONLY ? done(new Error('ingen https her')) : done(null, null)) }, serve).listen(0, '127.0.0.1');
+tls.on('tlsClientError', () => {});
+await sleep(100);
+
+// ---- nettleseren ----
+
+const data = path.join(dir, 'data'), old = path.join(dir, 'lokal/Nattugle'), downloads = path.join(dir, 'nedlastinger');
+for (const d of [old, downloads]) mkdirSync(d, { recursive: true });
+writeFileSync(path.join(old, 'bookmarks.json'), JSON.stringify([{ url: 'https://www.avis.test/', title: 'Avisen' }]));
+writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ smartscreen: true, my_filters: 'egen.test##.boks', sponsorblock: true }));
+writeFileSync(path.join(old, 'session.json'), JSON.stringify({ tabs: [{ url: 'https://nattugle.localhost/start', title: '' }], active: 0 }));
+const start = () => _electron.launch({
+  executablePath: process.env.NATTUGLE_EXE || require('electron'),
+  args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--no-proxy-server', `--host-resolver-rules=MAP *:443 127.0.0.1:${tls.address().port}, MAP *:80 127.0.0.1:${web.address().port}`, `--ignore-certificate-errors-spki-list=${pin}`, ...(process.env.NATTUGLE_EXE ? [] : [path.join(root, 'app')])],
+  env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: data, LOCALAPPDATA: path.join(dir, 'lokal'), NATTUGLE_TEST: '1' },
+});
+let app = await start();
+app.process().stderr.on('data', (d) => { if (/Error:|at .*app\//.test(d)) console.log(String(d)); });
+/** Kjører i hovedprosessen med Nattugles egne handlinger tilgjengelig. */
+const main = (f, arg) => app.evaluate((e, [src, x]) => { const n = globalThis.nattugle; return (0, eval)(`(${src})`)(n, x, e); }, [f.toString(), arg]);
+const state = () => main((n) => { const { tabs, active } = n.state(); return { active, tabs: tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, label: t.label, awake: !!t.wc, blocked: t.blocked, dirty: t.dirty })) }; });
+const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c), code);
+const ui = (code) => main((n, c) => n.state().ui.webContents.executeJavaScript(c), code);
+const url = async () => { const s = await state(); return s.tabs.find((t) => t.id === s.active)?.url; };
+const shot = async (name) => { if (shots) { await sleep(400); screenshot(path.join(shots, name + '.png')); } };
+async function visit(u, wanted = u) { await main((n, x) => n.go(x), u); const ok = await until(async () => (await url()) === wanted && (await page('document.readyState')) === 'complete'); await sleep(500); return ok; }
+
+check('starter og viser startsiden', await until(async () => (await url()) === 'nattugle://app/start' && (await page('!!document.querySelector("#q")')), 20000), await state());
+await main((n, d, e) => {
+  e.app.setPath('downloads', d);
+  globalThis.asked = []; globalThis.answer = 1;
+  e.dialog.showMessageBox = async (_, o) => { globalThis.asked.push(o.message); return { response: globalThis.answer }; };
+}, downloads);
+const asked = () => main(() => globalThis.asked.splice(0));
+const answer = (v) => main((_, x) => { globalThis.answer = x; }, v ? 0 : 1);
+
+check('bokmerker og innstillinger fra 0.2 følger med', (await page('document.body.textContent')).includes('Avisen') && (await main((n) => n.settings().my_filters)) === 'egen.test##.boks');
+check('0.2 blir stående urørt', existsSync(path.join(old, 'bookmarks.json')));
+await shot('start');
+
+// Blokkering
+await visit('www.avis.test', 'https://www.avis.test/');
+const shown = (id) => page(`getComputedStyle(document.getElementById('${id}')).display !== 'none'`);
+const hit = (k) => seen.some((x) => x.key.startsWith(k));
+check('egne skript kjører', (await page('window.ran')) === 1);
+check('sporing og annonser stoppet', !hit('www.google-analytics.com') && !hit('www.googletagservices.com') && !hit('googleads'));
+check('ufarlig erstatning kjører', (await page('window.standin === 1 && typeof googletag')) === 'object', await page('[window.standin, typeof googletag]'));
+check('annonser over WebSocket stoppet', (await page('window.ws')) === 'stoppet');
+check('innhold synlig, annonser skjult', (await shown('main')) && !(await shown('ad')) && !(await shown('late')) && !(await shown('f')), [await shown('main'), await shown('ad'), await shown('late'), await shown('f')]);
+check('antall blokkerte vises', Number(await ui('document.querySelector(".shield span").textContent')) >= 3);
+check('Global Privacy Control', (await page('navigator.globalPrivacyControl')) === true && seen.find((x) => x.key === 'www.avis.test/').headers['sec-gpc'] === '1');
+check('siden ser ikke forbindelsen til nettleseren', (await page('window.seen.length + (window.nattugle ? 1 : 0)')) === 0, await page('window.seen'));
+check('nettleseren oppgir seg som vanlig Chromium', !/electron|nattugle/i.test(seen[0].headers['user-agent']) && /Chrome\/\d+\.0\.0\.0/.test(seen[0].headers['user-agent']), seen[0].headers['user-agent']);
+check('historikk lagres', (await main((n) => n.op('suggest', { typed: 'avis' }).rows.length)) >= 2);
+await shot('side');
+
+// Informasjonskapsler
+check('fremmed nettsted får ikke lagre kapsler', (await main((_, __, e) => e.session.defaultSession.cookies.get({}).then((c) => c.map((x) => x.name)))).join() === 'besok');
+const pic = await page('[window.pic, window.pic2]');
+await main((n) => n.act('newtab'));
+await visit('andre.test', 'https://andre.test/');
+check('gjenkjenning: samme svar på samme nettsted', pic[0] === pic[1]);
+check('gjenkjenning: ulikt svar på to nettsteder', (await page('window.pic')) !== pic[0]);
+check('gjenkjenning: maskinvare skjult', (await page('navigator.hardwareConcurrency')) === 8);
+await visit('butikk.test', 'https://butikk.test/');
+await sleep(600);
+check('kapselbanner: trykker bare på avslag', JSON.stringify(await page('[window.nei, window.ja, window.feil, location.pathname]')) === '[1,null,null,"/"]', await page('[window.nei, window.ja, window.feil, location.pathname]'));
+await visit('strict.test', 'https://strict.test/');
+check('vernet virker på sider med streng CSP', (await page('navigator.globalPrivacyControl')) === true);
+
+// YouTube
+await visit('www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+const yt = await page('({a:window.ytInitialPlayerResponse,b:window.parsed})');
+check('YouTube: annonser fjernet, video beholdt', !yt.a?.adPlacements && !yt.b?.adPlacements && (yt.a?.videoDetails || yt.b?.videoDetails)?.title === 'v', yt);
+const api = await until(() => seen.find((x) => x.key.startsWith('sponsor.ajay.app/')));
+check('SponsorBlock: spør bare med fire tegn', /skipSegments\/[0-9a-f]{4}$/.test(api?.key) && !api.search.includes('dQw4'), api?.key);
+
+// Svindel og https
+await main((n) => n.go('vipps-betaling.com'));
+check('advarsel mot etterligning av Vipps', await until(async () => (await url()).startsWith('nattugle://app/warning')) && !hit('vipps-betaling.com'));
+await until(() => page('!!document.querySelector("#p")'));
+await shot('advarsel');
+await page('document.querySelector("#p").click()');
+check('advarselen kan overstyres', await until(async () => (await url()) === 'https://vipps-betaling.com/'));
+await main((n) => n.go('http://www.usikker.example/'));
+check('http brukes når https ikke finnes', await until(async () => (await url()) === 'http://www.usikker.example/' && (await page('document.body.textContent')).includes('uten https')), await url());
+await visit('http://www.avis.test/?utm_source=x&a=1', 'https://www.avis.test/?a=1'.replace('https', 'http'));
+check('sporingskoder fjernes fra lenker', (await url()).endsWith('/?a=1'), await url());
+
+// Egne sider er stengt for nettsteder
+await visit('slem.test', 'https://slem.test/');
+check('nettsteder kan ikke åpne innstillingene', (await url()) === 'https://slem.test/' && (await main((n) => n.state().tabs.at(-1).wc.mainFrame.frames.every((f) => !f.url.startsWith('nattugle:') || f.url === '')) || (await page('document.querySelector("iframe").contentDocument === null'))));
+
+// Vinduer som åpnes
+let n = (await state()).tabs.length;
+await visit('sprett.test', 'https://sprett.test/');
+check('vindu som åpner seg selv, stoppes', (await state()).tabs.length === n && (await page('window.auto')) === null);
+const click = async (sel) => { const r = await page(`(()=>{const r=document.querySelector('${sel}').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); await main((x, [a, b]) => { const wc = x.state().tabs.find((t) => t.id === x.state().active).wc; for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: Math.round(a), y: Math.round(b), button: 'left', clickCount: 1 }); }, r); };
+await click('#b');
+check('vindu brukeren åpner, får egen fane med forbindelse', await until(async () => (await state()).tabs.length === n + 1 && (await url()) === 'https://andre.test/' && (await page('window.hadOpener'))), await state());
+await main((x) => x.act('close'));
+check('lukket fane går tilbake til forrige', await until(async () => (await url()) === 'https://sprett.test/'));
+
+// Tillatelser
+check('varsler avslås uten å spørre', (await page('Notification.requestPermission()')) === 'denied' && !(await asked()).length);
+check('posisjon spør først', (await page('new Promise(r=>navigator.geolocation.getCurrentPosition(()=>r("ja"),e=>r(e.code)))')) === 1 && (await asked()).join().includes('posisjonen'));
+
+// Nedlastinger
+const files = () => readdirSync(downloads);
+const get = (name) => page(`void(location.href='/fil?navn=${encodeURIComponent(name)}')`);
+await get('notat.txt');
+check('vanlig fil lastes ned uten spørsmål', await until(() => files().includes('notat.txt')) && !(await asked()).length);
+await get('faktura.pdf.exe');
+await until(() => main(() => globalThis.asked.length));
+await sleep(400);
+check('programfil: spør, og nei avbryter', (await asked()).length === 1 && !files().some((f) => f.includes('faktura')), files());
+await answer(true);
+await get('oppsett.exe');
+check('programfil: ja laster ned', await until(() => files().includes('oppsett.exe')), files());
+await answer(false);
+await asked();
+
+// Hvile og gjenåpning
+await visit('andre.test', 'https://andre.test/');
+const id = (await state()).active;
+await main((x) => { const t = x.state().tabs.find((y) => y.id === x.state().active); x.act('newtab'); t.sleep(); });
+check('hvilende fane gir fra seg prosessen', !(await state()).tabs.find((t) => t.id === id).awake);
+await main((x, i) => x.activate(i), id);
+check('fanen åpnes igjen med historikk', await until(async () => (await page('document.body.textContent')).includes('andre')) && (await main((x) => x.state().tabs.find((t) => t.id === x.state().active).wc.navigationHistory.canGoBack())));
+
+// Glemme nettsteder
+await answer(false);
+const cookies = () => main((_, __, e) => e.session.defaultSession.cookies.get({}).then((c) => c.map((x) => x.domain + ' ' + x.name)));
+check('kapselen finnes før fanen lukkes', (await cookies()).join().includes('besok'));
+await main((x) => { for (const t of x.state().tabs.filter((y) => [...y.origins].some((o) => o.includes('avis')))) x.close(t.id); });
+check('nettstedet glemmes når siste fane lukkes', await until(async () => !(await cookies()).length), await cookies());
+await visit('www.avis.test', 'https://www.avis.test/');
+await page('document.querySelector("#pw").focus()');
+await main((x) => x.state().tabs.find((t) => t.id === x.state().active).wc.sendInputEvent({ type: 'char', keyCode: 'a' }));
+check('passordfelt oppdages', await until(() => main((x) => x.settings().logins.includes('avis.test'))));
+await answer(true);
+await main((x) => { x.act('newtab'); for (const t of x.state().tabs.filter((y) => y.url.includes('avis'))) x.close(t.id); });
+check('spør om innloggingen skal huskes', await until(() => main((x) => x.settings().keep.includes('avis.test'))) && (await cookies()).join().includes('besok'));
+await answer(false);
+
+// Innstillinger og grensesnitt
+await main((x) => x.act('settings'));
+await until(() => page('document.querySelectorAll("[data-bool]").length > 5'));
+const pick = (k, v) => page(`document.querySelector('[data-seg=${k}] button[value="${v}"]').click()`);
+await page('document.querySelector(".preset[data-base=\\"#12172b\\"]").click()');
+check('farger endres med en gang', await until(async () => (await ui('document.documentElement.style.cssText')).includes('#12172b')));
+await pick('side_tabs', 'true');
+check('faner på siden', await until(async () => (await ui('document.body.classList.contains("side")')) && (await main((x) => x.state().tabs.find((t) => t.id === x.state().active).view.getBounds().x)) === 220));
+await shot('side-faner');
+await pick('side_tabs', 'false');
+await main((x) => { x.state().ui.webContents.focus(); x.act('address'); });
+await sleep(200);
+await main((x) => { for (const c of 'av') x.state().ui.webContents.sendInputEvent({ type: 'char', keyCode: c }); });
+check('adressefeltet fullfører', await until(async () => (await ui('document.querySelector("#address").value')) === 'avis.test' && !(await ui('document.querySelector("#rows").hidden'))), await ui('document.querySelector("#address").value'));
+await shot('forslag');
+await main((x) => x.state().ui.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' }));
+check('Enter åpner det som er fullført', await until(async () => /^https:\/\/(www\.)?avis\.test\/$/.test(await url())), await url());
+await main((x) => x.go('finnesikke.invalid.example'));
+await main((x) => x.act('downloads'));
+await until(() => page('document.querySelectorAll(".row").length >= 3'));
+check('nedlastingssiden viser filene', (await page('document.body.textContent')).includes('oppsett.exe') && (await page('document.body.textContent')).includes('Avbrutt'));
+await shot('nedlastinger');
+
+if (process.env.MEMORY) for (const m of await main((_, __, e) => e.app.getAppMetrics().map((p) => [p.type, p.name || '', Math.round(p.memory.workingSetSize / 1024)]))) console.log(...m, 'MB');
+
+// Omstart
+const before = (await state()).tabs.map((t) => t.url);
+const gone = new Promise((r) => app.process().once('exit', r));
+await main((x) => { setTimeout(() => x.state().win.close(), 50); });
+await Promise.race([gone, sleep(6000)]);
+app = await start();
+check('fanene er tilbake etter omstart', await until(async () => JSON.stringify((await state()).tabs.map((t) => t.url)) === JSON.stringify(before), 15000), [before, await state()]);
+check('bare den aktive fanen bruker minne', (await state()).tabs.filter((t) => t.awake).length === 1);
+await app.close().catch(() => {});
+web.close(); tls.close();
+console.log(bad ? `${bad} feil` : 'Alt bestått');
+process.exit(bad ? 1 : 0);

@@ -1,0 +1,453 @@
+//! Kjernen i Nattugle: filtre, svindelvern, innstillinger, bokmerker og nettleserens egne sider.
+//! Alt er uavhengig av operativsystemet. app/core.js laster det som WebAssembly og snakker JSON med `call`.
+pub mod block;
+pub mod keys;
+pub mod pages;
+pub mod scam;
+pub mod store;
+pub mod theme;
+
+use block::{Blocker, Builder, Extras, Verdict, LISTS};
+use scam::ScamList;
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+use store::{host, Page, Store};
+
+pub struct Core {
+    store: Store,
+    blocker: Option<Blocker>,
+    scam: ScamList,
+    builder: Option<Builder>,
+    /// Tilfeldig tall for denne økten, brukt av vernet mot gjenkjenning.
+    seed: u32,
+    /// Nettsteder brukeren har valgt å åpne tross en advarsel.
+    proceed: BTreeSet<String>,
+    /// Nettsteder som ikke virker over https.
+    http_ok: BTreeSet<String>,
+}
+
+impl Default for Core {
+    fn default() -> Core {
+        Core { store: Store::open("", "", ""), blocker: None, scam: ScamList::load(&[]), builder: None, seed: 0, proceed: BTreeSet::new(), http_ok: BTreeSet::new() }
+    }
+}
+
+fn is_web(u: &str) -> bool {
+    u.starts_with("https://") || u.starts_with("http://")
+}
+
+fn flip(set: &mut BTreeSet<String>, v: String) {
+    if !set.remove(&v) {
+        set.insert(v);
+    }
+}
+
+impl Core {
+    fn theme(&self, dark: bool) -> theme::Theme {
+        let s = &self.store.settings;
+        theme::theme(dark, store::parse_color(&s.base), store::parse_color(&s.accent))
+    }
+
+    fn is_scam(&self, host: &str) -> bool {
+        self.store.settings.scam_guard && self.scam.contains(host)
+    }
+
+    /// Hva som skal skje når en hel side åpnes: `{to}` sender videre, `{page}` viser en egen side i stedet.
+    fn nav(&mut self, url: &str, form: bool, upgraded: &str) -> Value {
+        if !is_web(url) {
+            return json!({});
+        }
+        let h = host(url).to_string();
+        let known = self.proceed.contains(&h);
+        if self.store.settings.scam_guard && !known && (self.scam.contains(&h) || scam::impersonates(&h).is_some()) {
+            return json!({"page": pages::warning_url(url)});
+        }
+        if url.starts_with("http://") && upgraded == h {
+            self.http_ok.insert(h.clone()); // nettstedet insisterer på http
+        }
+        // Skjemaer som sendes må ikke avbrytes, for da går innholdet tapt.
+        if form {
+            return json!({});
+        }
+        if self.store.settings.https_first && store::upgradeable(url) && !self.http_ok.contains(&h) {
+            return json!({"to": url.replacen("http://", "https://", 1), "upgraded": h});
+        }
+        if !self.store.is_allowed(url) {
+            if let Some(b) = &self.blocker {
+                if let Some(clean) = b.clean_url(url, url).filter(|_| self.store.settings.clean_links) {
+                    return json!({"to": clean});
+                }
+                if !known && !matches!(b.check(url, url, "document", "GET"), Verdict::Allow) {
+                    return json!({"page": pages::blocked_url(url)});
+                }
+            }
+        }
+        json!({})
+    }
+
+    /// null = slipp gjennom, true = blokker, tekst = send til denne ufarlige erstatningen.
+    fn check(&mut self, url: &str, top: &str, source: &str, kind: &str, method: &str) -> Value {
+        let r = if self.is_scam(host(url)) && !self.proceed.contains(host(top)) {
+            true.into()
+        } else if self.store.is_allowed(top) {
+            Value::Null
+        } else {
+            match self.blocker.as_ref().map(|b| b.check(url, source, kind, method)) {
+                None | Some(Verdict::Allow) => Value::Null,
+                Some(Verdict::Block) => true.into(),
+                Some(Verdict::Replace(data)) => data.into(),
+            }
+        };
+        if !r.is_null() {
+            self.store.settings.total_blocked += 1;
+            self.store.touch();
+        }
+        r
+    }
+
+    /// Skal denne tredjeparten få bruke informasjonskapsler på siden?
+    fn foreign(&self, url: &str, top: &str) -> bool {
+        let (r, t) = (scam::root(host(url)), scam::root(host(top)));
+        self.store.settings.strict
+            && r != t
+            && !self.store.is_allowed(top)
+            && !scam::is_official(r)
+            && !self.store.settings.keep.contains(r)
+            && !self.store.history.iter().any(|p| scam::root(host(&p.url)) == r)
+    }
+
+    pub fn op(&mut self, name: &str, m: &Value) -> Value {
+        let s = |k: &str| m[k].as_str().unwrap_or("");
+        let on = |k: &str| m[k].as_bool().unwrap_or(false);
+        let n = |k: &str| m[k].as_u64().unwrap_or(0);
+        let strings = |k: &str| -> Vec<String> { m[k].as_array().map(|v| v.iter().take(3000).filter_map(|s| s.as_str().map(String::from)).collect()).unwrap_or_default() };
+        let st = &mut self.store;
+        match name {
+            "open" => {
+                *st = Store::open(s("settings"), s("bookmarks"), s("history"));
+                self.seed = n("seed") as u32;
+                serde_json::to_value(store::session(s("session"))).unwrap_or_default()
+            }
+            "save" => st.save().unwrap_or_default(),
+            "settings" => json!(st.settings),
+            "set" => {
+                let ok = st.settings.set(s("key"), m["value"].clone());
+                if ok {
+                    st.touch();
+                }
+                ok.into()
+            }
+            "reset" => {
+                st.reset();
+                Value::Null
+            }
+            "window" => {
+                st.settings.window = serde_json::from_value(m["value"].clone()).ok();
+                st.touch();
+                Value::Null
+            }
+            // Av og på for ett nettsted
+            "flip" => {
+                let url = s("url");
+                match s("list") {
+                    "allow" => flip(&mut st.settings.allow, store::site(url).into()),
+                    "keep" => {
+                        flip(&mut st.settings.keep, scam::root(host(url)).into());
+                        st.settings.tidy();
+                    }
+                    "fingerprint_off" => flip(&mut st.settings.fingerprint_off, scam::root(host(url)).into()),
+                    _ => {}
+                }
+                st.touch();
+                Value::Null
+            }
+            "remember" => {
+                let site = s("site").to_string();
+                match s("list") {
+                    "logins" => st.settings.logins.insert(site),
+                    "keep" => st.settings.keep.insert(site),
+                    "not_keep" => st.settings.not_keep.insert(site),
+                    _ => false,
+                };
+                st.touch();
+                Value::Null
+            }
+            "rule" => {
+                let sel = s("sel");
+                // Bare én enkel skjuleregel for nettstedet, aldri noe som kan tolkes som en annen type regel.
+                if sel.is_empty() || sel.len() >= 500 || sel.contains(['\n', '\r']) || sel.starts_with(['+', '^']) || host(s("url")).is_empty() {
+                    return false.into();
+                }
+                let mine = &mut st.settings.my_filters;
+                if !mine.is_empty() && !mine.ends_with('\n') {
+                    mine.push('\n');
+                }
+                *mine += &format!("{}##{sel}\n", host(s("url")));
+                st.touch();
+                true.into()
+            }
+            "unrule" => {
+                let start = format!("{}##", host(s("url")));
+                let mut lines: Vec<&str> = st.settings.my_filters.lines().collect();
+                let found = lines.last().is_some_and(|l| l.starts_with(&start));
+                if found {
+                    lines.pop();
+                    let mut new = lines.join("\n");
+                    if !new.is_empty() {
+                        new.push('\n');
+                    }
+                    st.settings.my_filters = new;
+                    st.touch();
+                }
+                found.into()
+            }
+            "site" => json!({
+                "site": store::site(s("url")), "host": host(s("url")), "root": scam::root(host(s("url"))),
+                "off": st.is_allowed(s("url")), "marked": st.is_bookmarked(s("url")),
+            }),
+            "visit" => {
+                st.visit(s("url"), s("title"), n("time"));
+                Value::Null
+            }
+            "retitle" => {
+                st.retitle(s("url"), s("title"));
+                Value::Null
+            }
+            "visited_sites" => json!(st.history.iter().map(|p| scam::root(host(&p.url))).collect::<BTreeSet<_>>()),
+            "clear_history" => {
+                st.history.clear();
+                st.touch();
+                Value::Null
+            }
+            "marks" => json!(st.bookmarks),
+            "mark" => {
+                st.toggle_bookmark(s("url"), s("title"));
+                Value::Null
+            }
+            "move_mark" => {
+                let (i, to) = (n("from") as usize, n("to") as usize);
+                if i < st.bookmarks.len() && to < st.bookmarks.len() {
+                    let b: Page = st.bookmarks.remove(i);
+                    st.bookmarks.insert(to, b);
+                    st.touch();
+                }
+                Value::Null
+            }
+            "delete_mark" => {
+                let i = n("i") as usize;
+                if i < st.bookmarks.len() {
+                    st.bookmarks.remove(i);
+                    st.touch();
+                }
+                Value::Null
+            }
+            "resolve" => st.resolve(s("q")).into(),
+            "suggest" => {
+                let typed = s("typed").trim();
+                if typed.is_empty() {
+                    return json!({"rows": []});
+                }
+                let full = if on("complete") { st.complete(typed) } else { None };
+                let first = full.clone().unwrap_or_else(|| typed.into());
+                let mut rows = vec![];
+                if st.settings.suggest {
+                    rows.push(match store::to_url(&first) {
+                        Some(_) => json!({"icon": "page", "text": first, "side": "Gå til siden", "go": first}),
+                        None => json!({"icon": "search", "text": first, "side": format!("Søk med {}", st.settings.search_engine().0), "go": first}),
+                    });
+                    rows.extend(st.suggest(typed, 6).into_iter().map(|(p, mark)| json!({
+                        "icon": if mark { "star" } else { "clock" }, "text": if p.title.is_empty() { &p.url } else { &p.title }, "side": store::site(&p.url), "go": p.url,
+                    })));
+                }
+                json!({"full": full, "rows": rows})
+            }
+            "action" => keys::action(s("combo"), &st.settings.keys).into(),
+            "keys" => keys::ACTIONS.iter().map(|a| (a.0.to_string(), Value::from(keys::shown(keys::current(a.0, &st.settings.keys))))).collect::<serde_json::Map<_, _>>().into(),
+            "buttons" => json!(store::BUTTONS),
+            "is_scam" => self.is_scam(host(s("url"))).into(),
+            "file_risk" => json!(scam::file_risk(s("name"))),
+            "proceed" => {
+                let url = store::decode(s("page").split_once('?').map_or("", |x| x.1));
+                self.proceed.insert(host(&url).into());
+                url.into()
+            }
+            "http_ok" => {
+                self.http_ok.insert(s("host").into());
+                Value::Null
+            }
+            "nav" => self.nav(s("url"), on("form"), s("upgraded")),
+            "check" => self.check(s("url"), s("top"), s("source"), s("kind"), s("method")),
+            "foreign" => self.foreign(s("url"), s("top")).into(),
+            "script" => {
+                let (url, top) = (s("url"), s("top"));
+                let Some(b) = self.blocker.as_ref().filter(|_| is_web(url) && !self.store.is_allowed(top)) else { return Value::Null };
+                let set = &self.store.settings;
+                let known = set.fingerprint_off.contains(scam::root(host(top)));
+                let x = Extras { gpc: set.gpc, reject_cookies: set.reject_cookies, fingerprint: if known { 0 } else { set.fingerprint }, sponsor: set.sponsorblock, seed: self.seed };
+                b.page_script(url, host(url), x).into()
+            }
+            "css" => self.blocker.as_ref().map(|b| b.generic_css(s("url"), &strings("classes"), &strings("ids"))).unwrap_or_default().into(),
+            "picker" => include_str!("picker.js").into(),
+            "page" => json!(pages::render(s("url"), &self.store, &self.theme(on("dark")).css())),
+            "theme" => {
+                let t = self.theme(on("dark"));
+                json!({"css": t.css(), "dark": t.dark, "strip": format!("#{:06x}", t.strip), "bar": format!("#{:06x}", t.bar), "text": format!("#{:06x}", t.text)})
+            }
+            // Filterlister. `build_*` kjøres bare i app/builder.js.
+            "lists" => {
+                let off = &st.settings.lists_off;
+                LISTS.iter().map(|l| json!({"file": l.file, "url": l.url, "used": Builder::wants(l, off)})).collect()
+            }
+            "build_add" => {
+                let Some(l) = LISTS.iter().find(|l| l.file == s("file")) else { return false.into() };
+                self.builder.get_or_insert_with(Builder::new).add(l, s("text").into());
+                true.into()
+            }
+            _ => Value::Null,
+        }
+    }
+
+    /// Operasjoner med rene byte: filtermotoren er for stor til å gå gjennom JSON.
+    pub fn load_filters(&mut self, engine: &[u8], scam: &[u8]) -> bool {
+        self.blocker = Blocker::load(engine);
+        self.scam = ScamList::load(scam);
+        self.blocker.is_some() && !self.scam.is_empty()
+    }
+
+    pub fn build_finish(&mut self, mine: &str) -> (Vec<u8>, Vec<u8>) {
+        self.builder.take().unwrap_or_else(Builder::new).finish(mine)
+    }
+}
+
+// ---- Grensen mot JavaScript ----
+
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    use super::*;
+    use std::cell::RefCell;
+
+    thread_local!(static CORE: RefCell<Core> = RefCell::default());
+
+    /// Gir fra seg en buffer. Adressen ligger i de øvre 32 bitene, lengden i de nedre.
+    fn give(b: Vec<u8>) -> u64 {
+        let b = b.into_boxed_slice();
+        let len = b.len() as u64;
+        (Box::into_raw(b) as *mut u8 as u64) << 32 | len
+    }
+
+    unsafe fn take(p: *mut u8, len: usize) -> Vec<u8> {
+        Box::from_raw(std::ptr::slice_from_raw_parts_mut(p, len)).into_vec()
+    }
+
+    #[no_mangle]
+    pub extern "C" fn alloc(len: usize) -> *mut u8 {
+        Box::into_raw(vec![0u8; len].into_boxed_slice()) as *mut u8
+    }
+
+    /// # Safety
+    /// `p` og `len` må komme fra `alloc` eller fra et svar som ikke er frigitt før.
+    #[no_mangle]
+    pub unsafe extern "C" fn release(p: *mut u8, len: usize) {
+        drop(take(p, len));
+    }
+
+    /// Tar over bufferen med `["navn", {…}]` og gir svaret som JSON.
+    ///
+    /// # Safety
+    /// Se `release`.
+    #[no_mangle]
+    pub unsafe extern "C" fn call(p: *mut u8, len: usize) -> u64 {
+        let m: Value = serde_json::from_slice(&take(p, len)).unwrap_or_default();
+        let r = CORE.with(|c| c.borrow_mut().op(m[0].as_str().unwrap_or(""), &m[1]));
+        give(serde_json::to_vec(&r).unwrap_or_default())
+    }
+
+    /// # Safety
+    /// Se `release`.
+    #[no_mangle]
+    pub unsafe extern "C" fn load_filters(e: *mut u8, en: usize, s: *mut u8, sn: usize) -> bool {
+        let (e, s) = (take(e, en), take(s, sn));
+        CORE.with(|c| c.borrow_mut().load_filters(&e, &s))
+    }
+
+    /// Svaret er fire byte med lengden på filtermotoren, så motoren, så svindellisten.
+    ///
+    /// # Safety
+    /// Se `release`.
+    #[no_mangle]
+    pub unsafe extern "C" fn build_finish(p: *mut u8, len: usize) -> u64 {
+        let mine = String::from_utf8(take(p, len)).unwrap_or_default();
+        let (e, s) = CORE.with(|c| c.borrow_mut().build_finish(&mine));
+        let mut out = (e.len() as u32).to_le_bytes().to_vec();
+        out.extend(e);
+        out.extend(s);
+        give(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn core() -> Core {
+        let mut c = Core::default();
+        let mut b = Builder::new();
+        b.add(LISTS.iter().find(|l| l.trusted).unwrap(), "||sporer.test^\n||ond.test^$document\n$removeparam=utm_source".into());
+        b.add(LISTS.iter().find(|l| l.scam).unwrap(), "||svindel.test^".into());
+        let (e, s) = b.finish("");
+        assert!(c.load_filters(&e, &s));
+        c
+    }
+
+    #[test]
+    fn navigation() {
+        let mut c = core();
+        let nav = |c: &mut Core, u: &str| c.op("nav", &json!({"url": u}));
+        assert_eq!(nav(&mut c, "https://a.no/"), json!({}));
+        assert_eq!(nav(&mut c, "http://a.no/x")["to"], "https://a.no/x");
+        assert_eq!(nav(&mut c, "https://a.no/?utm_source=b&c=1")["to"], "https://a.no/?c=1");
+        // Nettstedet sender tilbake til http: ikke gå i ring.
+        assert_eq!(c.op("nav", &json!({"url": "http://a.no/x", "upgraded": "a.no"})), json!({}));
+        for u in ["https://www.svindel.test/", "https://vipps-betaling.com/", "https://ond.test/"] {
+            let page = nav(&mut c, u)["page"].as_str().unwrap().to_string();
+            assert!(pages::is_internal(&page), "{u}");
+            assert_eq!(c.op("proceed", &json!({"page": page})), u);
+            assert_eq!(nav(&mut c, u), json!({}), "{u}");
+        }
+        // Innsendte skjemaer stoppes bare av svindelvernet.
+        assert_eq!(c.op("nav", &json!({"url": "http://b.no/", "form": true})), json!({}));
+        assert!(c.op("nav", &json!({"url": "https://dnb-login.com/", "form": true}))["page"].is_string());
+    }
+
+    #[test]
+    fn requests_and_cookies() {
+        let mut c = core();
+        let check = |c: &mut Core, u: &str| c.op("check", &json!({"url": u, "top": "https://a.no/", "source": "https://a.no/", "kind": "script", "method": "GET"}));
+        assert_eq!(check(&mut c, "https://sporer.test/a.js"), true);
+        assert_eq!(check(&mut c, "https://cdn.no/a.js"), Value::Null);
+        assert_eq!(check(&mut c, "https://svindel.test/a.js"), true);
+        c.op("flip", &json!({"list": "allow", "url": "https://a.no/"}));
+        assert_eq!(check(&mut c, "https://sporer.test/a.js"), Value::Null);
+        assert_eq!(check(&mut c, "https://svindel.test/a.js"), true, "svindelvernet gjelder også der annonser er tillatt");
+        c.op("flip", &json!({"list": "allow", "url": "https://a.no/"}));
+        let foreign = |c: &mut Core, u: &str| c.op("foreign", &json!({"url": u, "top": "https://a.no/"}));
+        assert_eq!(foreign(&mut c, "https://ukjent.com/"), true);
+        assert_eq!(foreign(&mut c, "https://img.a.no/"), false);
+        assert_eq!(foreign(&mut c, "https://auth.bankid.no/"), false, "innlogging med BankID må virke");
+        c.op("visit", &json!({"url": "https://www.ukjent.com/", "title": "", "time": 1}));
+        assert_eq!(foreign(&mut c, "https://ukjent.com/"), false);
+    }
+
+    #[test]
+    fn hiding_rules() {
+        let mut c = core();
+        let u = "https://a.no/x";
+        assert_eq!(c.op("rule", &json!({"url": u, "sel": ".boks"})), true);
+        assert_eq!(c.op("rule", &json!({"url": u, "sel": "+js(noe)"})), false);
+        assert_eq!(c.op("rule", &json!({"url": u, "sel": "a\n||b.no^"})), false);
+        assert_eq!(c.store.settings.my_filters, "a.no##.boks\n");
+        assert_eq!(c.op("unrule", &json!({"url": "https://b.no/"})), false);
+        assert_eq!(c.op("unrule", &json!({"url": u})), true);
+        assert_eq!(c.store.settings.my_filters, "");
+    }
+}

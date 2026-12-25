@@ -33,7 +33,7 @@
   const tick = () => {
     let b;
     try { b = find(); } catch {}
-    if (b) { b.click(); if (window === window.top) window.chrome?.webview?.postMessage({ t: 'rejected' }); return; }
+    if (b) { b.click(); return; }
     if (++tries < 24) setTimeout(tick, tries < 12 ? 400 : 1200);
   };
   addEventListener('DOMContentLoaded', () => setTimeout(tick, 200), { once: true });
