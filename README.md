@@ -6,7 +6,8 @@ En lett nettleser for Windows med innebygd annonse- og sporingsblokkering.
 
 ## Bruk
 
-Start `nattugle.exe`. `WebView2Loader.dll` må ligge i samme mappe. Ingenting installeres. Nattugle trenger
+Kjør `Nattugle-installer.exe`, eller start `nattugle.exe` rett fra en mappe der også `WebView2Loader.dll` ligger.
+Installeren legger Nattugle i `%LOCALAPPDATA%\Programs\Nattugle` og trenger ikke administratortilgang. Nattugle trenger
 WebView2 fra Microsoft Edge, som følger med Windows 11 og de fleste Windows 10-maskiner.
 
 Skjoldet viser hvor mye som er stoppet på siden. Klikk på det for å se hvem det var, eller for å slå av
@@ -67,6 +68,8 @@ Alle data ligger i `%LOCALAPPDATA%\Nattugle`.
 På Windows med Rust: `cargo build --release`. Fra Linux: `cargo build --release --target x86_64-pc-windows-gnu` med mingw-w64.
 Tester: `cargo test`, og `cargo build --release --example filterserver && node tests/page.mjs` (krever Playwright).
 Nettleserens egne sider: `NATTUGLE_PAGES=/tmp/sider cargo test pages && node tests/ui.mjs /tmp/sider`, etter at mappen er laget.
+
+Installeren: `installer/bygg.sh <mappe med nattugle.exe og WebView2Loader.dll>` (krever NSIS). Nettsiden ligger i `docs/`.
 
 ## Lisens
 

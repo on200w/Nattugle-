@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nattugle nettleser</title>
+<meta name="description" content="Nattugle er en liten nettleser for Windows som stopper annonser og sporing og advarer mot svindelsider. Gratis og med åpen kildekode.">
+<meta property="og:title" content="Nattugle">
+<meta property="og:description" content="En liten nettleser for Windows som stopper annonser og sporing og advarer mot svindelsider.">
+<meta property="og:image" content="https://on200w.github.io/Nattugle/bilder/deling.png">
+<meta name="theme-color" content="#0c2a20">
+<link rel="icon" href="favicon.ico">
+<link rel="preload" href="skrift/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Bricolage;src:url(skrift/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:dark;--natt:#0c2a20;--dyp:#071a14;--skog:#123b2d;--gronn:#1f8f5a;--gul:#ffc93c;--lys:#eef7f0;--dus:#b4cfc0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--natt);color:var(--lys);font:17px/1.6 "Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Bricolage,"Segoe UI",sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5.4vw,64px);font-weight:750;letter-spacing:-.02em}
+h2{font-size:clamp(30px,3.6vw,44px);font-weight:700;letter-spacing:-.015em}
+h3{font-size:21px;font-weight:650}
+p{margin:0;max-width:62ch}
+a{color:var(--gul);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--gul);outline-offset:3px;border-radius:4px}
+img{display:block;max-width:100%;height:auto}
+.b{padding:clamp(56px,8vw,104px) max(5vw,20px)}
+.i{max-width:1160px;margin:0 auto}
+.dus{color:var(--dus)}
+.knapp{display:inline-block;padding:15px 26px;border-radius:12px;background:var(--gul);color:var(--dyp);font-weight:700;font-size:18px;text-decoration:none}
+.knapp:hover{background:#ffd868}
+
+header{position:relative;overflow:hidden;background:linear-gradient(#0a241c,#14503a);min-height:min(760px,94vh);display:flex;flex-direction:column}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+nav{position:relative;display:flex;gap:6px 28px;flex-wrap:wrap;align-items:center;padding:20px max(5vw,20px,(100vw - 1160px)/2)}
+nav a{color:var(--lys);text-decoration:none;padding:10px 0}
+nav a:hover{text-decoration:underline}
+nav b{font:700 22px Bricolage,sans-serif;margin-right:auto}
+.helt{position:relative;flex:1;display:flex;align-items:center;padding:24px max(5vw,20px) 110px}
+.helt .i{width:100%}
+.helt .tekst{max-width:560px;display:grid;gap:22px;justify-items:start}
+.helt p{font-size:19px}
+.helt small{font-size:15px;color:var(--dus)}
+
+.vern{background:var(--dyp)}
+.liste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 64px;margin-top:44px}
+.liste div{padding:22px 0;border-top:1px solid #24513f;display:grid;gap:6px}
+.liste p{color:var(--dus)}
+.to{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,72px);align-items:center}
+.to .tekst{display:grid;gap:18px}
+.snu .tekst{order:2}.snu{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+figure{margin:0}
+figure img{border-radius:12px;box-shadow:0 24px 60px #0006}
+figcaption{margin-top:12px;font-size:15px;color:var(--dus)}
+.gul{background:var(--gul);color:var(--dyp)}
+.gul a{color:var(--dyp)}
+.gul :focus-visible{outline-color:var(--dyp)}
+.gul .knapp{background:var(--natt);color:var(--lys)}
+.gul .knapp:hover{background:var(--skog)}
+.steg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px;margin:40px 0;padding:0;list-style:none}
+.steg li{display:grid;gap:8px;align-content:start;border-top:3px solid var(--dyp);padding-top:16px}
+.grenser{margin:32px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 64px}
+.grenser b{display:block;font-size:18px}
+footer{background:var(--dyp);padding:40px max(5vw,20px)}
+footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;font-size:15px}
+@media(max-width:820px){
+ .to,.snu,.steg,.liste,.grenser{grid-template-columns:minmax(0,1fr)}
+ .snu .tekst{order:0}
+ .scene{top:auto;height:max(400px,56vw)}
+ .helt{align-items:flex-start;padding-top:12px;padding-bottom:max(400px,56vw)}
+ nav a:not(.last){display:none}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <svg class="scene" id="scene" preserveAspectRatio="xMaxYMax slice" viewBox="0 0 1440 800" aria-hidden="true">
+    <defs>
+      <linearGradient id="stamme" x1="0" x2="1"><stop stop-color="#0e3426"/><stop offset="1" stop-color="#061611"/></linearGradient>
+      <clipPath id="hode"><path d="M26 14C62 18 100 32 128 50C156 32 194 18 230 14C239 56 243 98 236 132C226 186 184 230 128 250C72 230 30 186 20 132C13 98 17 56 26 14Z"/></clipPath>
+    </defs>
+    <g fill="#eef7f0"><circle cx="720" cy="120" r="2"/><circle cx="640" cy="60" r="1.5"/><circle cx="830" cy="70" r="2.5"/><circle cx="900" cy="220" r="1.5"/><circle cx="1400" cy="110" r="2"/><circle cx="1330" cy="50" r="1.5"/><circle cx="560" cy="180" r="1.5"/><circle cx="300" cy="90" r="1.5"/><circle cx="760" cy="300" r="2"/></g>
+    <circle cx="1090" cy="330" r="290" fill="#1a5f45"/><circle cx="1090" cy="330" r="232" fill="#ffe9a8"/>
+    <path d="M0 640Q180 560 390 620T800 590T1180 610T1440 570V800H0Z" fill="#0f4030"/>
+    <path fill="#0b3024" d="M0 700l50-110 45 90 40-130 55 140 45-80 50 100 60-130 50 120 40-70 60 90 50-120 55 120 60-90 50 80 60-140 50 130 60-80 60 90 50-110 60 120 60-90 60 80 60-120 60 110 50-90 60 110 60-70V800H0Z"/>
+    <path d="M1440 560C1330 570 1240 600 1120 604C1010 607 930 596 850 606L846 622C930 624 1010 640 1120 640C1250 640 1340 640 1440 660Z" fill="url(#stamme)"/>
+    <path d="M900 606C870 580 850 566 815 560C850 576 865 592 878 612Z" fill="#0b291f"/>
+    <g transform="translate(900 172) scale(1.7)">
+      <path d="M44 150C30 200 50 246 128 262C206 246 226 200 212 150Z" fill="#14633f"/>
+      <path fill="#1f8f5a" d="M26 14C62 18 100 32 128 50C156 32 194 18 230 14C239 56 243 98 236 132C226 186 184 230 128 250C72 230 30 186 20 132C13 98 17 56 26 14Z"/>
+      <path clip-path="url(#hode)" fill="#187549" d="M230 0C225 110 200 200 110 262H260V0Z"/>
+      <g fill="#ffc93c"><circle cx="78" cy="122" r="49"/><circle cx="178" cy="122" r="49"/><path d="M128 152L146 176L128 206L110 176Z"/></g>
+      <g id="blikk"><g fill="#0c2a20"><circle cx="85" cy="122" r="26"/><circle cx="171" cy="122" r="26"/></g><g fill="#fff"><circle cx="76" cy="113" r="7"/><circle cx="162" cy="113" r="7"/></g></g>
+      <path fill="#1f8f5a" d="M26 14C62 18 100 32 128 50C156 32 194 18 230 14C233 34 235 54 235 70C196 72 152 86 128 112C104 86 60 72 21 70C21 54 23 34 26 14Z"/>
+      <path clip-path="url(#hode)" fill="#187549" d="M230 0C230 30 228 54 223 71L240 74V0Z"/>
+      <g fill="#ffc93c"><path d="M88 244q8-9 16 0v20q-8 9-16 0ZM106 246q8-9 16 0v20q-8 9-16 0ZM136 246q8-9 16 0v20q-8 9-16 0ZM154 244q8-9 16 0v20q-8 9-16 0Z"/></g>
+    </g>
+  </svg>
+  <nav aria-label="Hovedmeny"><b>Nattugle</b><a href="#vern">Vern</a><a href="#tilpass">Tilpasning</a><a href="#installer">Installering</a><a class="last" href="https://github.com/on200w/Nattugle">Kildekode</a></nav>
+  <div class="helt"><div class="i"><div class="tekst">
+    <h1>Nettleseren som holder øye med annonser, sporing og svindel</h1>
+    <p>Nattugle er en liten nettleser for Windows. Vernet er innebygd, og nesten alt er på fra første start.</p>
+    <a class="knapp" href="https://github.com/on200w/Nattugle/releases/latest/download/Nattugle-installer.exe">Last ned for Windows</a>
+    <small>Gratis, rundt 5 MB. For 64-biters Windows&nbsp;10 og&nbsp;11.<br>Dette er en tidlig versjon.</small>
+  </div></div></div>
+</header>
+<main>
+<section class="b vern" id="vern"><div class="i">
+  <h2>Dette tar Nattugle seg av</h2>
+  <div class="liste">
+    <div><h3>Annonser og sporing</h3><p>Bruker filtrene fra uBlock Origin, EasyList og en egen norsk liste. Sporingskoder fjernes også fra lenker.</p></div>
+    <div><h3>Samtykkebannere</h3><p>Trykker «Avvis» når banneret har en slik knapp, og skjuler andre bannere.</p></div>
+    <div><h3>Spor etter besøket</h3><p>Det et nettsted har lagret, slettes når du lukker den siste fanen med det. Du velger hvem som får huske deg.</p></div>
+    <div><h3>Gjenkjenning av PC-en</h3><p>Nettsteder får litt ulike svar om skjermkort, lyd og maskinvare, så det blir vanskeligere å følge deg.</p></div>
+    <div><h3>Varsler og popup-vinduer</h3><p>Nettsteder får ikke sende varsler eller åpne egne vinduer med mindre du slår det på.</p></div>
+    <div><h3>Farlige nedlastinger</h3><p>Du blir spurt før programfiler lastes ned, og advart tydeligere mot navn som <span style="white-space:nowrap">«faktura.pdf.exe»</span>.</p></div>
+    <div><h3>Reklame inne i YouTube-videoer</h3><p>Kan hoppes over med SponsorBlock. Den er av til du slår den på.</p></div>
+    <div><h3>Faner du ikke bruker</h3><p>Fryses etter ett minutt og lukkes ned etter 15, for å frigjøre minne. De lastes på nytt når du åpner dem.</p></div>
+  </div>
+</div></section>
+
+<section class="b"><div class="i to">
+  <div class="tekst">
+    <h2>Stopper opp når adressen ligner på banken din</h2>
+    <p>Nattugle kjenner igjen adresser som etterligner norske banker, Vipps, BankID, Posten og Skatteetaten. Du får en advarsel og en lenke til den ekte siden.</p>
+    <p class="dus">Adressene sjekkes også mot lister over falske butikker og svindel. Listene ligger på PC-en din. Ingen liste fanger alt, så vær fortsatt forsiktig.</p>
+  </div>
+  <figure><img src="bilder/svindeladvarsel.webp" width="2000" height="800" alt="Advarsel i Nattugle: Dette kan være svindel. Adressen vipps-betaling.com ligner på Vipps, men tilhører ikke Vipps."><figcaption>Advarselen slik den ser ut i Nattugle.</figcaption></figure>
+</div></section>
+
+<section class="b vern" id="tilpass"><div class="i to snu">
+  <div class="tekst">
+    <h2>Se ut som du vil</h2>
+    <p>Velg blant ferdige farger eller lag dine egne. Legg fanene øverst eller på siden, flytt knappene i verktøylinjen og bytt hurtigtaster.</p>
+    <p class="dus">Trykk <b>Ctrl + komma</b> for å åpne innstillingene.</p>
+  </div>
+  <figure><img src="bilder/innstillinger.webp" width="2000" height="1240" loading="lazy" alt="Innstillingene i Nattugle med valg av tema, farger, størrelse og plassering av faner."></figure>
+</div></section>
+
+<section class="b gul" id="installer"><div class="i">
+  <h2>Slik installerer du</h2>
+  <ol class="steg">
+    <li><h3>Last ned og åpne filen</h3><p>Nattugle installeres bare for deg og trenger ikke administratortilgang.</p></li>
+    <li><h3>Svar på advarselen fra Windows</h3><p>Installeren er ikke signert, så Windows kan vise «Windows beskyttet PC-en din». Velg «Mer informasjon» og «Kjør likevel» hvis du hentet filen herfra.</p></li>
+    <li><h3>Start Nattugle</h3><p>Du finner den i Start-menyen. Mangler PC-en WebView2 fra Microsoft, får du tilbud om å laste det ned.</p></li>
+  </ol>
+  <a class="knapp" href="https://github.com/on200w/Nattugle/releases/latest/download/Nattugle-installer.exe">Last ned for Windows</a>
+  <p style="margin-top:24px">Du fjerner Nattugle under Installerte apper i Windows. Bokmerker og innstillinger beholdes, med mindre du velger å slette dem.</p>
+</div></section>
+
+<section class="b"><div class="i">
+  <h2>Greit å vite før du bytter</h2>
+  <ul class="grenser">
+    <li><b>Tunge nettsteder bruker fortsatt mye minne</b><span class="dus">Nattugle viser sider med samme motor som Microsoft Edge.</span></li>
+    <li><b>Microsoft SmartScreen er på</b><span class="dus">Den beskytter mot svindel, men kan sende adresser til Microsoft. Du kan slå den av.</span></li>
+    <li><b>Noen sider kan slutte å virke</b><span class="dus">Klikk på skjoldet for å slå av blokkeringen på ett nettsted.</span></li>
+    <li><b>Nye versjoner hentes her</b><span class="dus">Nattugle oppdaterer filtrene selv, men ikke programmet.</span></li>
+  </ul>
+</div></section>
+</main>
+<footer><div class="i"><span>Nattugle er fri programvare under GPL-3.0.</span><span><a href="https://github.com/on200w/Nattugle">Kildekode</a> · <a href="https://github.com/on200w/Nattugle/blob/main/THIRD-PARTY.md">Innhold fra andre</a> · <a href="https://github.com/on200w/Nattugle/issues">Meld fra om feil</a></span></div></footer>
+<script>
+{
+  const blikk = document.getElementById('blikk');
+  if (matchMedia('(prefers-reduced-motion:no-preference) and (hover:hover)').matches) addEventListener('pointermove', (e) => {
+    const r = blikk.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.max(Math.hypot(x, y), 1), k = Math.min(d / 25, 13) / d;
+    blikk.setAttribute('transform', `translate(${(x * k).toFixed(1)} ${(y * k).toFixed(1)})`);
+  }, { passive: true });
+}
+</script>
+</body>
+</html>

@@ -13,5 +13,7 @@ Nattugle er lisensiert under GPL-3.0-or-later (se `LICENSE.txt`). Disse delene k
 | [adblock-rust](https://github.com/brave/adblock-rust) fra Brave | Rust-bibliotek | MPL-2.0 |
 | [windows-rs](https://github.com/microsoft/windows-rs), [webview2-rs](https://github.com/wravery/webview2-rs) | Rust-bibliotek | MIT eller Apache-2.0 / MIT |
 | WebView2Loader.dll fra Microsoft | Følger med programmet, ikke kildekoden | [WebView2 SDK-lisensen](https://www.nuget.org/packages/Microsoft.Web.WebView2) |
+| Skriften [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | `docs/skrift/`, bare på nettsiden | OFL-1.1 |
+| [NSIS](https://nsis.sourceforge.io/License) | Installeren er laget med NSIS | zlib/libpng, LZMA-delen CPL-1.0 med unntak |
 
 Resten av Rust-bibliotekene står i `Cargo.lock`.
