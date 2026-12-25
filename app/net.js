@@ -188,16 +188,15 @@ function setup(ui) {
     open = openSites();
     gone = gone.filter(([site]) => !store.settings.keep.includes(site) && !open.has(site));
     if (!gone.length) return;
-    await ses.clearData({ origins: [...new Set(gone.map((g) => g[1]))] });
-    // Nettsteder som er åpnet igjen mens slettingen pågikk, beholder de nye kapslene sine.
-    open = openSites();
-    const s = store.settings, sites = new Set(gone.map((g) => g[0]).filter((x) => !open.has(x)));
+    const s = store.settings, sites = new Set(gone.map((g) => g[0]));
     const stay = new Set([...open, ...s.keep, ...s.logins.filter((x) => !s.not_keep.includes(x))]);
     const visited = new Set(op('visited_sites'));
     for (const c of await ses.cookies.get({})) {
       const host = c.domain.replace(/^\./, ''), url = `${c.secure ? 'https' : 'http'}://${host}${c.path}`, site = root(url);
       if (sites.has(site) || (!stay.has(site) && !visited.has(site))) await ses.cookies.remove(url, c.name).catch(() => {});
     }
+    // Dette kan ta noen sekunder. Kapslene er tatt først, så et nettsted som åpnes igjen imens, beholder de nye.
+    await ses.clearData({ dataTypes: ['cache', 'fileSystems', 'indexedDB', 'localStorage', 'serviceWorkers', 'webSQL', 'backgroundFetch'], origins: [...new Set(gone.map((g) => g[1]))] });
   }
 
   async function clearAll() {

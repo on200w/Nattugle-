@@ -198,10 +198,12 @@ check('fanen åpnes igjen med historikk', await until(async () => (await page('d
 // Glemme nettsteder
 await answer(false);
 const cookies = () => main((_, __, e) => e.session.defaultSession.cookies.get({}).then((c) => c.map((x) => x.domain + ' ' + x.name)));
+await main((x) => Promise.all(x.state().tabs.filter((t) => t.wc && t.url.includes('www.avis')).map((t) => t.wc.executeJavaScript('localStorage.setItem("spor", "1")'))));
 check('kapselen finnes før fanen lukkes', (await cookies()).join().includes('besok'));
 await main((x) => { for (const t of x.state().tabs.filter((y) => [...y.origins].some((o) => o.includes('avis')))) x.close(t.id); });
-check('nettstedet glemmes når siste fane lukkes', await until(async () => !(await cookies()).length), await cookies());
+check('kapslene slettes når siste fane lukkes', await until(async () => !(await cookies()).length), await cookies());
 await visit('www.avis.test', 'https://www.avis.test/');
+check('annen lagring slettes også', !!(await until(() => page('localStorage.getItem("spor") === null'))));
 await page('document.querySelector("#pw").focus()');
 await main((x) => x.state().tabs.find((t) => t.id === x.state().active).wc.sendInputEvent({ type: 'char', keyCode: 'a' }));
 check('passordfelt oppdages', await until(() => main((x) => x.settings().logins.includes('avis.test'))));
