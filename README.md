@@ -4,6 +4,8 @@
 
 En lett nettleser for Windows med innebygd annonse- og sporingsblokkering.
 
+[Nettside og nedlasting](https://on200w.github.io/Nattugle-/)
+
 ## Bruk
 
 Kjør `Nattugle-installer.exe`, eller start `nattugle.exe` rett fra en mappe der også `WebView2Loader.dll` ligger.
