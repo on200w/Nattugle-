@@ -189,7 +189,7 @@ mod tests {
         let mut b = Builder::new();
         for l in LISTS {
             let t = bundled(l);
-            assert!(t.starts_with(['!', '[', '#']), "{}", l.file);
+            assert!(t.trim_start_matches('\u{feff}').starts_with(['!', '[', '#']), "{}", l.file);
             b.add(l, t);
         }
         let (engine, scam) = b.finish("||min-regel.test^\nskjul.test##.boks");

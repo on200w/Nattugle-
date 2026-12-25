@@ -6,10 +6,10 @@ const { chromium } = createRequire(process.env.PW || import.meta.url)('playwrigh
 const dir = process.argv[2], browser = await chromium.launch();
 let bad = 0;
 const check = (name, ok, extra = '') => { console.log(ok ? 'ok  ' : 'FEIL', name, ok ? '' : extra); if (!ok) bad++; };
-await Promise.all(['start', 'settings', 'warning', 'listed'].map(async (name) => {
+await Promise.all(['start', 'settings', 'warning', 'listed', 'error', 'downloads'].map(async (name) => {
   const page = await browser.newPage({ viewport: { width: 1000, height: 760 } }), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(() => { window.sent = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessage: (m) => sent.push(m), addEventListener() {} }; });
+  await page.addInitScript(() => { window.sent = []; window.nattugle = { post: (m) => sent.push(m), on() {} }; });
   await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(`${dir}/${name}.html`) }));
   await page.goto(`https://nattugle.localhost/${name}`);
   await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });

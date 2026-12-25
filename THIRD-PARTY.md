@@ -10,10 +10,10 @@ Nattugle er lisensiert under GPL-3.0-or-later (se `LICENSE.txt`). Disse delene k
 | [Dandelion Sprouts norske filtre](https://github.com/DandelionSprout/adfilt) | `assets/lists/norwegian.txt.gz` | [Dandelicence](https://github.com/DandelionSprout/adfilt/blob/master/LICENSE.md) |
 | [HaGeZi DNS Blocklists](https://github.com/hagezi/dns-blocklists) (Fake, Threat Intelligence Feeds Mini) | `assets/lists/scam-{fake,threats}.txt.gz` | GPL-3.0 |
 | [SponsorBlock](https://sponsor.ajay.app)-data | Hentes bare når funksjonen er slått på | CC BY-NC-SA 4.0 |
+| [Electron](https://www.electronjs.org/), med [Chromium](https://www.chromium.org/) og Node.js | Følger med programmet | MIT. Chromiums lisenser ligger i `LICENSES.chromium.html` |
+| [electron-updater](https://www.electron.build/) | Følger med programmet | MIT |
 | [adblock-rust](https://github.com/brave/adblock-rust) fra Brave | Rust-bibliotek | MPL-2.0 |
-| [windows-rs](https://github.com/microsoft/windows-rs), [webview2-rs](https://github.com/wravery/webview2-rs) | Rust-bibliotek | MIT eller Apache-2.0 / MIT |
-| WebView2Loader.dll fra Microsoft | Følger med programmet, ikke kildekoden | [WebView2 SDK-lisensen](https://www.nuget.org/packages/Microsoft.Web.WebView2) |
 | Skriften [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | `docs/skrift/`, bare på nettsiden | OFL-1.1 |
 | [NSIS](https://nsis.sourceforge.io/License) | Installeren er laget med NSIS | zlib/libpng, LZMA-delen CPL-1.0 med unntak |
 
-Resten av Rust-bibliotekene står i `Cargo.lock`.
+Resten av Rust-bibliotekene står i `Cargo.lock`, og resten av JavaScript-bibliotekene i `app/package-lock.json`.

@@ -13,6 +13,12 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-${{ hashFiles('Cargo.lock') }}
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: rustup target add wasm32-unknown-unknown

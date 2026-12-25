@@ -8,9 +8,8 @@ En lett nettleser for Windows med innebygd annonse- og sporingsblokkering.
 
 ## Bruk
 
-Kjør `Nattugle-installer.exe`, eller start `nattugle.exe` rett fra en mappe der også `WebView2Loader.dll` ligger.
-Installeren legger Nattugle i `%LOCALAPPDATA%\Programs\Nattugle` og trenger ikke administratortilgang. Nattugle trenger
-WebView2 fra Microsoft Edge, som følger med Windows 11 og de fleste Windows 10-maskiner.
+Kjør installeren. Nattugle legges i `%LOCALAPPDATA%\Programs`, og trenger ikke administratortilgang eller noe fra
+Microsoft Edge. Motoren er Chromium, og følger med. Krever 64-biters Windows 10 eller nyere.
 
 Skjoldet viser hvor mye som er stoppet på siden. Klikk på det for å se hvem det var, eller for å slå av
 blokkeringen på et nettsted som ikke virker.
@@ -28,10 +27,10 @@ rekkefølge i verktøylinjen, bokmerkelinje og innholdet på startsiden.
 
 ## Slik holdes minnebruken nede
 
-- Fanelinje og meny tegnes direkte av programmet, ikke som en nettside.
-- Filtrene ligger i en ferdig kompilert tabell på rundt 12 MB. Den bygges i en egen prosess som avsluttes etterpå.
-- Bakgrunnsfaner fryses etter ett minutt og lukkes ned etter 15 (kan endres i innstillingene). Faner med lyd eller
-  påbegynte skjemaer lukkes ikke. En fane som er lukket ned, lastes på nytt og mister tilbake-historikken.
+- Filtermotoren er Rust i WebAssembly og bruker rundt 30 MB, uansett hvor mange faner som er åpne.
+  Den bygges i en egen prosess som avsluttes etterpå.
+- Bakgrunnsfaner lukkes ned etter 15 minutter (kan endres i innstillingene) og beholder tilbake-historikken.
+  Faner med lyd eller påbegynte skjemaer lukkes ikke.
 - Gjenåpnede faner lastes først når du klikker på dem.
 
 ## Slik stoppes annonser og sporing
@@ -39,7 +38,7 @@ rekkefølge i verktøylinjen, bokmerkelinje og innholdet på startsiden.
 - uBlock Origins filtre, EasyList, EasyPrivacy, EasyList Cookie og Dandelion Sprouts norske liste, oppdatert annenhver dag.
 - Sporingsparametere som `utm_source` og `fbclid` fjernes fra adresser.
 - HTTPS prøves først, Global Privacy Control sendes, og WebRTC avslører ikke lokale IP-adresser.
-- Edges strenge sporingsvern er på.
+- Nettsteder du aldri har åpnet selv, får verken lese eller lagre informasjonskapsler gjennom andre sider.
 - Nattugle trykker «Avvis» på samtykkebannere som har en slik knapp. Andre bannere skjules.
 - Når den siste fanen med et nettsted lukkes, slettes det nettstedet har lagret. Har du skrevet passord der, blir du
   spurt om du vil forbli innlogget. «Husk meg på …» finnes også i skjoldmenyen.
@@ -58,21 +57,34 @@ Ingen liste fanger alt. Nye svindelsider kan slippe gjennom.
 
 ## Begrensninger
 
-- Motoren er Chromium via WebView2, så tunge nettsteder bruker fortsatt mye minne.
-- Microsoft SmartScreen er på som standard og beskytter mot svindelsider, men kan sende adresser til Microsoft. Den kan slås av i innstillingene.
+- Tunge nettsteder bruker mye minne, som i andre Chromium-nettlesere.
+- Netflix og andre tjenester med kopisperre (Widevine) virker ikke.
+- Nattugle lagrer ikke passord. Du kan forbli innlogget på nettsteder du velger.
+- Utvidelser støttes ikke.
 - Vernet mot gjenkjenning gjelder selve siden, ikke bakgrunnsskript (workers).
-- WebSocket-trafikk kan ikke filtreres gjennom WebView2.
 
 Alle data ligger i `%LOCALAPPDATA%\Nattugle`.
 
+## Oppbygning
+
+- `src/` er kjernen i Rust: filtre, svindelvern, innstillinger, bokmerker og nettleserens egne sider. Den bygges til WebAssembly.
+- `app/` er vinduet, fanene og alt som snakker med Chromium, gjennom Electron. `net.js` har vernet, `ui.*` er grensesnittet.
+- Sidene kjører i Chromiums sandkasse, uten tilgang til Node eller nettleserens egne sider.
+
 ## Bygge selv
 
-På Windows med Rust: `cargo build --release`. Fra Linux: `cargo build --release --target x86_64-pc-windows-gnu` med mingw-w64.
-Tester: `cargo test`, og `cargo build --release --example filterserver && node tests/page.mjs` (krever Playwright).
-Nettleserens egne sider: `NATTUGLE_PAGES=/tmp/sider cargo test pages && node tests/ui.mjs /tmp/sider`, etter at mappen er laget.
+Krever Rust med `wasm32-unknown-unknown`, og Node 24.
 
-Installeren: `installer/bygg.sh <mappe med nattugle.exe og WebView2Loader.dll>` (krever NSIS). Nettsiden ligger i `docs/`,
-og installeren den tilbyr, i `docs/last-ned/`.
+```
+npm ci && npm ci --prefix app
+npm run core    # bygger kjernen
+npm start       # starter Nattugle
+npm test        # kjører hele nettleseren mot en lokal nettserver
+npm run dist    # lager installeren
+```
+
+GitHub Actions kjører testene på Windows ved hver endring. `oppdater.yml` ser hver dag etter en ny versjon av motoren,
+tester den, og gir ut en oppdatering som Nattugle henter selv.
 
 ## Lisens
 
