@@ -77,8 +77,13 @@ const start = () => _electron.launch({
 });
 let app = await start();
 app.process().stderr.on('data', (d) => { if (/Error:|at .*app\//.test(d)) console.log(String(d)); });
-/** Kjører i hovedprosessen med Nattugles egne handlinger tilgjengelig. */
-const main = (f, arg) => app.evaluate((e, [src, x]) => { const n = globalThis.nattugle; return (0, eval)(`(${src})`)(n, x, e); }, [f.toString(), arg]);
+/**
+ * Kjører i hovedprosessen med Nattugles egne handlinger tilgjengelig. Feilsøkeren kan avbryte kode som er i gang,
+ * også et kall i kjernen, så handlingen legges i køen i stedet.
+ */
+const main = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => {
+  setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } });
+}), [f.toString(), arg]);
 const state = () => main((n) => { const { tabs, active } = n.state(); return { active, tabs: tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, label: t.label, awake: !!t.wc, blocked: t.blocked, dirty: t.dirty })) }; });
 const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c), code);
 const ui = (code) => main((n, c) => n.state().ui.webContents.executeJavaScript(c), code);
@@ -90,6 +95,7 @@ check('starter og viser startsiden', await until(async () => (await url()) === '
 await main((n, d, e) => {
   e.app.setPath('downloads', d);
   globalThis.asked = []; globalThis.answer = 1;
+  e.Menu.prototype.popup = () => {};
   e.dialog.showMessageBox = async (_, o) => { globalThis.asked.push(o.message); return { response: globalThis.answer }; };
 }, downloads);
 const asked = () => main(() => globalThis.asked.splice(0));
@@ -204,6 +210,23 @@ await main((x) => { x.act('newtab'); for (const t of x.state().tabs.filter((y) =
 check('spør om innloggingen skal huskes', await until(() => main((x) => x.settings().keep.includes('avis.test'))) && (await cookies()).join().includes('besok'));
 await answer(false);
 
+// Stavekontroll med ordbøkene som følger med
+await visit('andre.test', 'https://andre.test/');
+await page('document.body.insertAdjacentHTML("afterbegin", "<textarea id=ord lang=nb style=\'position:fixed;left:0;top:0;width:200px;height:60px;z-index:9\'></textarea>")');
+await main((x) => { const { wc } = x.state().tabs.find((t) => t.id === x.state().active); wc.focus(); globalThis.feil = []; wc.on('context-menu', (_, p) => globalThis.feil.push([p.misspelledWord, p.dictionarySuggestions])); });
+await page('document.querySelector("#ord").focus()');
+for (const c of 'netleser ') {
+  await main((x, k) => { const { wc } = x.state().tabs.find((y) => y.id === x.state().active); for (const type of ['keyDown', 'char', 'keyUp']) wc.sendInputEvent({ type, keyCode: k === ' ' ? 'Space' : k }); }, c);
+  await sleep(30);
+}
+await sleep(1000);
+const spelled = await until(async () => {
+  await main((x) => { const { wc } = x.state().tabs.find((t) => t.id === x.state().active); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: 15, y: 12, button: 'right', clickCount: 1 }); });
+  await sleep(400);
+  return main((x) => x && globalThis.feil.some(([w, s]) => w === 'netleser' && s.includes('nettleser')));
+});
+check('stavekontroll på norsk uten nettet', spelled, await main(() => globalThis.feil.slice(-1)));
+
 // Innstillinger og grensesnitt
 await main((x) => x.act('settings'));
 await until(() => page('document.querySelectorAll("[data-bool]").length > 5'));
@@ -212,6 +235,7 @@ await page('document.querySelector(".preset[data-base=\\"#12172b\\"]").click()')
 check('farger endres med en gang', await until(async () => (await ui('document.documentElement.style.cssText')).includes('#12172b')));
 await pick('side_tabs', 'true');
 check('faner på siden', await until(async () => (await ui('document.body.classList.contains("side")')) && (await main((x) => x.state().tabs.find((t) => t.id === x.state().active).view.getBounds().x)) === 220));
+check('adressefeltet følger fanen', (await ui('document.querySelector("#address").value')) === '', await ui('document.querySelector("#address").value'));
 await shot('side-faner');
 await pick('side_tabs', 'false');
 await main((x) => { x.state().ui.webContents.focus(); x.act('address'); });

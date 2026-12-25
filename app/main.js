@@ -26,6 +26,20 @@ protocol.registerSchemesAsPrivileged([
 // Samme navn som andre Chromium-nettlesere, både for nettsteder som avviser ukjente og for ikke å skille seg ut.
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|nattugle[^/ ]*)\/\S+/gi, '').replace(/Chrome\/(\d+)[\d.]+/, 'Chrome/$1.0.0.0');
 Menu.setApplicationMenu(null);
+// Ordbøkene følger med. Uten dem i profilen ville motoren hentet dem fra Google.
+{
+  const from = [path.join(__dirname, 'ordbok'), path.join(__dirname, '../assets/ordbok')].find((d) => fs.existsSync(d)), to = path.join(DIR, 'profil', 'Dictionaries');
+  fs.mkdirSync(to, { recursive: true });
+  for (const f of fs.readdirSync(from)) if (f.endsWith('.bdic') && !fs.existsSync(path.join(to, f))) fs.writeFileSync(path.join(to, f), fs.readFileSync(path.join(from, f)));
+  app.on('session-created', (s) => s.setSpellCheckerDictionaryDownloadURL('https://ordbok.invalid/'));
+}
+
+// Feil skrives til feil.log i datamappen, og nettleseren fortsetter.
+for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, (x) => {
+  const text = `${new Date().toISOString()} ${x?.stack || x}\n`;
+  console.error(text);
+  try { fs.appendFileSync(path.join(DIR, 'feil.log'), text); } catch {}
+});
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
@@ -222,7 +236,7 @@ function moveTab(id, to) {
 function openPage(name) {
   const url = pageUrl(name), there = tabs.find((t) => t.url.split('#')[0] === url), t = current();
   if (there) return activate(there.id);
-  if (t?.url.startsWith(pageUrl('start'))) t.load(url); else open(url, { opener: t });
+  if (t?.url.startsWith(pageUrl('start'))) { ui.webContents.send('ui', { t: 'left' }); t.load(url); t.wc.focus(); } else open(url, { opener: t });
 }
 
 function go(text) {
@@ -232,7 +246,7 @@ function go(text) {
   push();
 }
 
-const focusField = () => { if (full) return; ui.webContents.focus(); ui.webContents.send('ui', { t: 'field' }); };
+const focusField = () => { if (full) return; ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'field' })); }; // etter `push`, så feltet kjenner den nye fanen
 
 function fullscreen(on, page = false) {
   if (page) pageFull = on;
@@ -438,15 +452,7 @@ app.whenReady().then(async () => {
     started: (x) => { if (x.item) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
   menus = require('./menus')({ win: () => win, ui: () => ui.webContents, tabs: () => tabs, current, act, open, go, close: closeTab, activate, pin, set, memory, settingsChanged, updateFilters, clearData, savePage, marks: (name, args) => { op(name, args); push(); } });
-
-// Feil skrives til feil.log i datamappen, og nettleseren fortsetter.
-for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, (x) => {
-  const text = `${new Date().toISOString()} ${x?.stack || x}\n`;
-  console.error(text);
-  try { fs.appendFileSync(store.file('feil.log'), text); } catch {}
-});
-  // Windows har egen stavekontroll. Andre steder ville motoren hentet ordbøker fra Google.
-  session.defaultSession.setSpellCheckerEnabled(process.platform === 'win32');
+  session.defaultSession.setSpellCheckerLanguages(['nb-NO', 'en-US']);
   createWindow();
   applyTheme();
   layout();

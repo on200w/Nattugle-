@@ -44,6 +44,7 @@ rekkefølge i verktøylinjen, bokmerkelinje og innholdet på startsiden.
   spurt om du vil forbli innlogget. «Husk meg på …» finnes også i skjoldmenyen.
 - PC-en blir vanskeligere å kjenne igjen: lerret, lyd, skjermkort og maskinvare gir litt andre svar på hvert nettsted.
   Kan settes til strengt, eller slås av for ett nettsted i skjoldmenyen.
+- Ordbøkene til stavekontrollen følger med, og motoren henter ingenting fra Google.
 - SponsorBlock kan slås på for YouTube. Tjenesten får IP-adressen din og fire tegn av en kontrollsum, ikke hvilken video du ser.
 
 ## Slik stoppes svindel

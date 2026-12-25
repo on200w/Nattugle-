@@ -17,7 +17,11 @@
     "productName": "Nattugle Chromium",
     "copyright": "GPL-3.0-or-later",
     "directories": { "app": "app", "output": "dist" },
-    "files": ["**/*", { "from": "assets/lists", "to": "lists" }],
+    "files": ["**/*", { "from": "../assets/lists", "to": "lists" },
+        {
+          "from": "../assets/ordbok",
+          "to": "ordbok"
+        }],
     "extraFiles": [{ "from": "LICENSE.txt", "to": "LICENSE-Nattugle.txt" }, "THIRD-PARTY.md"],
     "compression": "maximum",
     "electronLanguages": ["nb", "en-US"],
