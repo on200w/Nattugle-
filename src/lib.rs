@@ -327,6 +327,18 @@ mod wasm {
     use std::cell::RefCell;
 
     thread_local!(static CORE: RefCell<Core> = RefCell::default());
+    thread_local!(static FAULT: RefCell<String> = RefCell::default());
+
+    /// Hva som gikk galt sist, som en buffer.
+    #[no_mangle]
+    pub extern "C" fn fault() -> u64 {
+        give(FAULT.with(|f| f.take()).into_bytes())
+    }
+
+    #[no_mangle]
+    pub extern "C" fn init() {
+        std::panic::set_hook(Box::new(|p| FAULT.with(|f| *f.borrow_mut() = p.to_string())));
+    }
 
     /// Gir fra seg en buffer. Adressen ligger i de øvre 32 bitene, lengden i de nedre.
     fn give(b: Vec<u8>) -> u64 {

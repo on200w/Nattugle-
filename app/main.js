@@ -438,6 +438,13 @@ app.whenReady().then(async () => {
     started: (x) => { if (x.item) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
   menus = require('./menus')({ win: () => win, ui: () => ui.webContents, tabs: () => tabs, current, act, open, go, close: closeTab, activate, pin, set, memory, settingsChanged, updateFilters, clearData, savePage, marks: (name, args) => { op(name, args); push(); } });
+
+// Feil skrives til feil.log i datamappen, og nettleseren fortsetter.
+for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, (x) => {
+  const text = `${new Date().toISOString()} ${x?.stack || x}\n`;
+  console.error(text);
+  try { fs.appendFileSync(store.file('feil.log'), text); } catch {}
+});
   // Windows har egen stavekontroll. Andre steder ville motoren hentet ordbøker fra Google.
   session.defaultSession.setSpellCheckerEnabled(process.platform === 'win32');
   createWindow();

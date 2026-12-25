@@ -5,6 +5,7 @@ const path = require('node:path');
 
 function load(file = path.join(__dirname, 'core.wasm')) {
   const { exports: x } = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(file)), {});
+  x.init();
   const give = (bytes) => {
     const p = x.alloc(bytes.length) >>> 0;
     new Uint8Array(x.memory.buffer, p, bytes.length).set(bytes);
@@ -17,7 +18,13 @@ function load(file = path.join(__dirname, 'core.wasm')) {
     return out;
   };
   return {
-    op: (name, args = {}) => JSON.parse(take(x.call(...give(Buffer.from(JSON.stringify([name, args]))))).toString()),
+    op(name, args = {}) {
+      try {
+        return JSON.parse(take(x.call(...give(Buffer.from(JSON.stringify([name, args]))))).toString());
+      } catch (e) {
+        throw new Error(`Kjernen stoppet i «${name}»: ${take(x.fault()) || e.message}`);
+      }
+    },
     loadFilters: (engine, scam) => !!x.load_filters(...give(engine), ...give(scam)),
     buildFinish: (mine) => {
       const all = take(x.build_finish(...give(Buffer.from(mine))));

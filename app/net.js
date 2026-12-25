@@ -189,7 +189,9 @@ function setup(ui) {
     gone = gone.filter(([site]) => !store.settings.keep.includes(site) && !open.has(site));
     if (!gone.length) return;
     await ses.clearData({ origins: [...new Set(gone.map((g) => g[1]))] });
-    const s = store.settings, sites = new Set(gone.map((g) => g[0]));
+    // Nettsteder som er åpnet igjen mens slettingen pågikk, beholder de nye kapslene sine.
+    open = openSites();
+    const s = store.settings, sites = new Set(gone.map((g) => g[0]).filter((x) => !open.has(x)));
     const stay = new Set([...open, ...s.keep, ...s.logins.filter((x) => !s.not_keep.includes(x))]);
     const visited = new Set(op('visited_sites'));
     for (const c of await ses.cookies.get({})) {
