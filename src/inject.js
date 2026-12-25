@@ -120,6 +120,8 @@
     });
     let dirty = false;
     addEventListener('input', (e) => { if (e.isTrusted && !dirty) { dirty = true; port.postMessage({ t: 'dirty' }); } }, true);
+    let login = false;
+    addEventListener('input', (e) => { if (e.isTrusted && !login && e.target.type === 'password') { login = true; port.postMessage({ t: 'login' }); } }, true);
   }
 
   let pending = new Set(), timer = 0;

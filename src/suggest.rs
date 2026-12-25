@@ -87,6 +87,16 @@ impl Suggest {
         }
     }
 
+    /// Adressefeltet er fylt ut til en kjent adresse, så Enter går dit og ikke til et søk.
+    pub fn completed(&self, full: &str) {
+        if let Some(r) = self.rows.borrow_mut().first_mut() {
+            *r = Row { icon: Icon::Page, text: full.into(), side: "Gå til siden".into(), go: full.into() };
+        }
+        unsafe {
+            let _ = InvalidateRect(Some(self.hwnd.get()), None, false);
+        }
+    }
+
     /// Flytter markeringen og gir teksten som skal stå i adressefeltet.
     pub fn step(&self, d: i32) -> Option<String> {
         let rows = self.rows.borrow();

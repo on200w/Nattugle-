@@ -1,13 +1,13 @@
 //! Én fane: WebView2-visningen og alt som skal skje med trafikken i den.
 use crate::{
-    block::Verdict,
-    pages,
+    block::{Extras, Verdict},
+    pages, scam,
     store::{self, host},
     window::{app, defer, now, App},
 };
 use std::{
     cell::{Cell, RefCell},
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     rc::Rc,
     time::Instant,
 };
@@ -41,6 +41,8 @@ pub struct Tab {
     pub suspended: Cell<bool>,
     /// Brukeren har skrevet noe på siden, så den må ikke kastes.
     pub dirty: Cell<bool>,
+    /// Nettsteder fanen har vært innom, som https://eksempel.no
+    pub origins: RefCell<BTreeSet<String>>,
     pub icon: Cell<*mut GpBitmap>,
     pub last_active: Cell<Instant>,
     pub traffic: RefCell<Traffic>,
@@ -74,6 +76,11 @@ fn no_fragment(u: &str) -> &str {
     u.split('#').next().unwrap_or(u)
 }
 
+pub fn origin(u: &str) -> Option<String> {
+    let (scheme, rest) = u.split_once("://")?;
+    is_web(u).then(|| format!("{scheme}://{}", rest.split(['/', '?', '#']).next().unwrap_or("")))
+}
+
 fn is_web(u: &str) -> bool {
     u.starts_with("https://") || u.starts_with("http://")
 }
@@ -95,6 +102,7 @@ impl Tab {
             pinned: Cell::new(false),
             suspended: Cell::new(false),
             dirty: Cell::new(false),
+            origins: RefCell::default(),
             icon: Cell::new(std::ptr::null_mut()),
             last_active: Cell::new(Instant::now()),
             traffic: RefCell::default(),
@@ -300,6 +308,23 @@ impl Tab {
                 });
             }
         });
+        on!(v, add_PermissionRequested, PermissionRequestedEventHandler, |tab, args| if let Some(x) = args {
+            let _ = &tab;
+            let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+            x.PermissionKind(&mut kind)?;
+            if kind == COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS && !a.store.borrow().settings.notifications {
+                // Ikke lagre svaret i motoren, ellers virker ikke innstillingen når den slås på.
+                if let Ok(x) = x.cast::<ICoreWebView2PermissionRequestedEventArgs3>() {
+                    let _ = x.SetSavesInProfile(false);
+                }
+                x.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY)?;
+            }
+        });
+        if let Ok(v4) = v.cast::<ICoreWebView2_4>() {
+            on!(v4, add_DownloadStarting, DownloadStartingEventHandler, |tab, args| if let Some(x) = args {
+                tab.download(a, x)?
+            });
+        }
         if let Ok(v8) = v.cast::<ICoreWebView2_8>() {
             on!(v8, add_IsDocumentPlayingAudioChanged, IsDocumentPlayingAudioChangedEventHandler, |tab, args| {
                 if let Some(v) = tab.view().and_then(|v| v.cast::<ICoreWebView2_8>().ok()) {
@@ -410,7 +435,14 @@ impl Tab {
                 let _ = headers.SetHeader(w!("Sec-GPC"), w!("1"));
                 let _ = headers.SetHeader(w!("DNT"), w!("1"));
             }
-            if main || a.store.borrow().is_allowed(&top) {
+            if main {
+                return Ok(());
+            }
+            if a.is_scam(host(&uri)) && !a.proceed.borrow().contains(host(&top)) {
+                self.count(a, &uri);
+                return a.respond(args, 403, "Content-Type: text/plain\nCache-Control: no-store", b"");
+            }
+            if a.store.borrow().is_allowed(&top) {
                 return Ok(());
             }
             let kind = match ctx {
@@ -496,6 +528,9 @@ impl Tab {
                 let s = a.store.borrow();
                 (s.settings.https_first, s.settings.clean_links)
             };
+            if a.store.borrow().settings.scam_guard && !a.proceed.borrow().contains(&h) && (a.is_scam(&h) || scam::impersonates(&h).is_some()) {
+                return go(pages::warning_url(&url));
+            }
             if url.starts_with("http://") && redirected && self.upgraded.borrow().as_deref() == Some(&h) {
                 a.http_ok.borrow_mut().insert(h.clone()); // nettstedet insisterer på http
             }
@@ -552,8 +587,13 @@ impl Tab {
         if !is_web(url) || pages::is_internal(url) || a.store.borrow().is_allowed(&self.top.borrow()) {
             return;
         }
-        let gpc = a.store.borrow().settings.gpc;
-        let Some(js) = a.blocker.borrow().as_ref().map(|b| b.page_script(url, &h, gpc)) else { return };
+        let x = {
+            let st = a.store.borrow();
+            let s = &st.settings;
+            let known = s.fingerprint_off.contains(scam::root(host(&self.top.borrow())));
+            Extras { gpc: s.gpc, reject_cookies: s.reject_cookies, fingerprint: if known { 0 } else { s.fingerprint }, sponsor: s.sponsorblock, seed: a.seed }
+        };
+        let Some(js) = a.blocker.borrow().as_ref().map(|b| b.page_script(url, &h, x)) else { return };
         self.scripts.borrow_mut().push((h.clone(), None));
         let tab = self.clone();
         unsafe {
@@ -582,6 +622,9 @@ impl Tab {
         *self.top.borrow_mut() = url.clone();
         if is_web(&url) && !pages::is_internal(&url) {
             a.store.borrow_mut().visit(&url, "", now());
+            if let Some(o) = origin(&url) {
+                self.origins.borrow_mut().insert(o);
+            }
         }
         a.url_changed(self.id);
     }
@@ -616,6 +659,39 @@ impl Tab {
         }
         a.repaint();
         Ok(())
+    }
+
+    fn download(self: &Rc<Self>, a: &'static App, args: ICoreWebView2DownloadStartingEventArgs) -> Result<()> {
+        unsafe {
+            let uri = get(|p| args.DownloadOperation().and_then(|d| d.Uri(p)));
+            let path = get(|p| args.ResultFilePath(p));
+            let name = path.rsplit(['\\', '/']).next().unwrap_or("").to_string();
+            let page = self.top.borrow().clone();
+            let from = if host(&uri).is_empty() { host(&page) } else { host(&uri) }.to_string();
+            let scam = a.is_scam(&from);
+            let risk = scam::file_risk(&name);
+            if !scam && (risk == scam::FileRisk::None || !a.store.borrow().settings.check_downloads) {
+                return Ok(());
+            }
+            let deferral = args.GetDeferral()?;
+            defer(move || {
+                let why = if scam {
+                    "Siden den kommer fra, står på en liste over svindel og skadelig programvare."
+                } else if risk == scam::FileRisk::Disguised {
+                    "Navnet får filen til å se ut som noe annet enn et program. Det er et vanlig triks for å lure folk."
+                } else {
+                    "Dette er en programfil. Den kan gjøre endringer på PC-en når du åpner den. Last den bare ned hvis du kjenner avsenderen."
+                };
+                // Vis navnet uten tegn som kan snu leseretningen.
+                let shown: String = name.chars().filter(|c| !c.is_control() && !matches!(c, '\u{200e}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')).collect();
+                if !a.ask("Vil du laste ned filen?", &format!("{shown}\nfra {from}\n\n{why}\n\nVil du laste den ned likevel?")) {
+                    let _ = args.SetCancel(true);
+                    let _ = args.SetHandled(true);
+                }
+                let _ = deferral.Complete();
+            });
+            Ok(())
+        }
     }
 
     fn new_window(self: &Rc<Self>, a: &'static App, args: ICoreWebView2NewWindowRequestedEventArgs) -> Result<()> {
@@ -656,6 +732,12 @@ impl Tab {
                 }
             }
             "dirty" => self.dirty.set(true),
+            "login" => {
+                let site = scam::root(host(source)).to_string();
+                let mut s = a.store.borrow_mut();
+                s.settings.logins.insert(site);
+                s.touch();
+            }
             "pick" => {
                 let sel = m["sel"].as_str().unwrap_or("");
                 if a.picking.replace(0) == self.id && !sel.is_empty() && sel.len() < 500 && !sel.contains(['\n', '\r']) && !sel.starts_with(['+', '^']) {

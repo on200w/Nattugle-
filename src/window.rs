@@ -3,9 +3,10 @@ use crate::{
     block::{self, Blocker},
     draw::*,
     keys, pages,
+    scam::{self, ScamList},
     store::{self, parse_color, Page, Session, Store, BUTTONS},
     suggest::Suggest,
-    tab::{Open, Tab},
+    tab::{get, origin, Open, Tab},
 };
 use std::{
     cell::{Cell, RefCell},
@@ -42,6 +43,7 @@ const TIMER_TICK: usize = 1;
 const TIMER_UPDATE: usize = 2;
 const TIMER_QUIT: usize = 3;
 const TIMER_SPIN: usize = 4;
+const TIMER_FORGET: usize = 5;
 const CAPTION_W: i32 = 46;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -81,6 +83,11 @@ pub struct App {
     edit: Cell<HWND>,
     pub env: RefCell<Option<ICoreWebView2Environment>>,
     pub blocker: RefCell<Option<Rc<Blocker>>>,
+    scam: RefCell<Option<ScamList>>,
+    /// Tilfeldig tall for denne økten, brukt av vernet mot gjenkjenning.
+    pub seed: u32,
+    /// Nettsteder som er lukket og skal glemmes.
+    leftover: RefCell<Vec<String>>,
     pub store: RefCell<Store>,
     tabs: RefCell<Vec<Rc<Tab>>>,
     active: Cell<u64>,
@@ -146,6 +153,10 @@ fn engine_file(dir: &std::path::Path) -> PathBuf {
     dir.join(concat!("filters-", env!("CARGO_PKG_VERSION"), ".dat"))
 }
 
+fn scam_file(dir: &std::path::Path) -> PathBuf {
+    dir.join(concat!("scam-", env!("CARGO_PKG_VERSION"), ".dat"))
+}
+
 fn pt(l: LPARAM) -> POINT {
     POINT { x: (l.0 & 0xffff) as i16 as i32, y: ((l.0 >> 16) & 0xffff) as i16 as i32 }
 }
@@ -207,7 +218,7 @@ pub fn run() {
         let _ = std::fs::create_dir_all(&dir);
         let ok = {
             let set = Store::open(dir.clone()).settings;
-            block::build(&dir.join("lists"), &engine_file(&dir), &set.lists_off, &set.my_filters).is_ok()
+            block::build(&dir.join("lists"), &engine_file(&dir), &scam_file(&dir), &set.lists_off, &set.my_filters).is_ok()
         };
         std::process::exit(if ok { 0 } else { 1 });
     }
@@ -265,6 +276,9 @@ pub fn run() {
             edit: Cell::new(HWND::default()),
             env: RefCell::default(),
             blocker: RefCell::default(),
+            scam: RefCell::default(),
+            seed: std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), 0u8) as u32,
+            leftover: RefCell::default(),
             store: RefCell::new(store),
             tabs: RefCell::default(),
             active: Cell::new(0),
@@ -388,10 +402,11 @@ impl App {
     fn load_filters(&'static self) {
         let dir = self.store.borrow().dir.clone();
         let file = engine_file(&dir);
+        self.scam.replace(ScamList::load(&scam_file(&dir)));
         // Rydd bort filterfiler fra eldre utgaver.
         for f in std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|f| f.path()) {
             let name = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            if name.starts_with("filters-") && name.ends_with(".dat") && f != file {
+            if (name.starts_with("filters-") || name.starts_with("scam-")) && name.ends_with(".dat") && f != file && f != scam_file(&dir) {
                 let _ = std::fs::remove_file(f);
             }
         }
@@ -412,6 +427,7 @@ impl App {
     fn filters_changed(&'static self) {
         self.updating.set(false);
         let file = engine_file(&self.store.borrow().dir);
+        self.scam.replace(ScamList::load(&scam_file(&self.store.borrow().dir)));
         if let Some(b) = Blocker::load(&file) {
             self.blocker.replace(Some(Rc::new(b)));
         }
@@ -428,6 +444,118 @@ impl App {
     fn warn(&self, text: &str) {
         unsafe {
             MessageBoxW(Some(self.hwnd), &HSTRING::from(text), w!("Nattugle"), MB_OK | MB_ICONWARNING);
+        }
+    }
+
+    /// Et spørsmål der Nei er det trygge og forvalgte svaret.
+    pub fn ask(&self, title: &str, text: &str) -> bool {
+        unsafe { MessageBoxW(Some(self.hwnd), &HSTRING::from(text), &HSTRING::from(title), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES }
+    }
+
+    pub fn is_scam(&self, host: &str) -> bool {
+        self.store.borrow().settings.scam_guard && self.scam.borrow().as_ref().is_some_and(|s| s.contains(host))
+    }
+
+    // ---- glemme nettsteder ----
+
+    /// Domenene som er åpne i en fane.
+    fn open_sites(&self) -> HashSet<String> {
+        self.all()
+            .iter()
+            .flat_map(|t| {
+                let mut v: Vec<String> = t.origins.borrow().iter().map(|o| scam::root(store::host(o)).to_string()).collect();
+                v.push(scam::root(store::host(&t.url.borrow())).to_string());
+                v
+            })
+            .collect()
+    }
+
+    /// Kalles når en fane er lukket. Selve slettingen skjer litt senere, så lukkingen aldri venter på den.
+    fn forget_later(&'static self, origins: Vec<String>) {
+        if !self.store.borrow().settings.forget_sites || origins.is_empty() {
+            return;
+        }
+        self.leftover.borrow_mut().extend(origins);
+        unsafe {
+            SetTimer(Some(self.hwnd), TIMER_FORGET, 1500, None);
+        }
+    }
+
+    fn forget_now(&'static self) {
+        let origins = self.leftover.take();
+        let open = self.open_sites();
+        let mut gone: Vec<(String, String)> = vec![];
+        for o in origins {
+            let site = scam::root(store::host(&o)).to_string();
+            if !open.contains(&site) && !self.store.borrow().settings.keep.contains(&site) {
+                gone.push((site, o));
+            }
+        }
+        let mut sites: Vec<String> = gone.iter().map(|g| g.0.clone()).collect();
+        sites.sort();
+        sites.dedup();
+        for site in &sites {
+            let ask = {
+                let st = self.store.borrow();
+                st.settings.logins.contains(site) && !st.settings.not_keep.contains(site)
+            };
+            if ask {
+                let keep = self.ask("Husk innloggingen?", &format!("Du har logget inn på {site}.\n\nVil du fortsatt være innlogget neste gang? Svarer du nei, glemmer Nattugle nettstedet hver gang du lukker det."));
+                self.change(|s| {
+                    if keep { s.keep.insert(site.clone()) } else { s.not_keep.insert(site.clone()) };
+                });
+                self.send_state();
+            }
+        }
+        {
+            let st = self.store.borrow();
+            gone.retain(|g| !st.settings.keep.contains(&g.0));
+        }
+        if gone.is_empty() {
+            return;
+        }
+        let Some(v) = self.all().iter().find_map(|t| t.view()) else {
+            // Ingen side er åpen akkurat nå. Prøv igjen ved neste runde.
+            self.leftover.borrow_mut().extend(gone.into_iter().map(|g| g.1));
+            return;
+        };
+        for (_, o) in &gone {
+            let args = serde_json::json!({"origin": o, "storageTypes": "all"}).to_string();
+            unsafe {
+                let _ = v.CallDevToolsProtocolMethod(w!("Storage.clearDataForOrigin"), &HSTRING::from(args), None::<&ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>);
+            }
+        }
+        // Informasjonskapsler gjelder hele domenet. Ta også dem fra nettsteder brukeren aldri har besøkt, altså sporere.
+        let gone: HashSet<String> = gone.into_iter().map(|g| g.0).collect();
+        let Some(m) = v.cast::<ICoreWebView2_2>().ok().and_then(|v| unsafe { v.CookieManager() }.ok()) else { return };
+        let man = m.clone();
+        let handler = GetCookiesCompletedHandler::create(Box::new(move |_, list| {
+            let Some(list) = list else { return Ok(()) };
+            let (open, visited, keep, logins) = {
+                let st = self.store.borrow();
+                let visited: HashSet<String> = st.history.iter().map(|p| scam::root(store::host(&p.url)).to_string()).collect();
+                let logins: HashSet<String> = st.settings.logins.difference(&st.settings.not_keep).cloned().collect();
+                (self.open_sites(), visited, st.settings.keep.clone(), logins)
+            };
+            let mut n = 0;
+            unsafe {
+                list.Count(&mut n)?;
+                for i in 0..n {
+                    let c = list.GetValueAtIndex(i)?;
+                    let domain = get(|p| c.Domain(p));
+                    let site = scam::root(domain.trim_start_matches('.'));
+                    let known = open.contains(site) || keep.contains(site);
+                    // Uten historikk vet vi ikke hva som er besøkt. La innlogginger brukeren ikke er spurt om, være i fred.
+                    let unknown = !visited.contains(site) && !logins.contains(site);
+                    if !known && (gone.contains(site) || unknown) {
+                        let _ = man.DeleteCookie(&c);
+                    }
+                }
+            }
+            Ok(())
+        }));
+        unsafe {
+            let _ = m.GetCookies(PCWSTR::null(), &handler);
         }
     }
 
@@ -488,7 +616,10 @@ impl App {
     fn open_first_tabs(&'static self) {
         let restore = self.store.borrow().settings.restore;
         let mut s = self.store.borrow().load_session();
+        self.forget_later(std::mem::take(&mut s.leftover));
         if !restore {
+            let closed = s.tabs.iter().filter(|p| !p.pinned).filter_map(|p| origin(&p.url)).filter(|o| !pages::is_internal(&format!("{o}/"))).collect();
+            self.forget_later(closed);
             // Festede faner er alltid med.
             s.tabs.retain(|p| p.pinned);
             s.active = 0;
@@ -496,6 +627,7 @@ impl App {
         for p in &s.tabs {
             let t = self.insert_tab(&p.url, None);
             t.pinned.set(p.pinned);
+            t.origins.borrow_mut().extend(origin(&p.url).filter(|_| !pages::is_internal(&p.url)));
             *t.title.borrow_mut() = p.title.clone();
         }
         let arg = self.arg.take();
@@ -644,6 +776,8 @@ impl App {
             self.closed.borrow_mut().push(Page { url, title: t.title.borrow().clone(), time: 0, pinned: false });
         }
         t.discard();
+        let origins: Vec<String> = t.origins.borrow().iter().cloned().collect();
+        self.forget_later(origins);
         if self.tabs.borrow().is_empty() {
             unsafe {
                 let _ = PostMessageW(Some(self.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
@@ -695,6 +829,13 @@ impl App {
         self.save_state();
     }
 
+    /// Prøver på nytt hvis noe ikke lot seg glemme sist.
+    fn retry_forget(&'static self) {
+        if !self.leftover.borrow().is_empty() {
+            self.forget_now();
+        }
+    }
+
     fn save_state(&self) {
         if !self.started.get() || self.tabs.borrow().is_empty() {
             self.store.borrow_mut().save();
@@ -702,8 +843,9 @@ impl App {
         }
         let tabs: Vec<Page> = self.tabs.borrow().iter().map(|t| Page { url: t.url.borrow().clone(), title: t.title.borrow().clone(), time: 0, pinned: t.pinned.get() }).collect();
         let active = self.index(self.active.get()).unwrap_or(0);
+        let leftover = self.leftover.borrow().clone();
         let mut s = self.store.borrow_mut();
-        s.save_session(&Session { tabs, active });
+        s.save_session(&Session { tabs, active, leftover });
         s.save();
     }
 
@@ -821,6 +963,7 @@ impl App {
             if let Some(full) = self.store.borrow().complete(&typed) {
                 let _ = SetWindowTextW(self.edit.get(), &HSTRING::from(&full));
                 SendMessageW(self.edit.get(), EM_SETSEL, Some(WPARAM(n)), Some(LPARAM(-1)));
+                self.suggest.completed(&full);
             }
         }
     }
@@ -936,6 +1079,10 @@ impl App {
             let old = std::mem::take(s);
             s.my_filters = old.my_filters;
             s.allow = old.allow;
+            s.keep = old.keep;
+            s.not_keep = old.not_keep;
+            s.logins = old.logins;
+            s.fingerprint_off = old.fingerprint_off;
             s.total_blocked = old.total_blocked;
             s.window = old.window;
         });
@@ -1391,10 +1538,32 @@ impl App {
             }
             line(m);
             item(m, 1, &self.keyed(&if off { format!("Slå på blokkering på {site}") } else { format!("Slå av blokkering på {site}") }, "shield"), false);
+            let root = scam::root(store::host(&url)).to_string();
+            let set = self.store.borrow().settings.clone();
+            if set.forget_sites {
+                item(m, 3, &format!("Husk meg på {root}"), set.keep.contains(&root));
+            }
+            if set.fingerprint > 0 {
+                item(m, 4, "Vern mot gjenkjenning her", !set.fingerprint_off.contains(&root));
+            }
+            line(m);
             item(m, 2, &self.keyed("Skjul et element på siden", "hide"), false);
+            let flip = |set: &mut std::collections::BTreeSet<String>| {
+                if !set.remove(&root) {
+                    set.insert(root.clone());
+                }
+            };
             match self.popup(m, r) {
                 1 => self.toggle_shield(),
                 2 => self.pick(),
+                3 => {
+                    self.change(|s| flip(&mut s.keep));
+                    self.send_state();
+                }
+                4 => {
+                    self.change(|s| flip(&mut s.fingerprint_off));
+                    t.navigate(&url);
+                }
                 _ => {}
             }
         }
@@ -1961,7 +2130,8 @@ impl App {
             self.change(|s| s.window = Some((r.left, r.top, r.right, r.bottom, max)));
             self.save_state();
             if self.tabs.borrow().is_empty() {
-                self.store.borrow().save_session(&Session::default());
+                let leftover = self.leftover.borrow().clone();
+                self.store.borrow().save_session(&Session { leftover, ..Default::default() });
             }
             if self.store.borrow().settings.clear_on_exit {
                 self.store.borrow().save_session(&Session::default());
@@ -2010,7 +2180,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
         }
         WM_TIMER => match wp.0 {
-            TIMER_TICK => a.tick(),
+            TIMER_TICK => {
+                a.tick();
+                a.retry_forget();
+            }
+            TIMER_FORGET => {
+                let _ = KillTimer(Some(hwnd), TIMER_FORGET);
+                a.forget_now();
+            }
             TIMER_SPIN => {
                 if !a.all().iter().any(|t| t.loading.get()) {
                     let _ = KillTimer(Some(hwnd), TIMER_SPIN);

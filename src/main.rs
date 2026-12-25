@@ -3,6 +3,7 @@
 mod block;
 mod keys;
 mod pages;
+mod scam;
 mod store;
 mod theme;
 #[cfg(windows)]

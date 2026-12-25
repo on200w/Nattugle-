@@ -66,19 +66,21 @@ for (const [file, name] of DATA.lists) {
   box.onchange = () => set('lists_off', box.checked ? S.lists_off.filter((x) => x !== file) : [...S.lists_off, file]);
   $('#lists').append(el('label', { className: 'row' }, el('div', {}, el('b', { textContent: name })), box));
 }
-function allow() {
-  $('#allow').replaceChildren(...(S.allow.length ? S.allow.map((h) => {
-    const x = el('button', { textContent: '×', onclick: () => set('allow', S.allow.filter((y) => y !== h)) });
+function chips(key, none) {
+  $('#' + key).replaceChildren(...(S[key].length ? S[key].map((h) => {
+    const x = el('button', { textContent: '×', onclick: () => set(key, S[key].filter((y) => y !== h)) });
     x.setAttribute('aria-label', 'Fjern ' + h);
     return el('span', { className: 'chip' }, h, x);
-  }) : [el('span', { className: 'dim', textContent: 'Ingen. Blokkeringen er på overalt.' })]));
+  }) : [el('span', { className: 'dim', textContent: none })]));
 }
-$('#addallow').onsubmit = (e) => {
-  e.preventDefault();
-  const i = $('input', e.target), h = i.value.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').replace(/[/:?#].*$/, '');
-  if (h) set('allow', [...new Set([...S.allow, h])].sort());
-  i.value = '';
-};
+for (const key of ['allow', 'keep']) {
+  $('#add' + key).onsubmit = (e) => {
+    e.preventDefault();
+    const i = $('input', e.target), h = i.value.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').replace(/[/:?#].*$/, '');
+    if (h) set(key, [...new Set([...S[key], h])].sort());
+    i.value = '';
+  };
+}
 $('#mine').value = S.my_filters;
 $('#savemine').onclick = () => { $('#minestate').textContent = 'Lagrer …'; set('my_filters', $('#mine').value); };
 
@@ -155,7 +157,9 @@ function draw() {
   $('#search').value = custom ? DATA.search.length : S.search;
   $('#customsearch').hidden = !custom;
   $('#noimg').hidden = !S.start_image;
-  tools(); allow(); keys();
+  tools(); keys();
+  chips('allow', 'Ingen. Blokkeringen er på overalt.');
+  chips('keep', 'Ingen ennå.');
 }
 chrome.webview.addEventListener('message', ({ data: m }) => {
   if (m.t === 'theme') { document.documentElement.style.cssText = m.css; draw(); }

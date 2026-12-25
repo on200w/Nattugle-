@@ -14,12 +14,28 @@ pub struct List {
     pub url: &'static str,
     /// Bare uBlock Origins egne lister får bruke de kraftigste skriptene.
     pub trusted: bool,
+    /// Bare vertsnavn til svindelvernet, ikke vanlige filterregler.
+    pub scam: bool,
     bundled: &'static [u8],
 }
 
+/// Hva som skal legges inn på en side i tillegg til filtrene.
+#[derive(Clone, Copy, Default)]
+pub struct Extras {
+    pub gpc: bool,
+    pub reject_cookies: bool,
+    /// 0 av, 1 vanlig, 2 strengt
+    pub fingerprint: u8,
+    pub sponsor: bool,
+    pub seed: u32,
+}
+
 macro_rules! list {
+    (scam $file:literal, $url:literal) => {
+        List { file: $file, name: "", url: $url, trusted: false, scam: true, bundled: include_bytes!(concat!("../assets/lists/", $file, ".gz")) }
+    };
     ($file:literal, $name:literal, $url:literal, $trusted:literal) => {
-        List { file: $file, name: $name, url: $url, trusted: $trusted, bundled: include_bytes!(concat!("../assets/lists/", $file, ".gz")) }
+        List { file: $file, name: $name, url: $url, trusted: $trusted, scam: false, bundled: include_bytes!(concat!("../assets/lists/", $file, ".gz")) }
     };
 }
 
@@ -34,6 +50,8 @@ pub static LISTS: &[List] = &[
     list!("easyprivacy.txt", "Sporing (EasyPrivacy)", "https://ublockorigin.github.io/uAssets/thirdparties/easyprivacy.txt", false),
     list!("cookies.txt", "Informasjonskapselvarsler", "https://ublockorigin.github.io/uAssets/thirdparties/easylist-cookies.txt", false),
     list!("norwegian.txt", "Norske nettsteder", "https://raw.githubusercontent.com/DandelionSprout/adfilt/master/NorwegianList.txt", false),
+    list!(scam "scam-fake.txt", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/fake.txt"),
+    list!(scam "scam-threats.txt", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.mini.txt"),
 ];
 
 const TRUSTED: PermissionMask = PermissionMask::from_bits(1);
@@ -52,8 +70,9 @@ pub fn looks_valid(text: &str, bundled_len: usize) -> bool {
 
 /// Bygger motoren fra listene og skriver den ferdig serialisert. Kjøres i en egen, kortlevd prosess
 /// slik at minnet byggingen trenger, aldri blir liggende i nettleseren.
-pub fn build(list_dir: &Path, out: &Path, off: &BTreeSet<String>, mine: &str) -> std::io::Result<()> {
+pub fn build(list_dir: &Path, out: &Path, scam_out: &Path, off: &BTreeSet<String>, mine: &str) -> std::io::Result<()> {
     let mut set = FilterSet::new(false);
+    let mut scam = vec![];
     for l in LISTS.iter().filter(|l| l.name.is_empty() || !off.contains(l.file)) {
         let bundled = bundled_text(l);
         let text = fs::read(list_dir.join(l.file))
@@ -61,9 +80,15 @@ pub fn build(list_dir: &Path, out: &Path, off: &BTreeSet<String>, mine: &str) ->
             .map(|b| String::from_utf8_lossy(&b).into_owned())
             .filter(|t| looks_valid(t, bundled.len()))
             .unwrap_or(bundled);
+        if l.scam {
+            scam.push(text);
+            continue;
+        }
         let permissions = if l.trusted { TRUSTED } else { PermissionMask::default() };
         set.add_filter_list(text, ParseOptions { permissions, ..Default::default() });
     }
+    crate::scam::build(&scam, scam_out)?;
+    drop(scam);
     set.add_filter_list(mine.to_string(), ParseOptions::default());
     let data = Engine::new_with_filter_set(set).serialize();
     let tmp = out.with_extension("tmp");
@@ -107,7 +132,7 @@ impl Blocker {
     }
 
     /// Skript som legges inn før siden rekker å kjøre noe selv.
-    pub fn page_script(&self, url: &str, host: &str, gpc: bool) -> String {
+    pub fn page_script(&self, url: &str, host: &str, x: Extras) -> String {
         let r = self.engine.url_cosmetic_resources(url);
         let mut css = String::new();
         for s in &r.hide_selectors {
@@ -117,13 +142,27 @@ impl Blocker {
         let proc: Vec<serde_json::Value> =
             r.procedural_actions.iter().filter_map(|p| serde_json::from_str(p).ok()).collect();
         let js = |v: serde_json::Value| v.to_string();
+        let mut first = String::new();
+        if x.fingerprint > 0 {
+            // Eget frø per nettsted, så to nettsteder ikke kan sammenligne hva de ser.
+            let seed = host.bytes().fold(x.seed, |h, b| (h ^ b as u32).wrapping_mul(0x01000193));
+            first = format!("{}({},{seed});\n", include_str!("fingerprint.js").trim_end(), x.fingerprint > 1);
+        }
+        let mut last = String::new();
+        if x.reject_cookies {
+            last += include_str!("consent.js");
+        }
+        if x.sponsor && (host == "youtube.com" || host.ends_with(".youtube.com")) {
+            last += include_str!("sponsor.js");
+        }
         format!(
-            "(()=>{{if(location.hostname!=={host})return;\n{core}\n({{css:{css},proc:{proc},generic:{generic},gpc:{gpc}}});\n(()=>{{{script}\n}})();\n}})();",
+            "(()=>{{if(location.hostname!=={host})return;\n{first}{core}\n({{css:{css},proc:{proc},generic:{generic},gpc:{gpc}}});\n(()=>{{{script}\n}})();\n{last}\n}})();",
             host = js(host.into()),
             core = include_str!("inject.js").trim_end().trim_end_matches(';'),
             css = js(css.into()),
             proc = js(proc.into()),
             generic = !r.generichide,
+            gpc = x.gpc,
             script = r.injected_script,
         )
     }
@@ -154,8 +193,10 @@ mod tests {
         let id = format!("{:?}", std::thread::current().id()).replace(['(', ')'], "");
         let d = std::env::temp_dir().join(format!("nattugle-{}-{id}", std::process::id()));
         fs::create_dir_all(&d).unwrap();
-        build(&d, &d.join("e.dat"), &BTreeSet::new(), "||min-regel.test^\nskjul.test##.boks").unwrap();
+        build(&d, &d.join("e.dat"), &d.join("s.dat"), &BTreeSet::new(), "||min-regel.test^\nskjul.test##.boks").unwrap();
         eprintln!("engine.dat: {} kB", fs::metadata(d.join("e.dat")).unwrap().len() / 1024);
+        assert!(crate::scam::ScamList::load(&d.join("s.dat")).unwrap().contains("example.com") == false);
+        eprintln!("s.dat: {} kB", fs::metadata(d.join("s.dat")).unwrap().len() / 1024);
         let b = Blocker::load(&d.join("e.dat")).unwrap();
         fs::remove_dir_all(d).unwrap();
         b
@@ -170,7 +211,7 @@ mod tests {
         assert!(blocked("https://connect.facebook.net/en_US/fbevents.js", "script"));
         assert!(blocked("https://static.hotjar.com/c/hotjar-1.js", "script"));
         assert!(blocked("https://min-regel.test/x.js", "script"), "egne regler");
-        assert!(b.page_script("https://skjul.test/", "skjul.test", true).contains(".boks{display:none!important}"));
+        assert!(b.page_script("https://skjul.test/", "skjul.test", Extras::default()).contains(".boks{display:none!important}"));
         assert!(!blocked("https://www.vg.no/app.js", "script"));
         assert!(!blocked("https://cdn.jsdelivr.net/npm/vue", "script"));
         for u in ["https://www.nrk.no/", "https://github.com/", "https://www.dnb.no/", "https://duckduckgo.com/?q=a", "https://www.google.com/"] {
@@ -194,7 +235,7 @@ mod tests {
     #[test]
     fn cosmetic() {
         let b = blocker();
-        let yt = b.page_script("https://www.youtube.com/watch?v=x", "www.youtube.com", true);
+        let yt = b.page_script("https://www.youtube.com/watch?v=x", "www.youtube.com", Extras::default());
         eprintln!("youtube-skript: {} kB", yt.len() / 1024);
         assert!(yt.contains("adPlacements"));
         assert!(!b.generic_css("https://example.com/", &["a-dserver".into(), "above-header-advert".into()], &[]).is_empty());

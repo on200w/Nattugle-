@@ -402,9 +402,11 @@ name = "nattugle"
 version = "0.2.0"
 dependencies = [
  "adblock",
+ "addr",
  "base64 0.22.1",
  "embed-resource",
  "flate2",
+ "idna",
  "serde",
  "serde_json",
  "webview2-com",

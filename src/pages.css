@@ -15,6 +15,11 @@ button{padding:7px 14px;font:inherit;border:0;border-radius:8px;background:var(-
 button.plain{background:var(--field);color:inherit}
 button.plain:hover{background:var(--line)}
 button:disabled{opacity:.35;cursor:default}
+a.button{display:inline-block;padding:7px 14px;border-radius:8px;background:var(--accent);color:var(--on);text-decoration:none}
+.warning h1::before{content:"";display:block;width:56px;height:6px;border-radius:3px;background:#d4382c;margin-bottom:18px}
+.warning .url{font-size:20px;color:var(--fg);font-weight:600}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.logo svg{display:block;width:56px;height:56px;margin:0 0 18px}
 .dim{color:var(--dim)}
 .error{color:var(--fg);font-weight:500}
 .url{color:var(--dim);overflow-wrap:anywhere}
@@ -26,7 +31,7 @@ button:disabled{opacity:.35;cursor:default}
 .list{margin:16px -12px 0}
 
 /* Startsiden */
-.start main{max-width:680px;padding-top:16vh}
+.start main{max-width:680px;padding-top:12vh}
 .start.image body{background:url(/background) center/cover fixed}
 .start.image main{background:color-mix(in srgb,var(--bg) 86%,transparent);margin-top:12vh;padding:40px 36px;border-radius:18px}
 .clock{font-size:64px;line-height:1;font-weight:300;margin:0 0 28px;font-variant-numeric:tabular-nums}

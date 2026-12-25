@@ -1,6 +1,6 @@
 //! Nettleserens egne sider. De serveres direkte fra programmet og går aldri ut på nettet.
 use crate::{
-    block, keys,
+    block, keys, scam,
     store::{decode, encode, host, site, Page, Store, BUTTONS, SEARCH},
 };
 
@@ -16,6 +16,11 @@ pub fn is_internal(url: &str) -> bool {
 
 pub fn blocked_url(url: &str) -> String {
     format!("{ORIGIN}blocked?{}", encode(url))
+}
+
+/// Advarsel før en side som står på svindellisten eller etterligner et kjent merke.
+pub fn warning_url(url: &str) -> String {
+    format!("{ORIGIN}warning?{}", encode(url))
 }
 
 fn esc(s: &str) -> String {
@@ -61,6 +66,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
         "start" => {
             let set = &st.settings;
             let mut body = String::new();
+            body += concat!("<div class=logo>", include_str!("../assets/logo/nattugle-liten.svg"), "</div>");
             if set.start_clock {
                 body += "<p class=clock id=clock></p>";
             }
@@ -95,6 +101,29 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             let body = if rows.is_empty() { "<p class=dim>Ingen historikk.</p>".into() } else { format!("<button id=c>Slett historikken</button><nav class=list>{rows}</nav>") };
             page("Historikk", "", theme, &format!("<h1>Historikk</h1>{body}"), "const c=document.getElementById('c');if(c)c.onclick=()=>send({t:'clear-history'})")
         }
+        "warning" => {
+            let target = decode(query);
+            let h = host(&target);
+            let (text, official) = match scam::impersonates(h) {
+                Some(b) => (
+                    format!("Adressen ligner på <b>{0}</b>, men den tilhører ikke {0}. Slike sider brukes ofte til å lure til seg passord, BankID-koder og kortnummer.", esc(b.name)),
+                    format!("<a class=button id=o href=\"https://{0}/\">Gå til den ekte siden, {0}</a> ", b.official[0]),
+                ),
+                None => ("Adressen står på en liste over kjente svindelsider, falske butikker og sider med skadelig programvare.".into(), String::new()),
+            };
+            page(
+                "Mulig svindel",
+                "warning",
+                theme,
+                &format!(
+                    "<h1>Dette kan være svindel</h1><p class=url>{}</p><p>{text}</p><p>Ikke skriv inn passord, koder eller kortnummer her.</p>\
+                     <p class=acts>{official}<button id=b{}>Gå tilbake</button> <button id=p class=plain>Jeg er sikker, åpne siden</button></p>",
+                    esc(h),
+                    if official.is_empty() { "" } else { " class=plain" }
+                ),
+                "b.onclick=()=>history.length>1?history.back():send({t:'home'});p.onclick=()=>send({t:'proceed'})",
+            )
+        }
         "blocked" => {
             let target = decode(query);
             page(
@@ -123,9 +152,17 @@ mod tests {
         s.visit("https://x.no/\"><script>1</script>", "<img onerror=1>", 0);
         s.toggle_bookmark("https://x.no/\"><script>1</script>", "<img onerror=1>");
         s.settings.my_filters = "</script><script>1".into();
-        for u in [START.to_string(), SETTINGS.to_string(), HISTORY.to_string(), blocked_url("https://x.no/\"><script>1</script>")] {
+        for u in [START.to_string(), SETTINGS.to_string(), warning_url("https://x.no/\"><script>1</script>"), HISTORY.to_string(), blocked_url("https://x.no/\"><script>1</script>")] {
             let h = render(&u, &s, "").unwrap();
             assert!(!h.contains("<script>1") && !h.contains("<img"), "{u}");
+        }
+        // tests/ui.mjs åpner de ferdige sidene i en ekte nettleser.
+        if let Ok(dir) = std::env::var("NATTUGLE_PAGES") {
+            let st = Store::open(s.dir.join("ny"));
+            let css = crate::theme::theme(false, None, None).css();
+            for (name, u) in [("start", START.to_string()), ("settings", SETTINGS.to_string()), ("warning", warning_url("https://vipps-betaling.com/x")), ("listed", warning_url("https://falsk.example/"))] {
+                std::fs::write(format!("{dir}/{name}.html"), render(&u, &st, &css).unwrap()).unwrap();
+            }
         }
         assert_eq!(thousands(1234567), "1\u{a0}234\u{a0}567");
         let _ = std::fs::remove_dir_all(&s.dir);

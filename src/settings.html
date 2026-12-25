@@ -43,14 +43,25 @@
 <div class=stack><b>Egne regler</b><small>Én per linje, samme skrivemåte som i uBlock Origin. Elementer du skjuler på en side, havner også her.</small><textarea id=mine rows=7 spellcheck=false placeholder="||reklame.eksempel.no^&#10;eksempel.no##.reklameboks" aria-label="Egne regler"></textarea><div><button id=savemine>Lagre reglene</button> <span id=minestate class=dim role=status></span></div></div>
 </section>
 
+<section id=svindel><h2>Svindelvern</h2>
+<label class=row><div><b>Advar mot svindelsider</b><small>Sjekker adressen mot en liste på denne PC-en, og ser etter etterligninger av banker, Posten, Vipps og andre. Det stopper mye, men ikke alt.</small></div><input type=checkbox data-bool=scam_guard></label>
+<label class=row><div><b>Spør før programfiler lastes ned</b></div><input type=checkbox data-bool=check_downloads></label>
+<label class=row><div><b>La nettsteder spørre om å sende varsler</b><small>Av som standard. Falske virusvarsler kommer ofte denne veien.</small></div><input type=checkbox data-bool=notifications></label>
+<label class=row><div><b>Varsle om svindelsider med Microsoft SmartScreen</b><small>Adresser kan bli sendt til Microsoft.</small></div><input type=checkbox data-bool=smartscreen></label>
+</section>
+
 <section id=personvern><h2>Personvern</h2>
+<label class=row><div><b>Si nei til informasjonskapsler for meg</b><small>Trykker på «Avvis» der banneret har en slik knapp.</small></div><input type=checkbox data-bool=reject_cookies></label>
+<label class=row><div><b>Glem nettsteder når jeg lukker fanen</b><small>Sletter informasjonskapsler og lagrede data når den siste fanen med nettstedet lukkes. Har du logget inn, blir du spurt først.</small></div><input type=checkbox data-bool=forget_sites></label>
+<div class=stack data-if=forget_sites><b>Nettsteder som får huske meg</b><div id=keep></div><form id=addkeep class=pick><input type=text placeholder=eksempel.no aria-label="Nettsted som får huske deg"><button>Legg til</button></form></div>
+<div class=row><div><b>Vern mot gjenkjenning</b><small>Gjør PC-en vanskeligere å kjenne igjen uten informasjonskapsler. Strengt kan ødelegge enkelte sider. Du kan slå det av for ett nettsted fra skjoldet.</small></div><div class=seg data-seg=fingerprint><button value=0>Av</button><button value=1>Vanlig</button><button value=2>Strengt</button></div></div>
+<label class=row><div><b>Hopp over reklame inne i YouTube-videoer</b><small>Bruker tjenesten SponsorBlock. Den får IP-adressen din, men ikke hvilken video du ser på.</small></div><input type=checkbox data-bool=sponsorblock></label>
 <label class=row><div><b>Prøv alltid HTTPS først</b></div><input type=checkbox data-bool=https_first></label>
 <label class=row><div><b>Fjern sporingskoder fra lenker</b><small>For eksempel utm_source og fbclid.</small></div><input type=checkbox data-bool=clean_links></label>
 <label class=row><div><b>Be nettsteder om ikke å selge data om deg</b><small>Sender Global Privacy Control.</small></div><input type=checkbox data-bool=gpc></label>
 <label class=row><div><b>Strengt sporingsvern</b><small>Slå av hvis innlogging på tvers av nettsteder ikke virker.</small></div><input type=checkbox data-bool=strict></label>
-<label class=row><div><b>Varsle om svindelsider</b><small>Microsoft SmartScreen. Adresser kan bli sendt til Microsoft.</small></div><input type=checkbox data-bool=smartscreen></label>
 <label class=row><div><b>Tilby å lagre passord</b></div><input type=checkbox data-bool=save_passwords></label>
-<label class=row><div><b>Slett nettleserdata når Nattugle lukkes</b><small>Du blir logget ut overalt. Bokmerkene beholdes.</small></div><input type=checkbox data-bool=clear_on_exit></label>
+<label class=row><div><b>Slett alt når Nattugle lukkes</b><small>Du blir logget ut overalt. Bokmerkene beholdes.</small></div><input type=checkbox data-bool=clear_on_exit></label>
 </section>
 
 <section id=hurtigtaster><h2>Hurtigtaster</h2>

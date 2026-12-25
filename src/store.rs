@@ -51,6 +51,18 @@ pub struct Settings {
     pub smartscreen: bool,
     pub save_passwords: bool,
     pub clear_on_exit: bool,
+    pub scam_guard: bool,
+    pub check_downloads: bool,
+    pub reject_cookies: bool,
+    /// Slett det et nettsted har lagret når den siste fanen med det lukkes.
+    pub forget_sites: bool,
+    /// Nettsteder som får huske brukeren.
+    pub keep: BTreeSet<String>,
+    pub notifications: bool,
+    /// Vern mot gjenkjenning: 0 av, 1 vanlig, 2 strengt
+    pub fingerprint: u8,
+    pub fingerprint_off: BTreeSet<String>,
+    pub sponsorblock: bool,
 
     // Minne
     /// Minutter før en ubrukt fane lukkes ned og frigjør minnet. 0 = aldri.
@@ -59,6 +71,9 @@ pub struct Settings {
     pub keys: BTreeMap<String, String>,
 
     // Ikke innstillinger, men tilstand
+    /// Nettsteder brukeren har skrevet passord på, og dem som ikke skal huskes.
+    pub logins: BTreeSet<String>,
+    pub not_keep: BTreeSet<String>,
     pub total_blocked: u64,
     /// venstre, topp, høyre, bunn, maksimert
     pub window: Option<(i32, i32, i32, i32, bool)>,
@@ -98,8 +113,19 @@ impl Default for Settings {
             smartscreen: true,
             save_passwords: true,
             clear_on_exit: false,
+            scam_guard: true,
+            check_downloads: true,
+            reject_cookies: true,
+            forget_sites: true,
+            keep: BTreeSet::new(),
+            notifications: false,
+            fingerprint: 1,
+            fingerprint_off: BTreeSet::new(),
+            sponsorblock: false,
             sleep_minutes: 15,
             keys: BTreeMap::new(),
+            logins: BTreeSet::new(),
+            not_keep: BTreeSet::new(),
             total_blocked: 0,
             window: None,
         }
@@ -126,7 +152,7 @@ pub const BUTTONS: &[(&str, &str)] = &[
 impl Settings {
     /// Setter én verdi fra innstillingssiden. Returnerer false hvis nøkkelen eller verdien ikke er gyldig.
     pub fn set(&mut self, key: &str, value: serde_json::Value) -> bool {
-        if ["total_blocked", "window"].contains(&key) {
+        if ["total_blocked", "window", "logins", "not_keep"].contains(&key) {
             return false;
         }
         let Ok(mut all) = serde_json::to_value(&*self) else { return false };
@@ -154,6 +180,10 @@ impl Settings {
             }
         }
         self.density = self.density.min(2);
+        self.fingerprint = self.fingerprint.min(2);
+        // Informasjonskapsler gjelder hele domenet, så listene gjør det også.
+        self.keep = self.keep.iter().map(|h| crate::scam::root(h).to_string()).collect();
+        self.not_keep = self.not_keep.difference(&self.keep).cloned().collect();
         self.side_width = self.side_width.clamp(56, 400);
         self.tab_width = self.tab_width.clamp(90, 360);
         self.search = self.search.min(SEARCH.len());
@@ -185,7 +215,7 @@ pub struct Page {
     pub title: String,
     #[serde(default)]
     pub time: u64,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
 }
 
@@ -193,6 +223,9 @@ pub struct Page {
 pub struct Session {
     pub tabs: Vec<Page>,
     pub active: usize,
+    /// Nettsteder som er lukket, men ikke ryddet ennå.
+    #[serde(default)]
+    pub leftover: Vec<String>,
 }
 
 pub struct Store {
@@ -447,6 +480,9 @@ mod tests {
 
     #[test]
     fn settings_are_validated() {
+        let mut k = Settings::default();
+        assert!(k.set("keep", serde_json::json!(["mail.eksempel.no"])) && k.keep.contains("eksempel.no"));
+        assert!(!k.set("logins", serde_json::json!(["x.no"])) && k.set("fingerprint", 9.into()) && k.fingerprint == 2);
         let mut s = Settings::default();
         assert!(s.set("base", "#102030".into()) && !s.set("base", "red;}".into()) && s.base == "#102030");
         assert!(!s.set("total_blocked", 5.into()) && !s.set("finnes_ikke", 5.into()) && !s.set("density", "x".into()));
