@@ -69,7 +69,8 @@ På Windows med Rust: `cargo build --release`. Fra Linux: `cargo build --release
 Tester: `cargo test`, og `cargo build --release --example filterserver && node tests/page.mjs` (krever Playwright).
 Nettleserens egne sider: `NATTUGLE_PAGES=/tmp/sider cargo test pages && node tests/ui.mjs /tmp/sider`, etter at mappen er laget.
 
-Installeren: `installer/bygg.sh <mappe med nattugle.exe og WebView2Loader.dll>` (krever NSIS). Nettsiden ligger i `docs/`.
+Installeren: `installer/bygg.sh <mappe med nattugle.exe og WebView2Loader.dll>` (krever NSIS). Nettsiden ligger i `docs/`,
+og installeren den tilbyr, i `docs/last-ned/`.
 
 ## Lisens
 
