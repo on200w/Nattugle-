@@ -9,7 +9,7 @@ const name = JSON.parse(readFileSync('package.json', 'utf8')).build.productName;
 const sites = ['https://www.nrk.no/', 'https://www.vg.no/', 'https://www.theguardian.com/international', 'https://en.wikipedia.org/wiki/Owl', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ps = (c) => execFileSync('powershell', ['-NoProfile', '-Command', c]).toString().trim();
-const programs = [path.join(process.env.LOCALAPPDATA, 'Programs', name), path.join(process.env.LOCALAPPDATA, 'Programs', 'nattugle')].map((d) => path.join(d, name + '.exe'));
+const programs = [path.join(process.env.LOCALAPPDATA, 'Programs', name), path.join(process.env.LOCALAPPDATA, 'Programs', JSON.parse(readFileSync('app/package.json', 'utf8')).name)].map((d) => path.join(d, name + '.exe'));
 const browsers = [
   ['Nattugle', programs.find(existsSync), []],
   ['Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--no-first-run', '--no-default-browser-check']],

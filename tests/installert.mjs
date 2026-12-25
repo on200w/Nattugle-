@@ -11,8 +11,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const must = (what, ok) => { console.log(ok ? 'ok  ' : 'FEIL', what); if (!ok) process.exit(1); };
 
 console.log(Math.round(statSync(setup).size / 1e6), 'MB');
+// Gamle Nattugle 0.2 skal ikke blandes med den nye.
+const old = path.join(process.env.LOCALAPPDATA, 'Programs', 'Nattugle');
+const listed = () => execFileSync('powershell', ['-NoProfile', '-Command', "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | ? DisplayName -like 'Nattugle*' | % { $_.DisplayName + ' | ' + $_.QuietUninstallString }"]).toString().trim().split(/\r?\n/).filter(Boolean);
+if (existsSync('docs/last-ned/Nattugle-installer.exe')) { execFileSync(path.resolve('docs/last-ned/Nattugle-installer.exe'), ['/S']); must('0.2 er lagt inn', existsSync(path.join(old, 'nattugle.exe'))); }
 execFileSync(setup, ['/S']);
-const dir = [path.join(process.env.LOCALAPPDATA, 'Programs', name), path.join(process.env.LOCALAPPDATA, 'Programs', 'nattugle')].find(existsSync);
+const apps = listed();
+console.log(apps.join('\n'));
+must('står i listen over installerte apper', apps.some((x) => x.startsWith(name)));
+const dir = [path.join(process.env.LOCALAPPDATA, 'Programs', name), path.join(process.env.LOCALAPPDATA, 'Programs', JSON.parse(readFileSync('app/package.json', 'utf8')).name)].find(existsSync);
 must('installert for brukeren alene', !!dir);
 const data = mkdtempSync(path.join(tmpdir(), 'nattugle-'));
 const p = spawn(path.join(dir, name + '.exe'), [], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore' });
@@ -29,3 +36,16 @@ const fonster = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Proc
 for (let i = 0; i < 40 && code === null; i++) await sleep(250);
 must(`lukkes pent (${fonster.trim().replace(/\s+/g, ' ')})`, code === 0);
 must('økten er lagret', existsSync(path.join(data, 'session.json')));
+
+// 0.2 kan fjernes uten å røre den nye, og den nye kan fjernes og legges inn igjen.
+if (existsSync(path.join(old, 'avinstaller.exe'))) {
+  execFileSync(path.join(old, 'avinstaller.exe'), ['/S']);
+  for (let i = 0; i < 60 && existsSync(old); i++) await sleep(250);
+  must('0.2 er borte, den nye er igjen', !existsSync(old) && existsSync(path.join(dir, name + '.exe')));
+}
+const un = readdirSync(dir).find((f) => /^Uninstall .*\.exe$/.test(f));
+execFileSync(path.join(dir, un), ['/currentuser', '/S']);
+for (let i = 0; i < 120 && (existsSync(path.join(dir, name + '.exe')) || listed().length); i++) await sleep(250);
+must('avinstalleres helt', !existsSync(path.join(dir, name + '.exe')) && !listed().length);
+execFileSync(setup, ['/S']);
+must('kan legges inn igjen', existsSync(path.join(dir, name + '.exe')));
