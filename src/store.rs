@@ -14,6 +14,8 @@ pub struct Settings {
     /// 0 kompakt, 1 normal, 2 romslig
     pub density: u8,
     pub side_tabs: bool,
+    /// Nettsiden vises som et kort med luft rundt.
+    pub frame: bool,
     pub side_width: i32,
     pub tab_width: i32,
     /// "never", "start" eller "always"
@@ -88,7 +90,8 @@ impl Default for Settings {
             base: String::new(),
             accent: String::new(),
             density: 1,
-            side_tabs: false,
+            side_tabs: true,
+            frame: true,
             side_width: 220,
             tab_width: 220,
             marks_bar: "start".into(),
@@ -263,9 +266,20 @@ pub struct Page {
     pub folder: String,
 }
 
+/// En fane i økten. En favoritt husker også adressen den hører hjemme på, og ikonet.
+#[derive(Serialize, Deserialize, Default)]
+pub struct Tab {
+    #[serde(flatten)]
+    pub page: Page,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub home: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
+}
+
 #[derive(Serialize, Deserialize, Default)]
 pub struct Session {
-    pub tabs: Vec<Page>,
+    pub tabs: Vec<Tab>,
     pub active: usize,
     /// Nettsteder som er lukket, men ikke ryddet ennå.
     #[serde(default)]
@@ -297,8 +311,8 @@ pub fn session(text: &str) -> Session {
     let mut s: Session = read(text);
     for t in &mut s.tabs {
         for old in ["https://vern.localhost/", "https://nattugle.localhost/"] {
-            if let Some(rest) = t.url.strip_prefix(old) {
-                t.url = format!("{}{rest}", crate::pages::ORIGIN);
+            if let Some(rest) = t.page.url.strip_prefix(old) {
+                t.page.url = format!("{}{rest}", crate::pages::ORIGIN);
             }
         }
     }
@@ -614,7 +628,7 @@ mod tests {
     #[test]
     fn reads_older_files() {
         let s = session(r#"{"tabs":[{"url":"https://vern.localhost/start","title":""},{"url":"https://nattugle.localhost/settings","title":""}],"active":0}"#);
-        assert_eq!((s.tabs[0].url.as_str(), s.tabs[1].url.as_str()), (crate::pages::START, crate::pages::SETTINGS));
+        assert_eq!((s.tabs[0].page.url.as_str(), s.tabs[1].page.url.as_str()), (crate::pages::START, crate::pages::SETTINGS));
         assert!(session("{ødelagt").tabs.is_empty());
         let s = Store::open(r##"{"smartscreen":true,"accent":"#ff0000"}"##, "[]", "");
         assert_eq!(s.settings.accent, "#ff0000");

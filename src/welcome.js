@@ -74,6 +74,7 @@ function tips() {
   const rows = [
     ['Skjoldet', 'viser hva som er stoppet på siden. Virker ikke en side som den skal, slår du av blokkeringen der.'],
     ...(S.rooms.length > 1 ? [[key('nextroom') || 'Navnet på området', 'bytter arbeidsområde. Du kan også klikke på navnet ved fanene.']] : []),
+    ['Favoritter', 'er ikoner i sidefeltet. Åpne et nettsted og trykk på stjernen der, eller dra fanen dit.'],
     [key('hide') || 'Øyet', 'skjuler noe du ikke vil se på en side.'],
     [key('settings') || 'Menyen', 'åpner innstillingene, der nesten alt kan endres.'],
   ];

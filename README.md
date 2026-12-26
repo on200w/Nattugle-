@@ -33,6 +33,10 @@ Et arbeidsområde har sine egne faner, innlogginger, bokmerker, nedlastinger og 
 jobbkontoen i ett og din egen i et annet. Innstillingene er felles. Klikk på navnet ved fanene for å bytte eller lage et
 nytt. Faner og lenker kan flyttes mellom områdene med høyreklikk, men innloggingen følger ikke med.
 
+Nederst i sidefeltet er det en prikk for hvert område. Øverst ligger favorittene, som er egne for hvert område: åpne et
+nettsted og trykk på stjernen, dra en fane dit, eller høyreklikk på den. En favoritt blir stående når du lukker siden, og
+bruker ikke minne før du åpner den igjen.
+
 ## Bokmerker fra andre nettlesere
 
 Velkomstsiden henter bokmerker, med mapper, fra Chrome, Edge, Brave, Vivaldi, Opera, Firefox, Zen og LibreWolf, eller fra

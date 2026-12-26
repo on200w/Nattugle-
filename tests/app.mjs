@@ -71,7 +71,7 @@ await sleep(100);
 const data = path.join(dir, 'data'), old = path.join(dir, 'lokal/Nattugle'), downloads = path.join(dir, 'nedlastinger');
 for (const d of [old, downloads]) mkdirSync(d, { recursive: true });
 writeFileSync(path.join(old, 'bookmarks.json'), JSON.stringify([{ url: 'https://www.avis.test/', title: 'Avisen' }]));
-writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ smartscreen: true, my_filters: 'egen.test##.boks', sponsorblock: true, welcomed: true }));
+writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ smartscreen: true, my_filters: 'egen.test##.boks', sponsorblock: true, side_tabs: false, welcomed: true }));
 writeFileSync(path.join(old, 'session.json'), JSON.stringify({ tabs: [{ url: 'https://nattugle.localhost/start', title: '' }], active: 0 }));
 // Andre nettlesere å hente bokmerker fra
 const chrome = path.join(dir, 'lokal', 'Google', 'Chrome', 'User Data', 'Default'), fox = path.join(dir, 'roaming', 'Mozilla', 'Firefox', 'Profiles', 'x1.default');
@@ -305,7 +305,38 @@ check('fanene står urørt i det første området', (await url()) === 'https://w
 await main((x, id) => { const s = x.state(); x.open('https://butikk.test/'); x.sendToRoom(s.tabs.find((t) => t.url === 'https://butikk.test/' || t.id === x.state().active), id); }, jobb);
 check('fane kan flyttes til et annet område', await until(() => main((x, id) => x.state().tabs.filter((t) => t.room === id).length === 3, jobb)), (await state()).tabs);
 await main((x) => x.op('set', { key: 'side_tabs', value: true }) && x.settingsChanged());
+check('en prikk for hvert område', (await until(async () => (await ui('document.querySelectorAll("#dots .dotbtn:not(.add)").length')) === 2)) && (await ui('new Set([...document.querySelectorAll("#dots i")].map((i) => i.style.background)).size')) === 2);
+await ui('document.querySelectorAll("#dots .dotbtn")[1].click()');
+check('prikken bytter område', await until(async () => (await main((x) => x.room())) === jobb && (await ui('document.querySelectorAll("#dots .dotbtn")[1].getAttribute("aria-current")')) === 'true'));
+check('siden ligger som et kort', await until(() => main((x) => { const s = x.state(), b = s.tabs.find((t) => t.id === s.active).view.getBounds(), [w, h] = s.win.getContentSize(); return b.x + b.width === w - 8 && b.y + b.height === h - 8; })));
+// Favoritter i Jobb
+await ui('document.querySelector("#addfav").click()');
+check('siden blir favoritt', await until(async () => (await ui('document.querySelectorAll("#favs .tab[aria-selected=true]").length')) === 1));
+const favHome = await url();
+await visit('kake.test', 'https://kake.test/');
+await main((x) => x.act('close'));
+const fav = () => main((x) => { const t = x.state().tabs.filter((y) => y.pinned); return t.map((y) => [y.url, !!y.wc, y.room]); });
+check('lukket favoritt blir stående og begynner på nytt', await until(async () => { const f = await fav(); return f.length === 1 && !f[0][1] && f[0][0] === favHome; }), await fav());
+check('favoritten hører til området', (await fav())[0][2] === jobb);
+await shot('favoritt-hviler');
+await ui('(() => { const e = document.querySelector("#favs .tab"), o = { bubbles: true, pointerId: 1, button: 0 }; e.setPointerCapture = () => {}; e.dispatchEvent(new PointerEvent("pointerdown", o)); e.dispatchEvent(new PointerEvent("pointerup", o)); })()');
+check('favoritten åpnes igjen', await until(async () => (await fav())[0][1] && (await main((x) => { const s = x.state(); return s.tabs.find((t) => t.id === s.active).pinned; }))));
+await shot('prikk-byttet');
+const drag = (from, to) => ui(`(() => { const e = document.querySelector('${from}'), a = e.getBoundingClientRect(), b = document.querySelector('${to}').getBoundingClientRect(); e.setPointerCapture = () => {};
+  const at = (type, r, dy = 0) => e.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 + dy }));
+  at('pointerdown', a); at('pointermove', b); at('pointerup', b); })()`);
+await drag('#tabs .tab', '#favs');
+check('fane kan dras til favorittene', await until(async () => (await fav()).length === 2), await fav());
+await drag('#favs .tab:nth-child(2)', '#new');
+check('og dras ut igjen', await until(async () => (await fav()).length === 1), await fav());
+await ui('document.querySelectorAll("#dots .dotbtn")[0].click()');
+await until(async () => (await main((x) => x.room())) === 0);
 await shot('omrader-side');
+await main((x) => x.act('newtab'));
+await shot('prikker-start');
+await main((x) => x.op('set', { key: 'frame', value: false }) && x.settingsChanged());
+await shot('uten-luft');
+await main((x) => { x.op('set', { key: 'frame', value: true }); x.act('close'); });
 await main((x) => x.op('set', { key: 'side_tabs', value: false }) && x.settingsChanged());
 
 // Velkomst og import
@@ -360,6 +391,7 @@ await Promise.race([gone, sleep(6000)]);
 app = await start();
 check('samme område etter omstart', await until(async () => (await main((x) => x.room())) === jobb));
 check('fanene er tilbake etter omstart', await until(async () => JSON.stringify((await state()).tabs.map((t) => t.url)) === JSON.stringify(before), 15000), [before, await state()]);
+check('favoritten er tilbake etter omstart', (await fav()).length === 1 && (await fav())[0][2] === jobb, await fav());
 check('bare den aktive fanen bruker minne', (await state()).tabs.filter((t) => t.awake).length === 1);
 await main((x) => x.removeRoom(x.room()));
 check('sletting av område fjerner alt', (await main((x) => x.room())) === 0 && (await until(() => main(async (x, id, e) => !(await e.session.fromPartition(`persist:rom-${id}`).cookies.get({})).length, jobb))) && (await main((x, id) => x.op('marks', { room: id }).length + x.state().tabs.filter((t) => t.room === id).length, jobb)) === 0);
@@ -368,6 +400,7 @@ await app.close().catch(() => {});
 // Helt ny installasjon
 app = await start(path.join(dir, 'ny'));
 check('første start viser velkomsten', await until(async () => (await url()) === 'nattugle://app/welcome' && (await page('document.querySelector("h1").textContent')).startsWith('Takk'), 20000), await state());
+check('faner på siden er standard', await ui('document.body.classList.contains("side")'));
 await shot('forste-start');
 await page('document.querySelector(".done").click()');
 check('hopp over går til startsiden', await until(async () => (await url()) === 'nattugle://app/start'));

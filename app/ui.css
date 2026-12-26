@@ -13,13 +13,22 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 #strip{grid-area:strip;display:flex;align-items:flex-end;min-width:0;padding:0 var(--controls) 0 6px;background:var(--strip);-webkit-app-region:drag}
 .drag{flex:1 1 24px;align-self:stretch}
 #rooms{flex:none;align-self:center;display:flex;gap:4px;margin-right:6px}
-.room{display:flex;align-items:center;gap:7px;height:28px;max-width:150px;padding:0 9px 0 4px;border-radius:8px}
-.room:hover{background:color-mix(in srgb,var(--bg) 45%,transparent)}
-.room i{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--accent);color:#fff;font:600 11px/1 "Segoe UI",sans-serif;text-shadow:0 0 3px rgba(0,0,0,.45)}
+.room{display:flex;align-items:center;gap:9px;height:28px;max-width:150px;padding:0 10px;border-radius:9px;font-weight:600}
+.room:hover{background:var(--line)}
+.room i{flex:none;width:9px;height:9px;border-radius:50%}
 .room span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .d0 .room{height:24px}
+#dots{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;padding:6px 0 4px}
+.dotbtn{display:grid;place-items:center;width:26px;height:26px;border-radius:8px}
+.dotbtn:hover{background:var(--line)}
+.dotbtn i{width:8px;height:8px;border-radius:5px;opacity:.55;transition:width .16s ease-out,opacity .16s}
+.dotbtn:hover i{opacity:1}
+.dotbtn[aria-current]{width:34px}
+.dotbtn[aria-current] i{width:20px;opacity:1}
+.dotbtn.add{color:var(--dim)}
+.dotbtn.add svg{width:13px;height:13px}
 #tabs{display:flex;min-width:0;height:calc(var(--h) - 6px)}
-.tab,.tool,#field,.mark,.room{-webkit-app-region:no-drag}
+.tab,.tool,#field,.mark,.room,#favs{-webkit-app-region:no-drag}
 .tab{position:relative;display:flex;align-items:center;gap:8px;flex:0 1 auto;width:var(--tab);min-width:32px;height:100%;padding:0 8px 0 11px;border-radius:9px 9px 0 0;color:var(--dim);overflow:hidden}
 .tab:hover{background:color-mix(in srgb,var(--bg) 45%,transparent)}
 .tab[aria-selected=true]{background:var(--bg);color:var(--fg)}
@@ -29,6 +38,7 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 .name{flex:1;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}
 .fav{flex:none;width:16px;height:16px}
 .fav.own{color:var(--accent)}
+.fav.letter{display:grid;place-items:center;font-weight:600;color:var(--accent)}
 .tab .x,.sound{flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;opacity:0}
 .tab .x svg,.sound svg{width:12px;height:12px}
 .tab:hover .x,.tab[aria-selected=true] .x,.x:focus-visible,.sound{opacity:1}
@@ -37,7 +47,7 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 #tabs.tight .tab{padding-right:4px}
 .spin{border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:turn .8s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+@media(prefers-reduced-motion:reduce){.dotbtn i{transition:none}.spin{animation-duration:3s}}
 
 .tool{flex:none;position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:32px;height:32px;padding:0 8px;border-radius:8px}
 .d0 .tool{height:28px;min-width:28px;padding:0 6px}
@@ -45,6 +55,7 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 .tool:hover{background:var(--line)}
 .tool:disabled{opacity:.35;background:none}
 #strip .tool{align-self:center;margin-left:4px}
+#new span{display:none}
 .shield{color:var(--accent);font-variant-numeric:tabular-nums}
 .shield.off{color:var(--dim)}
 .shield span{color:var(--fg)}
@@ -92,11 +103,44 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 .side #tabs{flex-direction:column;height:auto;overflow-y:auto;gap:2px;scrollbar-width:thin}
 .side .tab{flex:none;width:100%;height:36px;border-radius:8px}
 .side.d0 .tab{height:30px}.side.d2 .tab{height:42px}
-.side .tab.pinned{justify-content:flex-start;padding:0 8px 0 11px}
-.side .tab.pinned .name{display:block}
 .side #strip .tool{align-self:stretch;margin:4px 0 0}
-.side #rooms{align-self:stretch;flex-wrap:wrap;margin:0 0 6px}
-.side .room{padding:0 4px;height:32px;border-radius:9px}
-.side .room[aria-current]{flex:1 1 100%;order:-1;background:var(--bg);padding:0 10px 0 6px;max-width:none}
-.side .room:not([aria-current]) span{display:none}
+.side #rooms{align-self:stretch;margin:0 0 4px}
+.side .room{width:100%;max-width:none;height:32px;padding:0 13px}
+.side #strip #new{justify-content:flex-start;gap:8px;height:36px;padding:0 11px;color:var(--dim);overflow:hidden;white-space:nowrap}
+.side.d0 #strip #new{height:30px}.side.d2 #strip #new{height:42px}
+.side #new:hover{color:var(--fg)}
+.side #new span{display:inline}
+.side #new svg{flex:none}
 #grip{position:fixed;z-index:1;width:6px;top:var(--h);bottom:0;left:calc(var(--side) - 5px);cursor:ew-resize}
+
+/* Favorittene ligger som ikoner øverst i sidefeltet. */
+#favs{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;max-height:40vh;padding:2px 0 10px;overflow-y:auto;scrollbar-width:thin;border-radius:10px}
+#favs.drop{outline:2px dashed var(--accent);outline-offset:-2px}
+#favs .tab{width:auto;min-width:0;height:42px;border-radius:11px;background:color-mix(in srgb,var(--bg) 55%,var(--strip))}
+#favs .tab:hover{background:var(--line)}
+#favs .tab[aria-selected=true]{background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--accent)}
+#favs .fav{width:18px;height:18px}
+#favs .letter{font-size:15px}
+#favs .resting .fav{opacity:.75}
+#favs .resting:hover .fav{opacity:1}
+#favs .sound{position:absolute;right:1px;top:1px;width:16px;height:16px}
+#addfav{display:grid;place-items:center;height:42px;border-radius:11px;color:var(--dim)}
+#addfav:hover{background:var(--line);color:var(--fg)}
+#addfav span{display:none}
+#addfav.alone{grid-column:1/-1;display:flex;align-items:center;gap:8px;height:36px;padding:0 11px;overflow:hidden;white-space:nowrap}
+#addfav.alone span{display:inline}
+#addfav svg{flex:none}
+
+/* Luft rundt nettsiden: alt rundt har samme farge, og siden ligger som et kort oppå. */
+.frame{--gap:8px}
+.frame.d0{--gap:4px}
+.frame #bar,.frame #marks,.frame #find,.frame #note{background:var(--strip)}
+.frame #note{border:0}
+.frame #page{position:relative;z-index:-1;margin:0 var(--gap) var(--gap);border-radius:10px;box-shadow:0 0 0 24px var(--strip)}
+.frame.side #page{margin-left:0}
+.frame #field{background:color-mix(in srgb,var(--bg) 75%,var(--strip));border-radius:10px}
+.frame #field:hover,.frame #field:focus-within{background:var(--bg)}
+.frame .tab{border-radius:9px}
+.frame:not(.side) #strip{align-items:center}
+.frame:not(.side) #tabs{gap:3px}
+.frame:not(.side) .tab:not([aria-selected=true]):hover,.frame.side .tab:not([aria-selected=true]):hover{background:color-mix(in srgb,var(--bg) 55%,var(--strip))}

@@ -43,6 +43,7 @@ module.exports = (a) => {
       show([
       { label: 'Åpne i ny fane', click: () => a.open(all[i].url) },
       ...others('Åpne i arbeidsområde', (room) => a.open(all[i].url, { room })),
+      { label: 'Legg til i favoritter', click: () => a.addFavorite(all[i].url, all[i].title) },
       { label: 'Flytt til venstre', enabled: n > 0, click: () => a.marks('move_mark', { from: i, to: near[n - 1] }) },
       { label: 'Flytt til høyre', enabled: n + 1 < near.length, click: () => a.marks('move_mark', { from: i, to: near[n + 1] }) },
       line,
@@ -56,11 +57,11 @@ module.exports = (a) => {
       show([
         act('Ny fane', 'newtab'),
         { label: 'Dupliser', click: () => a.open(t.url, { opener: t }) },
-        { label: t.pinned ? 'Løsne fanen' : 'Fest fanen', click: () => a.pin(t) },
+        ...(t.pinned || isWeb(t.url) ? [{ label: t.pinned ? 'Fjern fra favoritter' : 'Legg til i favoritter', click: () => a.pin(t) }] : []),
         { label: t.muted ? 'Slå på lyden' : 'Demp lyden', click: () => t.mute(!t.muted) },
         ...(isWeb(t.url) ? others('Flytt til arbeidsområde', (room) => a.sendToRoom(t, room)) : []),
         line,
-        { label: 'Lukk', click: () => a.close(t.id) },
+        { label: 'Lukk', enabled: !t.pinned || !!t.wc, click: () => a.close(t.id) },
         { label: 'Lukk alle andre', click: () => { a.activate(t.id); close((x) => x !== t); } },
         { label: side ? 'Lukk alle under' : 'Lukk alle til høyre', click: () => { const at = a.tabs().indexOf(t); close((_, n) => n > at); } },
         act('Åpne lukket fane igjen', 'reopen'),

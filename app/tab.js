@@ -24,7 +24,7 @@ class Tab {
   /** `ui` er vinduet: { attach, detach, changed, close, open, fullscreen, contextMenu, key, icon, theme } */
   constructor(ui, url, title = '', room = 0) {
     Object.assign(this, {
-      ui, room, session: ui.session(room), id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, crashed: false,
+      ui, room, session: ui.session(room), id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, home: '', homeIcon: '', crashed: false,
       dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0,
     });
     this.resetTraffic();
@@ -40,6 +40,25 @@ class Tab {
     if (this.crashed) return `${this.title || this.url} (krasjet)`;
     if (this.title) return this.title;
     return internal(this.url) ? (NAMES[this.url.slice(ORIGIN.length).split(/[?#]/)[0]] || 'Ny fane') : this.op('site', { url: this.url }).site || this.url;
+  }
+
+  /** En favoritt blir stående med samme adresse og ikon, også når siden i den er lukket. */
+  keep(url = this.url, icon = this.icon) { this.pinned = true; this.home = url; this.homeIcon = icon; this.letter = [...this.op('site', { url }).site || '?'][0].toUpperCase(); }
+
+  /** Lukker siden i en favoritt. Neste gang begynner den på adressen sin igjen. */
+  goHome() {
+    if (this.view && !this.wc) { this.ui.detach(this); this.view = null; } // siden lukket seg selv
+    this.sleep(false);
+    if (this.url === this.home) return;
+    this.url = this.home;
+    this.title = '';
+    this.icon = this.homeIcon;
+  }
+
+  setIcon(data) {
+    this.icon = data;
+    if (this.pinned && originOf(this.url) === originOf(this.home)) this.homeIcon = data;
+    this.ui.changed();
   }
 
   resetTraffic() { this.blocked = 0; this.hosts = new Map(); }

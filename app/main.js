@@ -48,7 +48,7 @@ let win, ui, net, menus, filters, update;
 let tabs = [], active = 0; // fanene i alle arbeidsområdene
 const lastIn = new Map(); // arbeidsområde → de to siste fanene som var fremme: [nå, før]
 const closed = [];
-let inset = { left: 0, top: 84 }, raised = false, full = false, pageFull = false, recording = false, picking = 0, quitting = false, pushing = false;
+let inset = { left: 0, top: 84, gap: 0 }, raised = false, full = false, pageFull = false, recording = false, picking = 0, quitting = false, pushing = false;
 let note = null;
 
 /** Fanene i arbeidsområdet som vises, eller i et annet. */
@@ -82,12 +82,13 @@ function push() {
     const s = store.settings, t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
     ui.webContents.send('ui', {
       t: 'state', css: theme().css, full, active, note,
-      rooms: s.rooms, room: store.room,
-      tabs: tabsIn().map((x) => ({ id: x.id, label: x.label, icon: x.icon, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
+      // Et område uten egen farge bruker uthevingsfargen, ikke fargen til området som vises.
+      rooms: s.rooms.map((r) => ({ ...r, color: r.color || op('theme', { dark: dark(), room: r.id }).accent })), room: store.room,
+      tabs: tabsIn().map((x) => ({ id: x.id, label: x.label, icon: x.pinned ? x.homeIcon : x.icon, letter: x.letter, awake: !!x.wc, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
       url: shownUrl(t), whole: t && !internal(t.url) ? t.url : '', web: !!site, plain: !!t?.url.startsWith('http://'), marked: !!site?.marked, off: !!site?.off, blocked: t?.blocked || 0, loading: !!t?.loading,
       back: !!nav?.canGoBack(), forward: !!nav?.canGoForward(), downloads: net.downloads.active(store.room),
       marks: s.marks_bar === 'always' || (s.marks_bar === 'start' && t?.url.startsWith(pageUrl('start'))) ? op('bar') : null,
-      set: { density: s.density, side: s.side_tabs, side_width: s.side_width, tab_width: s.tab_width, toolbar: s.toolbar }, names: Object.fromEntries(op('buttons')), keys: op('keys'),
+      set: { density: s.density, side: s.side_tabs, side_width: s.side_width, frame: s.frame, tab_width: s.tab_width, toolbar: s.toolbar }, names: Object.fromEntries(op('buttons')), keys: op('keys'),
     });
   });
 }
@@ -106,7 +107,10 @@ function layout() {
   const [width, height] = win.getContentSize();
   ui.setBounds({ x: 0, y: 0, width, height });
   const v = current()?.view;
-  if (v) v.setBounds(full ? { x: 0, y: 0, width, height } : { x: inset.left, y: inset.top, width: Math.max(0, width - inset.left), height: Math.max(0, height - inset.top) });
+  if (!v) return;
+  const { left, top, gap } = inset;
+  v.setBounds(full ? { x: 0, y: 0, width, height } : { x: left, y: top, width: Math.max(0, width - left - gap), height: Math.max(0, height - top - gap) });
+  v.setBorderRadius(gap && !full ? 10 : 0);
 }
 
 /** Legger grensesnittet øverst når forslagslisten skal ligge over siden, ellers siden øverst. */
@@ -126,8 +130,8 @@ function applyTheme() {
   const s = store.settings;
   nativeTheme.themeSource = s.mode === 'light' || s.mode === 'dark' ? s.mode : 'system';
   const t = theme();
-  win.setBackgroundColor(t.bar);
-  try { win.setTitleBarOverlay({ color: s.side_tabs ? t.bar : t.strip, symbolColor: t.text, height: [34, 40, 46][s.density] }); } catch {}
+  win.setBackgroundColor(s.frame ? t.strip : t.bar);
+  try { win.setTitleBarOverlay({ color: s.side_tabs && !s.frame ? t.bar : t.strip, symbolColor: t.text, height: [34, 40, 46][s.density] }); } catch {}
   for (const x of tabs) x.paint();
   tellPages();
   push();
@@ -175,7 +179,7 @@ const tabUi = {
         const r = await t.session.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
         const type = r.headers.get('content-type')?.split(';')[0] || 'image/x-icon', b = Buffer.from(await r.arrayBuffer());
         if (!r.ok || !b.length || b.length > 200e3 || !type.startsWith('image/')) continue;
-        if (t.url === page || new URL(t.url).origin === new URL(page).origin) { t.icon = `data:${type};base64,${b.toString('base64')}`; push(); }
+        if (t.url === page || new URL(t.url).origin === new URL(page).origin) t.setIcon(`data:${type};base64,${b.toString('base64')}`);
         return;
       } catch {}
     }
@@ -187,7 +191,7 @@ const home = () => (store.settings.home ? op('resolve', { q: store.settings.home
 /** Åpner en ny fane. Med `webContents` har en side åpnet vinduet selv, og motoren laster adressen. */
 function open(url, { opener = null, background = false, webContents = null, pinned = false, title = '', room = opener?.room ?? store.room } = {}) {
   const t = new Tab(tabUi, url, title, room);
-  t.pinned = pinned;
+  if (pinned) t.keep();
   const at = opener ? tabs.indexOf(opener) + 1 : tabs.length;
   tabs.splice(Math.max(at, tabs.findLastIndex((x) => x.room === room && x.pinned) + 1), 0, t);
   if (webContents) t.create(webContents);
@@ -213,20 +217,26 @@ function activate(id) {
   if (t.url.startsWith(pageUrl('start'))) focusField(); else t.wc?.focus();
 }
 
-function closeTab(id) {
+/** Lukker en fane. En favoritt blir stående, men siden i den lukkes, med mindre den skal bort (`gone`). */
+function closeTab(id, gone = false) {
   if (quitting) return; // vinduet rives ned, og fanene med det
   const i = tabs.findIndex((t) => t.id === id);
   if (i < 0) return;
-  const t = tabs[i], beside = tabsIn(t.room).indexOf(t);
-  tabs.splice(i, 1);
-  if (isWeb(t.url)) { closed.push({ url: t.url, room: t.room }); if (closed.length > 50) closed.shift(); }
-  t.sleep(false);
-  net.room(t.room).forgetLater([...t.origins]);
-  const left = tabsIn(t.room);
+  const t = tabs[i], stays = t.pinned && !gone, beside = tabsIn(t.room).slice(0, tabsIn(t.room).indexOf(t)).filter((x) => !x.pinned).length;
+  if (stays) t.goHome();
+  else {
+    tabs.splice(i, 1);
+    if (isWeb(t.url)) { closed.push({ url: t.url, room: t.room }); if (closed.length > 50) closed.shift(); }
+    t.sleep(false);
+    net.room(t.room).forgetLater([...t.origins]);
+  }
   if (active === id) {
-    if (left.length) activate((left.find((x) => x.id === lastIn.get(t.room)?.[1]) || left[Math.min(beside, left.length - 1)]).id);
-    // Er det flere områder, blir et tomt område stående. Å lukke startsiden der lukker vinduet, som ellers.
-    else if (store.settings.rooms.length > 1 && !t.url.startsWith(pageUrl('start'))) open(pageUrl('start'));
+    // Favoritter som hviler, vekkes bare når brukeren selv velger dem.
+    const left = tabsIn(t.room).filter((x) => x !== t && (!x.pinned || x.wc)), plain = left.filter((x) => !x.pinned);
+    const next = left.find((x) => x.id === lastIn.get(t.room)?.[1]) || plain[Math.min(beside, plain.length - 1)] || left[0];
+    if (next) activate(next.id);
+    // Er det flere områder eller favoritter, blir vinduet stående. Å lukke startsiden der lukker det, som ellers.
+    else if ((store.settings.rooms.length > 1 || tabsIn(t.room).length) && !t.url.startsWith(pageUrl('start'))) open(pageUrl('start'));
     else return win.close();
   }
   push();
@@ -269,19 +279,37 @@ async function removeRoom(id) {
 
 /** Åpner siden på nytt i et annet område. Innloggingen følger ikke med. */
 function sendToRoom(t, room) {
-  open(t.url, { room, background: true });
-  closeTab(t.id);
+  open(t.url, { room, background: true, pinned: t.pinned });
+  closeTab(t.id, true);
   say(`Fanen er flyttet til ${store.settings.rooms.find((r) => r.id === room).name}.`);
 }
 
 function step(d) {
-  const mine = tabsIn(), i = mine.findIndex((t) => t.id === active);
+  const mine = tabsIn().filter((t) => !t.pinned || t.wc), i = mine.findIndex((t) => t.id === active);
   activate(mine[(i + d + mine.length) % mine.length].id);
 }
 
+/** Gjør fanen til en favoritt i arbeidsområdet sitt, eller til en vanlig fane igjen. */
 function pin(t) {
-  t.pinned = !t.pinned;
+  if (t.pinned) {
+    if (!t.wc && t.id !== active) return closeTab(t.id, true);
+    t.pinned = false;
+  } else {
+    if (!isWeb(t.url)) return say('Åpne nettstedet du vil ha som favoritt først.');
+    if (favorite(t.url, t.room)) return say('Denne siden er allerede en favoritt.');
+    t.keep();
+  }
   tabs = [...tabs.filter((x) => x.pinned), ...tabs.filter((x) => !x.pinned)];
+  push();
+}
+const favorite = (url, room = store.room) => tabsIn(room).find((x) => x.pinned && x.home === url);
+
+/** Legger til en favoritt uten å åpne siden. */
+function addFavorite(url, title) {
+  if (!isWeb(url) || favorite(url)) return;
+  const t = new Tab(tabUi, url, title, store.room);
+  t.keep();
+  tabs.splice(tabs.findLastIndex((x) => x.pinned) + 1, 0, t);
   push();
 }
 
@@ -440,21 +468,21 @@ ipcMain.on('ui', (e, m) => {
   if (e.sender !== ui.webContents) return;
   const t = tabs.find((x) => x.id === m.id), at = { x: m.x, y: m.y };
   ({
-    ready: push, inset: () => { inset = { left: m.left, top: m.top }; layout(); }, raise: () => { raised = m.on; stack(); },
+    ready: push, inset: () => { inset = { left: m.left, top: m.top, gap: m.gap }; layout(); }, raise: () => { raised = m.on; stack(); },
     act: () => act(m.act), go: () => { if (m.new) open(op('resolve', { q: m.text })); else go(m.text); }, page: () => current()?.wc?.focus(),
-    tab: () => activate(m.id), close: () => closeTab(m.id), move: () => moveTab(m.id, m.to), mute: () => t?.mute(!t.muted), width: () => set('side_width', Math.round(m.value)),
+    tab: () => activate(m.id), close: () => closeTab(m.id), move: () => moveTab(m.id, m.to), pin: () => t && pin(t), mute: () => t?.mute(!t.muted), width: () => set('side_width', Math.round(m.value)),
     mark: () => { const b = op('marks')[m.i]; if (b) { if (m.new) open(b.url, { background: true }); else go(b.url); } },
     find: () => { const wc = current()?.wc; if (!m.text) return wc?.stopFindInPage('clearSelection'); wc?.findInPage(m.text, { forward: !m.back, findNext: !m.next }); },
     note: () => { const a = note?.act; note = null; push(); if (m.go && a) (a === 'restart' ? (update.restart(), quit()) : act(a)); },
     'menu-main': () => menus.main(at), 'menu-shield': () => { if (current()) menus.shield(current(), at); }, 'menu-tab': () => t && menus.tab(t, at), 'menu-bar': () => menus.bar(at),
-    'menu-mark': () => menus.mark(m.i, at), 'menu-marks': () => menus.marks(m, at), 'menu-rooms': () => menus.rooms(at), room: () => goRoom(m.id),
+    'menu-mark': () => menus.mark(m.i, at), 'menu-marks': () => menus.marks(m, at), 'menu-rooms': () => menus.rooms(at), room: () => goRoom(m.id), newroom: () => openPage('rooms#ny'),
   })[m.t]?.();
 });
 
 // ---- oppstart og avslutning ----
 
 const sessionNow = () => ({
-  tabs: tabs.map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, room: t.room })), active: Math.max(0, tabs.findIndex((t) => t.id === active)), room: store.room,
+  tabs: tabs.map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, room: t.room, ...(t.pinned && { home: t.home, icon: t.homeIcon.length < 80e3 ? t.homeIcon : '' }) })), active: Math.max(0, tabs.findIndex((t) => t.id === active)), room: store.room,
   leftover: net.room(0).leftover(), leftovers: Object.fromEntries(store.settings.rooms.filter((r) => r.id).map((r) => [r.id, net.room(r.id).leftover()])),
 });
 
@@ -541,7 +569,7 @@ app.whenReady().then(async () => {
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ win: () => win, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, set, memory, settingsChanged, updateFilters, clearData, savePage, marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ win: () => win, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   applyTheme();
   layout();
@@ -553,7 +581,7 @@ app.whenReady().then(async () => {
   const known = new Set(store.settings.rooms.map((r) => r.id)), old = (s.tabs || []).filter((p) => known.has(p.room || 0));
   if (known.has(s.room)) store.room = s.room; else store.room = store.settings.rooms[0].id;
   const keep = store.settings.restore ? old : old.filter((p) => p.pinned);
-  for (const p of keep) { const t = new Tab(tabUi, p.url, p.title, p.room || 0); t.pinned = !!p.pinned; tabs.push(t); }
+  for (const p of keep) { const t = new Tab(tabUi, p.url, p.title, p.room || 0); if (p.pinned) { t.keep(p.home || p.url, p.icon || ''); t.icon = t.homeIcon; } tabs.push(t); }
   for (const id of known) {
     const closedNow = old.filter((p) => (p.room || 0) === id && !keep.includes(p) && isWeb(p.url)).map((p) => new URL(p.url).origin);
     net.room(id).forgetLater([...((id ? s.leftovers?.[id] : s.leftover) || []), ...closedNow]);
@@ -570,4 +598,4 @@ app.whenReady().then(async () => {
   update.start();
 });
 
-if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };
+if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, pin, sessionNow, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

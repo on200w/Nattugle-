@@ -31,11 +31,11 @@ jobs:
       - run: npm run dist
       - run: node tests/installert.mjs
         env: { SHOTS: bilder }
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: dist/*.exe, compression-level: 0 }
       - run: node tests/minne.mjs
         continue-on-error: true
         env: { SHOTS: bilder }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: bilder, path: bilder }
-      - uses: actions/upload-artifact@v4
-        with: { name: installer, path: dist/*.exe, compression-level: 0 }

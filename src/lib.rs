@@ -322,7 +322,7 @@ impl Core {
             "page" => json!(pages::render(s("url"), &self.store, &self.theme(on("dark")).css())),
             "theme" => {
                 let t = self.theme(on("dark"));
-                json!({"css": t.css(), "dark": t.dark, "strip": format!("#{:06x}", t.strip), "bar": format!("#{:06x}", t.bar), "text": format!("#{:06x}", t.text)})
+                json!({"css": t.css(), "dark": t.dark, "accent": format!("#{:06x}", t.accent), "strip": format!("#{:06x}", t.strip), "bar": format!("#{:06x}", t.bar), "text": format!("#{:06x}", t.text)})
             }
             // Filterlister. `build_*` kjøres bare i app/builder.js.
             "lists" => {

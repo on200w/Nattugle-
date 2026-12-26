@@ -33,16 +33,18 @@ a.button.plain:hover{background:var(--line)}
 .list{margin:16px -12px 0}
 
 /* Startsiden */
-.start main{max-width:680px;padding-top:12vh}
+.start main{max-width:640px;padding-top:15vh;text-align:center}
+.start .logo svg{width:44px;height:44px;margin:0 auto 20px}
 .start.image body{background:url(/background) center/cover fixed}
 .start.image main{background:color-mix(in srgb,var(--bg) 86%,transparent);margin-top:12vh;padding:40px 36px;border-radius:18px}
-.clock{font-size:64px;line-height:1;font-weight:300;margin:0 0 28px;font-variant-numeric:tabular-nums}
-#q{width:100%;padding:13px 18px;font-size:16px;border-radius:12px}
+.clock{font-size:76px;letter-spacing:-.02em;line-height:1;font-weight:300;margin:0 0 28px;font-variant-numeric:tabular-nums}
+#q{width:100%;padding:15px 22px;font-size:16px;border-radius:16px;border-color:transparent}
+#q:hover{border-color:var(--line)}
 .count{color:var(--dim);margin:14px 2px 0}
 .count strong{color:var(--accent);font-variant-numeric:tabular-nums}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin:32px -8px 0}
-.tiles a{padding:12px 8px;text-align:center;font-size:13px}
-.tiles i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 8px;border-radius:12px;background:var(--field);color:var(--accent);font:600 18px/1 "Segoe UI",sans-serif;font-style:normal}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:32px -8px 0}
+.tiles a{width:104px;padding:12px 8px;border-radius:12px;text-align:center;font-size:13px}
+.tiles i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 8px;border-radius:14px;background:var(--field);color:var(--accent);font:600 18px/1 "Segoe UI",sans-serif;font-style:normal}
 
 /* Velkomst, arbeidsområder og bokmerker */
 .welcome main{max-width:640px;padding-top:9vh}
