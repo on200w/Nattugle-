@@ -2,8 +2,11 @@
 const POPULAR = [
   ['mnjggcdmjocbbbhaepdhchncahnbgone', 'SponsorBlock', 'Hopper over sponsorreklame inne i YouTube-videoer og viser den i farger på tidslinjen.'],
   ['gebbhagfogifgggkldgodflihgfeippi', 'Return YouTube Dislike', 'Viser igjen hvor mange som ikke liker en video.'],
+  ['khncfooichmfjbepaaaebmommgaepoid', 'Unhook', 'Skjuler Shorts, forslag og annet på YouTube du ikke vil se.'],
+  ['nffaoalbilbmmfgbnbgppjihopabppdk', 'Video Speed Controller', 'Endrer farten på videoer på alle nettsteder.'],
   ['eimadpbcbfnmbkopoojfekhnkhdbieeh', 'Dark Reader', 'Gjør lyse nettsider mørke.'],
   ['nngceckbapebfimnlniiiahkandclblb', 'Bitwarden', 'Passordene dine på både mobil og PC. Krever en konto hos Bitwarden.'],
+  ['clngdbkpkpeebahjckkjfobafhncgmne', 'Stylus', 'Gir nettsteder et nytt utseende, laget av deg eller andre.'],
 ];
 /** `have` er id-ene til de som er installert. */
 function popular(box, have) {
