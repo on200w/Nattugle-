@@ -118,7 +118,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <h1>Nettleseren som holder øye med annonser, sporing og svindel</h1>
     <p>Nattugle er en lett nettleser for Windows, bygget på Chromium. Vernet er innebygd, og nesten alt er på fra første start.</p>
     <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
-    <small>Gratis. Versjon <span data-v>0.6.1</span>, <span data-mb>118</span> MB, for 64-biters Windows&nbsp;10 og&nbsp;11.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
+    <small>Gratis. Versjon <span data-v>0.7.0</span>, <span data-mb>118</span> MB, for 64-biters Windows&nbsp;10 og&nbsp;11.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
   </div></div></div>
 </header>
 <main>
@@ -168,7 +168,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   <ol class="steg">
     <li><h3>Last ned og åpne filen</h3><p>Nattugle installeres bare for deg og trenger ikke administratortilgang.</p></li>
     <li><h3>Svar på advarselen fra Windows</h3><p>Installeren har ikke et betalt sertifikat, så Windows kan vise «Windows beskyttet PC-en din». <a href="#kontroll">Kontroller filen</a> først, og velg så «Mer informasjon» og «Kjør likevel».</p></li>
-    <li><h3>Start Nattugle</h3><p>Du finner den i Start-menyen. Første gang kan du hente bokmerkene fra nettleseren du bruker i dag.</p></li>
+    <li><h3>Start Nattugle</h3><p>Du finner den i Start-menyen. Første gang kan du hente bokmerkene fra nettleseren du bruker i dag, og velge Nattugle som standardnettleser.</p></li>
   </ol>
   <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
   <p style="margin-top:24px">Du fjerner Nattugle under Installerte apper i Windows. Bokmerker og innstillinger blir liggende på PC-en.</p>
@@ -177,13 +177,13 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 <section class="b vern" id="kontroll"><div class="i smal">
   <h2>Kontroller filen før du åpner den</h2>
   <p>Alle utgivelser har et fingeravtrykk, SHA-256. Stemmer det med filen du lastet ned, er den nøyaktig den som ble lagt ut, og ikke skadet eller byttet på veien.</p>
-  <dl><dt>Fil</dt><dd>Nattugle-Chromium-installer.exe, versjon <span data-v>0.6.1</span></dd><dt>SHA-256</dt><dd><code id="sha" data-sha>3ac3d0c3b89ec9303837237de5df1b0c12d0be4e4ac5db10efc5af603cf78f0e</code></dd></dl>
+  <dl><dt>Fil</dt><dd>Nattugle-Chromium-installer.exe, versjon <span data-v>0.7.0</span></dd><dt>SHA-256</dt><dd><code id="sha" data-sha>2d733d88caab5e70d3436888330ae01786d6057f0d7a2dd39bb9232910d49a05</code></dd></dl>
   <ol>
     <li>Åpne Start-menyen, skriv <b>PowerShell</b> og trykk Enter.</li>
     <li>Kopier linjen under, lim den inn og trykk Enter. Ligger filen et annet sted enn i Nedlastinger, må du endre plasseringen.</li>
     <li>Svarer den <b>True</b>, er filen riktig. Svarer den <b>False</b>, skal du ikke åpne den. Slett den og last ned på nytt.</li>
   </ol>
-  <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>3ac3d0c3b89ec9303837237de5df1b0c12d0be4e4ac5db10efc5af603cf78f0e</span>"</code><button id="kopier" type="button">Kopier</button></div>
+  <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>2d733d88caab5e70d3436888330ae01786d6057f0d7a2dd39bb9232910d49a05</span>"</code><button id="kopier" type="button">Kopier</button></div>
   <p class="dus">Fingeravtrykket viser at filen er uendret, ikke hvem som har laget den. Hver utgivelse bygges derfor åpent på GitHub, som også lager et signert bevis på hvilken kildekode filen kommer fra. Har du GitHub CLI, sjekker du det med <code>gh attestation verify Nattugle-Chromium-installer.exe --repo on200w/Nattugle-</code></p>
   <p><a href="https://github.com/on200w/Nattugle-/releases/latest">Se utgivelsen på GitHub</a></p>
 </div></section>
@@ -192,6 +192,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   <h2>Greit å vite før du bytter</h2>
   <ul class="grenser">
     <li><b>Tunge nettsteder bruker fortsatt mye minne</b><span class="dus">Med fem nettsteder åpne brukte Nattugle rundt en tredel mindre enn Chrome i testen vår. Det varierer med hva du åpner.</span></li>
+    <li><b>Passord og utvidelser støttes ikke</b><span class="dus">Nattugle lagrer ikke passord. Du kan forbli innlogget på nettstedene du velger.</span></li>
     <li><b>Noen strømmetjenester virker ikke</b><span class="dus">Netflix og andre med kopisperre krever en lisens Nattugle ikke har.</span></li>
     <li><b>Noen sider kan slutte å virke</b><span class="dus">Klikk på skjoldet for å slå av blokkeringen på ett nettsted.</span></li>
     <li><b>Nye versjoner kommer av seg selv</b><span class="dus">Nattugle henter dem fra GitHub og legger dem inn når du lukker nettleseren. Har du versjon 0.2, må du laste ned på nytt her.</span></li>
