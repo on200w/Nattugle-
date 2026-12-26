@@ -17,13 +17,14 @@ mkdirSync(path.join(dir, 'data'), { recursive: true });
 writeFileSync(path.join(dir, 'data', 'settings.json'), JSON.stringify({ welcomed: true, forget_sites: false }));
 const app = await _electron.launch({ executablePath: require('electron'), args: [path.resolve(import.meta.dirname, '../app')], env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: path.join(dir, 'data'), LOCALAPPDATA: dir, APPDATA: dir, NATTUGLE_TEST: '1' } });
 app.process().stderr.on('data', (d) => { if (/Error/.test(d)) console.log('   |', String(d).trim().replace(/\s+/g, ' ').slice(0, 400)); });
-let where = 'start';
+let where = 'start', pid = 0;
 /** Skriver hvor i motoren hovedprosessen står, med symbolene fra Electron. */
 function stack() {
   const cdb = 'C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\cdb.exe';
+  console.log(pid, spawnSync('tasklist', ['/fi', 'imagename eq electron.exe'], { encoding: 'utf8' }).stdout);
   if (!existsSync(cdb)) return console.log('uten cdb');
-  const r = spawnSync(cdb, ['-pv', '-p', String(app.process().pid), '-y', `srv*${path.join(dir, 'sym')}*https://symbols.electronjs.org*https://msdl.microsoft.com/download/symbols`, '-c', '.lines -d; .echo START; ~*kc 45; .echo SLUTT; q'], { encoding: 'utf8', timeout: 8 * 60e3, maxBuffer: 1e8 });
-  console.log(String(r.stdout).slice(-60000), r.stderr?.slice(-2000), r.error || '');
+  const r = spawnSync(cdb, ['-pv', '-p', String(pid), '-y', `srv*${path.join(dir, 'sym')}*https://symbols.electronjs.org*https://msdl.microsoft.com/download/symbols`, '-c', '.lines -d; .echo START; ~0kc 60; ~*kc 30; .echo SLUTT; q'], { encoding: 'utf8', timeout: 8 * 60e3, maxBuffer: 1e8 });
+  console.log(String(r.stdout).slice(0, 90000), r.stderr?.slice(-2000), r.error || '');
 }
 app.process().once('exit', (c) => { console.log(`FEIL nettleseren avsluttet med ${c} ved: ${where}`); process.exit(1); });
 const raw = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => { setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } }); }), [f.toString(), arg]);
@@ -41,6 +42,7 @@ await main((n, _, e) => {
 });
 
 if (process.env.JAKT) {
+  pid = await main(() => process.pid);
   for (let k = 1, end = Date.now() + 5 * 60e3; Date.now() < end; k++) for (const [name, id] of LIST.slice(8)) {
     where = `${name} hentes, runde ${k}`;
     const r = await main((n, i) => n.ext.install(i, 0), id);
