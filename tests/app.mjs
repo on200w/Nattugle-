@@ -38,6 +38,11 @@ const PAGES = {
   'sprett.test/': doc(`<button id=b onclick="window.open('https://andre.test/')">åpne</button><script>window.auto=window.open('https://andre.test/')</script>`),
   'slem.test/': doc(`<iframe src="nattugle://app/settings"></iframe><script>setTimeout(()=>{location.href='nattugle://app/settings'},100)</script>`),
   'bar.test/': doc('<p>svart tekst</p>'), 'mork.test/': doc('<meta name=color-scheme content="dark"><p>lys tekst</p>'),
+  'consent.google.com/m': doc('<p id=main>Vi bruker informasjonskapsler</p><img src="https://securepubads.g.doubleclick.net/i.png" onerror="window.stoppet=1"><button onclick="window.nei=(window.nei||0)+1">Avvis alle</button><button>Godta alle</button>'),
+  'to-steg.test/': doc('<div id=sp_message_container_1><iframe src="https://cmp.to-steg.test/1"></iframe></div><script>onmessage=(e)=>{window[e.data]=1;if(e.data==="tilpass")document.querySelector("iframe").src="https://cmp.to-steg.test/2"}</script>'),
+  'cmp.to-steg.test/1': doc('<p>Vi bruker cookies</p><button class="message-button sp_choice_type_12" onclick="parent.postMessage(\'tilpass\',\'*\')">Tilpass cookies</button><div>Betalt tjeneste, 49 kr/md<button class="message-button sp_choice_type_13" onclick="parent.postMessage(\'betalt\',\'*\')">Avvis personlig tilpassede annonser</button></div><button class="message-button sp_choice_type_11" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button>'),
+  'cmp.to-steg.test/2': doc('<p>Cookies</p><button id=s role=switch aria-checked=true onclick="this.ariaChecked=false">Annonser</button><button class="sp_choice_type_ACCEPT_ALL" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button><button class="sp_choice_type_SAVE_AND_EXIT" onclick="parent.postMessage(document.querySelector(\'#s\').ariaChecked===\'false\'?\'lagret\':\'feil\',\'*\')">Lagre og lukk</button>'),
+  'skygge.test/': doc('<div id=v></div><script>const r=v.attachShadow({mode:"open"});r.innerHTML="<div>Vi bruker cookies<button id=n>Avslå alle valgfrie cookies</button></div>";r.querySelector("#n").onclick=()=>{window.nei=1}</script>'),
   'consent.youtube.com/m': doc('<h1>Les dette før du går videre</h1><p>Vi bruker informasjonskapsler</p><form action="/save"><button name=v value=ja>Godta alle</button></form><form action="/save"><button name=v value=nei aria-label="Avvis alle"><span>Avvis alle</span></button></form><a href="/innst">Flere alternativer</a>'),
   'strict.test/': doc(`<p>csp</p>`),
   'svindel.test/': doc('svindel'), 'vipps-betaling.com/': doc('falsk'), 'www.usikker.example/': doc('uten https'),
@@ -269,6 +274,17 @@ await visit('mork.test', 'https://mork.test/');
 check('side som ber om mørkt, er mørk', (await pixel())[0] < 60, await pixel());
 await main((x) => { x.go('https://consent.youtube.com/m'); });
 check('YouTubes egen samtykkeside: avslår', await until(async () => (await url()) === 'https://consent.youtube.com/save?v=nei'), await url());
+await visit('https://consent.google.com/m');
+const asksOn = async (url, source) => main((n, [u, top]) => n.op('check', { url: u, top, source: top, kind: 'image', method: 'GET' }), [url, source]);
+check('Googles samtykkeside: ingenting blokkeres der, men ellers', (await asksOn('https://securepubads.g.doubleclick.net/i.png', 'https://consent.google.com/m')) === null && (await asksOn('https://securepubads.g.doubleclick.net/i.png', 'https://www.avis.test/')) !== null);
+await until(() => page('window.nei'));
+await sleep(1500);
+check('Googles samtykkeside: avslår én gang om gangen', (await page('window.nei')) === 1, await page('window.nei'));
+await visit('https://skygge.test/');
+check('banner i en egen del av siden: avslår', await until(() => page('window.nei===1')));
+await visit('https://to-steg.test/');
+check('avslag i to steg: velger bort og lagrer', await until(() => page('window.lagret===1')), await page('JSON.stringify([window.tilpass,window.lagret,window.feil])'));
+check('avslag i to steg: trykker aldri på en betalt knapp eller «Godta»', await page('!window.betalt&&!window.ja'));
 await main((x) => x.close(x.state().active));
 await main((x, i) => x.activate(i), settingsTab);
 await pick('side_tabs', 'true');

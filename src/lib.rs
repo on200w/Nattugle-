@@ -42,6 +42,11 @@ fn flip(set: &mut BTreeSet<String>, v: String) {
     }
 }
 
+/// Egne sider der Google spør om informasjonskapsler før de slipper brukeren videre.
+fn asks_consent(url: &str) -> bool {
+    url.starts_with("https://") && matches!(host(url), "consent.google.com" | "consent.youtube.com")
+}
+
 impl Core {
     fn theme(&self, dark: bool) -> theme::Theme {
         let s = &self.store.settings;
@@ -74,7 +79,7 @@ impl Core {
         if self.store.settings.https_first && store::upgradeable(url) && !self.http_ok.contains(&h) {
             return json!({"to": url.replacen("http://", "https://", 1), "upgraded": h});
         }
-        if !self.store.is_allowed(url) {
+        if !self.open(url) {
             if let Some(b) = &self.blocker {
                 if let Some(clean) = b.clean_url(url, url).filter(|_| self.store.settings.clean_links) {
                     return json!({"to": clean});
@@ -91,7 +96,7 @@ impl Core {
     fn check(&mut self, url: &str, top: &str, source: &str, kind: &str, method: &str) -> Value {
         let r = if self.is_scam(host(url)) && !self.proceed.contains(host(top)) {
             true.into()
-        } else if self.store.is_allowed(top) {
+        } else if self.open(top) {
             Value::Null
         } else {
             match self.blocker.as_ref().map(|b| b.check(url, source, kind, method)) {
@@ -107,12 +112,18 @@ impl Core {
         r
     }
 
+    /// Sider der ingenting stoppes: de brukeren har valgt, og samtykkesidene til Google. De godtar ikke svaret når noe er
+    /// blokkert, og da kommer brukeren verken inn på Chrome Nettmarked eller YouTube.
+    fn open(&self, url: &str) -> bool {
+        self.store.is_allowed(url) || asks_consent(url)
+    }
+
     /// Skal denne tredjeparten få bruke informasjonskapsler på siden?
     fn foreign(&self, url: &str, top: &str) -> bool {
         let (r, t) = (scam::root(host(url)), scam::root(host(top)));
         self.store.settings.strict
             && r != t
-            && !self.store.is_allowed(top)
+            && !self.open(top)
             && !scam::is_official(r)
             && !self.store.settings.keep.contains(r)
             && !self.store.seen().any(|p| scam::root(host(&p.url)) == r)
@@ -311,6 +322,9 @@ impl Core {
             "foreign" => self.foreign(s("url"), s("top")).into(),
             "script" => {
                 let (url, top) = (s("url"), s("top"));
+                if asks_consent(top) && !self.store.is_allowed(top) {
+                    return if self.store.settings.reject_cookies { block::consent_script(host(url)).into() } else { Value::Null };
+                }
                 let Some(b) = self.blocker.as_ref().filter(|_| is_web(url) && !self.store.is_allowed(top)) else { return Value::Null };
                 let set = &self.store.settings;
                 let known = set.fingerprint_off.contains(scam::root(host(top)));

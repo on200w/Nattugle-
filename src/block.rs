@@ -102,6 +102,11 @@ pub enum Verdict {
     Replace(String),
 }
 
+/// Bare avslaget, for sider der ingenting annet skal endres.
+pub fn consent_script(host: &str) -> String {
+    format!("(()=>{{delete window[{KEY}];if(location.hostname!=={})return;\n{}\n}})();", serde_json::Value::from(host), include_str!("consent.js"))
+}
+
 impl Blocker {
     pub fn load(data: &[u8]) -> Option<Blocker> {
         let mut engine = Engine::default();
