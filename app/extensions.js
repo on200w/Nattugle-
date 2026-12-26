@@ -91,7 +91,7 @@ function setup(ui) {
     const ses = ui.session(room), tabOf = (wc) => ui.tabs(room).find((t) => t.wc === wc);
     /** Utvidelser får åpne nettsider og sine egne sider, aldri Nattugles egne eller filer. */
     const allowed = (u) => (u && (isWeb(u) || isExt(u)) ? u : '');
-    const openTab = (d) => ui.open(allowed(d.url) || pageUrl('start'), { room, background: d.active === false });
+    const openTab = (d) => ui.open(allowed(d.url) || pageUrl('start'), { room, background: d.active === false || !!ui.current()?.url.startsWith(pageUrl('welcome')) });
     const lib = new ElectronChromeExtensions({
       session: ses,
       createTab: async (d) => [openTab(d), ui.win()],
@@ -337,7 +337,7 @@ function setup(ui) {
 
   return {
     install, remove, askRemove, toggle, update, upgrade, tab, buttons, click, openOptions, shown, onStore, storeUrl,
-    has: (id) => !!find(id), any: () => list.some((x) => x.on), blocks: () => list.some((x) => x.on && x.blocks),
+    has: (id) => !!find(id), active: (id) => list.some((x) => x.id === id && x.on && !x.error), any: () => list.some((x) => x.on), blocks: () => list.some((x) => x.on && x.blocks),
     pin: (id, on) => { const x = find(id); if (x) { x.pinned = on; save(); } },
     selected: (t) => { if (t.wc) rooms.get(t.room)?.selectTab(t.wc); },
     menu: (t, p) => { try { return rooms.get(t.room)?.getContextMenuItems(t.wc, p) || []; } catch (e) { console.error(e); return []; } },

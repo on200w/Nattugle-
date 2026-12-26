@@ -468,11 +468,13 @@ function key(e, i, t) {
 
 // ---- meldinger fra sidene og grensesnittet ----
 
+/** Er denne utvidelsen på, hopper Nattugle ikke selv, så ikke to styrer samme video. */
+const SPONSORBLOCK = 'mnjggcdmjocbbbhaepdhchncahnbgone';
 ipcMain.on('script', (e, url) => {
   let code = '';
   const room = tabs.find((x) => x.wc === e.sender)?.room;
   // Rammen har ikke fått den nye adressen ennå, så den kommer fra preload.js, som siden ikke når.
-  try { code = op('script', { room, url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; } catch (x) { console.error(x); }
+  try { code = op('script', { room, url, own_sponsor: !ext.active(SPONSORBLOCK), top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; } catch (x) { console.error(x); }
   e.returnValue = code; // sendes med en gang, så den kan bare settes én gang
 });
 
@@ -516,6 +518,9 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'sources') t.post({ t: 'sources', list: importer.sources().map(({ id, name, profile }) => ({ id, name, profile })) });
     if (m.t === 'import') { try { added(m.id, importer.read(m.id)); } catch (x) { console.error(x); t.post({ t: 'imported', id: m.id, error: true }); } }
     if (m.t === 'import-pages') added(undefined, m.pages);
+    const tell = () => t.post({ t: 'extensions', have: ext.shown().map((x) => x.id) });
+    if (m.t === 'extensions') tell();
+    if (m.t === 'ext-add') ext.install(String(m.id), t.room).then(tell);
     if (m.t === 'welcomed') { op('welcomed'); t.load(home()); focusField(); }
   }
   if (on('passwords')) passwordPage(t, m);

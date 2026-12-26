@@ -30,7 +30,7 @@ for (const v of found.slice(0, 6)) {
   console.log(v.id, JSON.stringify(state));
   // På byggemaskiner lar YouTube ofte være å sende videoen. Da settes lengden for hånd, så merkene likevel prøves på den ekte spilleren.
   const faked = !(state.lengde > 0);
-  if (faked) await page(`(()=>{const v=document.querySelector('#movie_player video');let at=${v.segment[0] - 1};Object.defineProperty(v,'duration',{get:()=>${v.length}});Object.defineProperty(v,'currentTime',{get:()=>at,set:(x)=>{at=x}})})()`);
+  if (faked) await page(`(()=>{const v=document.querySelector('#movie_player video');let at=${v.segment[0] - 1};Object.defineProperty(v,'duration',{get:()=>${v.length}});Object.defineProperty(v,'currentTime',{get:()=>at,set:(x)=>{at=x}});document.querySelector('#movie_player').seekTo=(x)=>{at=x}})()`);
   const marks = await until(() => page(`(()=>{const l=[...document.querySelectorAll('.nattugle-sponsor>i')].map((i)=>{const r=i.getBoundingClientRect(),b=i.closest('.ytp-progress-bar').getBoundingClientRect();return {fra:(r.left-b.left)/b.width,til:(r.right-b.left)/b.width,h:r.height,linje:b.height,farge:getComputedStyle(i).backgroundColor}});return l.length&&l})()`), 10000);
   console.log('merker:', JSON.stringify(marks), 'ventet:', v.segment.map((s) => s / v.length));
   if (!marks) continue;
@@ -42,6 +42,19 @@ for (const v of found.slice(0, 6)) {
   console.log(`BILDE ${shot}`);
   if (at) { good = true; break; }
 }
+// Utvidelsen fra nettmarkedet, slik velkomstsiden anbefaler. Da skal Nattugle ikke hoppe selv.
+await main((n, _, e) => { e.dialog.showMessageBox = async () => ({ response: 0 }); n.act('welcome'); });
+await until(() => page("!!document.querySelector('#exts button')"));
+await page("document.querySelector('#exts button').click()");
+const have = await until(() => page("document.querySelector('#exts button').textContent==='Installert'"), 40000);
+console.log(have ? 'ok   SponsorBlock installeres fra velkomstsiden' : 'FEIL SponsorBlock ble ikke installert', await page('location.href'));
+await sleep(3000);
+console.log('siden er fortsatt velkomsten:', await page('location.href'));
+await main((n) => { n.open('https://www.youtube.com/watch?v=Jhg45kqunuE'); });
+await sleep(15000);
+const ext = await page("({egne:document.querySelectorAll('.nattugle-sponsor').length,deres:document.querySelectorAll('#previewbar').length,knapper:document.querySelectorAll('[id*=SponsorBlock i],[id*=sponsorblock i],.playerButton').length})");
+console.log('med utvidelsen:', JSON.stringify(ext));
+if (!have || ext.egne) good = false;
 console.log(good ? 'Alt bestått' : 'FEIL ikke bekreftet på YouTube');
 await Promise.race([app.close().catch(() => {}), sleep(8000)]);
 process.exit(good ? 0 : 1);

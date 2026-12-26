@@ -3,12 +3,25 @@
 (() => {
   if (window !== window.top) return;
   const kinds = ['sponsor', 'selfpromo', 'interaction'];
-  let id = '', parts = [], undone = new Set(), toast, marks, drawn = '';
+  let id = '', parts = [], undone = new Set(), toast, marks, drawn = '', from = -1, chosen = -1;
   const current = () => new URLSearchParams(location.search).get('v') || (/^\/(?:shorts|embed|live)\/([\w-]{11})/.exec(location.pathname) || [])[1] || '';
+  /** Flere seere melder ofte inn den samme delen litt ulikt. De slås sammen, så det blir ett hopp. */
+  const join = (list) => list.sort((x, y) => x[0] - y[0]).reduce((all, [a, b]) => {
+    const last = all.at(-1);
+    if (last && a <= last[1] + 1) last[1] = Math.max(last[1], b); else all.push([a, b]);
+    return all;
+  }, []);
+  const at = (t) => parts.find(([a, b]) => t >= a && t < b - 0.4);
+  /** Spilleren må selv få vite om hoppet. Flyttes bare videoen, kan den stoppe med «Noe gikk galt». */
+  const go = (video, t) => {
+    from = t;
+    const player = video.closest('#movie_player');
+    if (player?.seekTo) player.seekTo(t, true); else video.currentTime = t;
+  };
   const load = async () => {
     const v = current();
     if (v === id) return;
-    id = v; parts = []; undone = new Set();
+    id = v; parts = []; undone = new Set(); from = chosen = -1;
     draw();
     if (!v) return;
     try {
@@ -17,7 +30,7 @@
       const r = await fetch(`https://sponsor.ajay.app/api/skipSegments/${hex}?categories=${encodeURIComponent(JSON.stringify(kinds))}`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
       if (!r.ok) return;
       const hit = (await r.json()).find((x) => x.videoID === v);
-      if (hit && id === v) parts = hit.segments.filter((s) => (s.actionType || 'skip') === 'skip' && s.votes >= -1).map((s) => s.segment);
+      if (hit && id === v) parts = join(hit.segments.filter((s) => (s.actionType || 'skip') === 'skip' && s.votes >= -1).map((s) => s.segment));
       draw();
     } catch {}
   };
@@ -48,23 +61,33 @@ div:hover>.nattugle-sponsor{transform:none}
     }
     bar.append(marks);
   };
-  const say = (video, from) => {
+  const say = (video, start) => {
     toast?.remove();
     toast = document.createElement('div');
     toast.style.cssText = 'position:fixed;left:24px;bottom:24px;z-index:2147483647;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:#1b1e23;color:#f1f3f5;font:14px/1.4 "Segoe UI",sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)';
     const b = document.createElement('button');
     b.textContent = 'Angre'; b.style.cssText = 'font:inherit;padding:4px 12px;border:0;border-radius:6px;background:#3a3f48;color:inherit;cursor:pointer';
-    b.onclick = () => { undone.add(from); draw(); video.currentTime = from; toast.remove(); };
+    b.onclick = () => { undone.add(start); draw(); go(video, start); toast.remove(); };
     toast.append('Hoppet over reklame i videoen', b);
     (document.fullscreenElement || document.documentElement).append(toast);
     setTimeout((t) => t.remove(), 5000, toast);
   };
+  // Den som selv spoler inn i en del, vil se den. Da hoppes det ikke, og spilleren får ikke to ordrer på en gang.
+  document.addEventListener('seeking', (e) => {
+    const video = e.target;
+    if (!(video instanceof HTMLVideoElement) || Math.abs(video.currentTime - from) < 1) return;
+    from = -1;
+    const p = at(video.currentTime);
+    chosen = p && video.currentTime > p[0] + 0.5 ? p[0] : -1;
+  }, true);
   document.addEventListener('timeupdate', (e) => {
     const video = e.target;
-    if (!(video instanceof HTMLVideoElement) || document.querySelector('.ad-showing')) return;
-    const t = video.currentTime;
-    const p = parts.find(([a, b]) => t >= a && t < b - 0.4 && !undone.has(a));
-    if (p) { video.currentTime = Math.min(p[1], video.duration || p[1]); say(video, p[0]); }
+    if (!(video instanceof HTMLVideoElement) || video.seeking || document.querySelector('.ad-showing')) return;
+    const p = at(video.currentTime);
+    if (!p) { chosen = -1; return; }
+    if (undone.has(p[0]) || chosen === p[0]) return;
+    go(video, Math.min(p[1], video.duration || p[1]));
+    say(video, p[0]);
   }, true);
   document.addEventListener('yt-navigate-finish', load);
   addEventListener('DOMContentLoaded', load);

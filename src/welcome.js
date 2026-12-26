@@ -70,6 +70,22 @@ $$('[data-bool]').forEach((i) => (i.onchange = () => set(i.dataset.bool, i.check
 $('#search').append(...DATA.search.map((n, i) => el('option', { value: i, textContent: n })), ...(S.search === DATA.search.length ? [el('option', { value: S.search, textContent: 'Egen' })] : []));
 $('#search').onchange = (e) => set('search', +e.target.value);
 
+// Utvidelser. Bare slike som er prøvd i Nattugle.
+const TIPS = [
+  ['mnjggcdmjocbbbhaepdhchncahnbgone', 'SponsorBlock', 'Hopper over sponsorreklame inne i YouTube-videoer og viser den på tidslinjen.'],
+  ['eimadpbcbfnmbkopoojfekhnkhdbieeh', 'Dark Reader', 'Gjør lyse nettsider mørke.'],
+  ['nngceckbapebfimnlniiiahkandclblb', 'Bitwarden', 'Passordene dine på både mobil og PC. Krever en konto hos Bitwarden.'],
+];
+function extensions(have) {
+  $('#exts').replaceChildren(...TIPS.map(([id, name, about]) => {
+    const done = have.includes(id), b = el('button', { textContent: done ? 'Installert' : 'Installer', disabled: done, onclick: () => { b.disabled = true; b.textContent = 'Henter …'; send({ t: 'ext-add', id }); } });
+    b.dataset.id = id;
+    b.setAttribute('aria-label', `${done ? 'Installert' : 'Installer'}: ${name}`);
+    return el('div', { className: 'row' }, el('div', {}, el('b', { textContent: name }), el('small', { textContent: about })), b);
+  }));
+}
+extensions([]);
+
 // Arbeidsområder
 const addRoom = (name) => send({ t: 'room-add', name, color: freeColor(S.rooms) });
 $('#add').onsubmit = (e) => { e.preventDefault(); const n = $('#fresh').value.trim(); if (n) addRoom(n); $('#fresh').value = ''; };
@@ -105,10 +121,12 @@ function draw() {
 nattugle.on((m) => {
   if (m.t === 'state') { S = m.settings; draw(); }
   if (m.t === 'standard') standard(m.state);
+  if (m.t === 'extensions') extensions(m.have);
   if (m.t === 'sources') sources(m.list);
   if (m.t === 'imported') imported(m);
 });
 send({ t: 'sources' });
+send({ t: 'extensions' });
 send({ t: 'standard' });
 draw();
 const from = steps.findIndex((s) => '#' + s.dataset.step === location.hash);

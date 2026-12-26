@@ -328,7 +328,7 @@ impl Core {
                 let Some(b) = self.blocker.as_ref().filter(|_| is_web(url) && !self.store.is_allowed(top)) else { return Value::Null };
                 let set = &self.store.settings;
                 let known = set.fingerprint_off.contains(scam::root(host(top)));
-                let x = Extras { gpc: set.gpc, reject_cookies: set.reject_cookies, fingerprint: if known { 0 } else { set.fingerprint }, sponsor: set.sponsorblock, seed: self.seed ^ self.store.room.wrapping_mul(0x9e37_79b9) };
+                let x = Extras { gpc: set.gpc, reject_cookies: set.reject_cookies, fingerprint: if known { 0 } else { set.fingerprint }, sponsor: set.sponsorblock && on("own_sponsor"), seed: self.seed ^ self.store.room.wrapping_mul(0x9e37_79b9) };
                 b.page_script(url, host(url), x).into()
             }
             "css" => self.blocker.as_ref().map(|b| b.generic_css(s("url"), &strings("classes"), &strings("ids"))).unwrap_or_default().into(),
