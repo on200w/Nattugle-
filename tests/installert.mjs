@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { screenshot } from './skjermbilde.mjs';
 
-const name = JSON.parse(readFileSync('package.json', 'utf8')).build.productName;
-const setup = path.resolve('dist', name.replace(' ', '-') + '-installer.exe');
+const { productName: name, nsis } = JSON.parse(readFileSync('package.json', 'utf8')).build;
+const setup = path.resolve('dist', nsis.artifactName.replace('${ext}', 'exe'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const must = (what, ok) => { console.log(ok ? 'ok  ' : 'FEIL', what); if (!ok) process.exit(1); };
 

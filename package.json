@@ -35,7 +35,7 @@
     "win": { "target": "nsis", "icon": "assets/nattugle.ico", "executableName": "Nattugle" },
     "nsis": {
       "oneClick": true, "perMachine": false, "language": "1044", "installerLanguages": ["nb_NO"],
-      "artifactName": "Nattugle-installer.${ext}", "deleteAppDataOnUninstall": false, "createDesktopShortcut": true
+      "artifactName": "Nattugle-Chromium-installer.${ext}", "deleteAppDataOnUninstall": false, "createDesktopShortcut": true
     },
     "publish": { "provider": "github", "owner": "on200w", "repo": "Nattugle-" }
   }

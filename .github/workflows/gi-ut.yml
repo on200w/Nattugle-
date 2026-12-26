@@ -30,4 +30,4 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           v=$(node -p "require('./app/package.json').version")
-          gh release create "v$v" dist/*installer.exe dist/*.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Nattugle $v" --notes "Installerte versjoner oppdaterer seg selv. Nye brukere laster ned Nattugle-installer.exe."
+          gh release create "v$v" dist/*installer.exe dist/*.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Nattugle $v" --notes "Installerte versjoner oppdaterer seg selv. Nye brukere laster ned Nattugle-Chromium-installer.exe."
