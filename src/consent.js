@@ -9,7 +9,7 @@
   const NO = new RegExp('^(' + [
     `(avvis|avslå|avvisa|neka|afvis|reject|decline|deny|refuse|disagree)${thing}`, 'nei,? takk', 'nei', 'nei til (alle|cookies|informasjonskapsler)', '(jeg )?(godtar|samtykker|aksepterer) ikke', 'ikke (godta|tillat|samtykk|aksepter)( alle| cookies| informasjonskapsler)*', '(do not|don.t) (accept|allow|consent)( all| cookies)*', 'fortsett med (kun |bare )?(de )?nødvendige( informasjonskapsler| cookies)?', '(lagre|behold) (kun|bare) nødvendige( informasjonskapsler| cookies)?', 'no,? thanks', 'fortsett uten å (godta|samtykke)',
     '((tillat|godta|bruk|aksepter|velg|godkjenn) )?(kun|bare) (de )?(strengt )?nødvendige( informasjonskapsler| cookies)?', '(strengt )?nødvendige (informasjonskapsler|cookies)',
-    '((accept|allow|use) )?(only )?(strictly )?(necessary|essential|required)( cookies)?( only)?', 'continue without (accepting|agreeing|consent)',
+    '(godkjenn|godta|tillat|aksepter|bruk) (de )?nødvendige', '((accept|allow|use) )?(only )?(strictly )?(necessary|essential|required)( cookies)?( only)?', 'continue without (accepting|agreeing|consent)',
     '(endast|bara) nödvändiga( kakor| cookies)?', '(alle(s)? )?ablehnen', 'nur (notwendige|erforderliche|essenzielle)( cookies)?', '(tout )?refuser( tout)?', 'continuer sans accepter',
     'rechazar( todo| todas)?', 'rifiuta( tutt[oi])?', '(alles )?(weigeren|afwijzen)'].join('|') + ')$', 'i');
   const BOX = ['cookie', 'consent', 'gdpr', 'cmp', 'privacy-banner', 'samtykke'].flatMap((w) => [`[id*="${w}" i]`, `[class*="${w}" i]`]).concat('[role=dialog]', '[aria-modal=true]').join(',');
@@ -38,6 +38,12 @@
     try { sessionStorage.nattugleValg = n + 1; } catch { return; }
     return more;
   };
+  // Noen ruter har tilfeldige navn. De kjennes igjen på at de ligger fast over siden og handler om informasjonskapsler.
+  const floating = (b) => {
+    for (let e = b.parentElement, n = 0; e && e !== document.body && n < 12; e = e.parentElement, n++) {
+      if (/^(fixed|sticky)$/.test(getComputedStyle(e).position)) return e.textContent.length < 6000 && TOPIC.test(e.textContent);
+    }
+  };
   const find = () => {
     const all = roots();
     for (const s of KNOWN) for (const r of all) { const e = r.querySelector(s); if (e && free(e)) return e; }
@@ -53,6 +59,7 @@
         if (t.length < 60 && NO.test(t) && free(b) && !(b.localName === 'a' && /^(https?:|\/[^/]?)/.test(b.getAttribute('href') || ''))) return b;
       }
     }
+    for (const b of [...document.querySelectorAll('button')].slice(0, 500)) { const t = words(b); if (t.length < 60 && NO.test(t) && floating(b) && free(b)) return b; }
     return second();
   };
   let tries = 0, last = 0;

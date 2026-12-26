@@ -42,6 +42,7 @@ const PAGES = {
   'to-steg.test/': doc('<div id=sp_message_container_1><iframe src="https://cmp.to-steg.test/1"></iframe></div><script>onmessage=(e)=>{window[e.data]=1;if(e.data==="tilpass")document.querySelector("iframe").src="https://cmp.to-steg.test/2"}</script>'),
   'cmp.to-steg.test/1': doc('<p>Vi bruker cookies</p><button class="message-button sp_choice_type_12" onclick="parent.postMessage(\'tilpass\',\'*\')">Tilpass cookies</button><div>Betalt tjeneste, 49 kr/md<button class="message-button sp_choice_type_13" onclick="parent.postMessage(\'betalt\',\'*\')">Avvis personlig tilpassede annonser</button></div><button class="message-button sp_choice_type_11" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button>'),
   'cmp.to-steg.test/2': doc('<p>Cookies</p><button id=s role=switch aria-checked=true onclick="this.ariaChecked=false">Annonser</button><button class="sp_choice_type_ACCEPT_ALL" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button><button class="sp_choice_type_SAVE_AND_EXIT" onclick="parent.postMessage(document.querySelector(\'#s\').ariaChecked===\'false\'?\'lagret\':\'feil\',\'*\')">Lagre og lukk</button>'),
+  'tilfeldig.test/': doc('<div style="position:fixed;bottom:0"><h3>Informasjonskapsler</h3><div><button>Lukk</button><button onclick="window.nei=1">Godkjenn nødvendige</button><button onclick="window.ja=1">Godkjenn alle</button></div></div><p><button onclick="window.feil=1">Avvis</button></p>'),
   'skygge.test/': doc('<div id=v></div><script>const r=v.attachShadow({mode:"open"});r.innerHTML="<div>Vi bruker cookies<button id=n>Avslå alle valgfrie cookies</button></div>";r.querySelector("#n").onclick=()=>{window.nei=1}</script>'),
   'consent.youtube.com/m': doc('<h1>Les dette før du går videre</h1><p>Vi bruker informasjonskapsler</p><form action="/save"><button name=v value=ja>Godta alle</button></form><form action="/save"><button name=v value=nei aria-label="Avvis alle"><span>Avvis alle</span></button></form><a href="/innst">Flere alternativer</a>'),
   'strict.test/': doc(`<p>csp</p>`),
@@ -282,6 +283,8 @@ await sleep(1500);
 check('Googles samtykkeside: avslår én gang om gangen', (await page('window.nei')) === 1, await page('window.nei'));
 await visit('https://skygge.test/');
 check('banner i en egen del av siden: avslår', await until(() => page('window.nei===1')));
+await visit('https://tilfeldig.test/');
+check('rute med tilfeldige navn: godkjenner bare nødvendige', await until(() => page('window.nei===1&&!window.ja&&!window.feil')));
 await visit('https://to-steg.test/');
 check('avslag i to steg: velger bort og lagrer', await until(() => page('window.lagret===1')), await page('JSON.stringify([window.tilpass,window.lagret,window.feil])'));
 check('avslag i to steg: trykker aldri på en betalt knapp eller «Godta»', await page('!window.betalt&&!window.ja'));
