@@ -270,6 +270,14 @@ check('stavekontroll på norsk uten nettet', spelled, await main(() => globalThi
 await main((x) => x.act('settings'));
 await until(() => page('document.querySelectorAll("[data-bool]").length > 5'));
 const pick = (k, v) => page(`document.querySelector('[data-seg=${k}] button[value="${v}"]').click()`);
+const presets = await page('document.querySelectorAll(".preset").length');
+for (const [name, base] of [['Nordlys', '#0d2030'], ['Lavendel', '#dcd4f4']]) {
+  await page(`document.querySelector('.preset[data-base="${base}"]').click()`);
+  check('fargesett ' + name, await until(async () => (await ui('document.documentElement.style.cssText')).includes(base) && await page(`document.querySelector('.preset[data-base="${base}"]').getAttribute('aria-pressed') === 'true'`)));
+  await sleep(400);
+  await shot('tema-' + name.toLowerCase());
+}
+check('tjue fargesett', presets === 20, presets);
 await page('document.querySelector(".preset[data-base=\\"#12172b\\"]").click()');
 check('farger endres med en gang', await until(async () => (await ui('document.documentElement.style.cssText')).includes('#12172b')));
 const pixel = () => main(async (x) => [...(await x.state().tabs.find((t) => t.id === x.state().active).view.webContents.capturePage({ x: 300, y: 300, width: 4, height: 4 })).toBitmap().subarray(0, 4)]);

@@ -93,4 +93,23 @@ mod tests {
             }
         }
     }
+    /// De ferdige fargene skal ha tydelig tekst overalt: på fanene, verktøylinjen, feltene og knappene.
+    #[test]
+    fn presets_are_clear() {
+        let hex = |s: &str| u32::from_str_radix(&s[1..], 16).ok();
+        let sets: Vec<Vec<&str>> = include_str!("presets.js").split("];").next().unwrap().split("['").skip(1).map(|p| p.split('\'').step_by(2).take(3).collect()).collect();
+        assert_eq!(sets.len(), 20);
+        for p in &sets[1..] {
+            let (base, accent) = (hex(p[1]).unwrap(), hex(p[2]).unwrap());
+            let t = theme(true, Some(base), Some(accent));
+            for back in [t.strip, t.bar, t.field, t.hover] {
+                assert!(contrast(t.text, back) >= 7.0, "{} tekst {}", p[0], contrast(t.text, back));
+            }
+            for back in [t.strip, t.bar, t.field] {
+                assert!(contrast(t.dim, back) >= 4.5, "{} dempet {}", p[0], contrast(t.dim, back));
+                assert!(contrast(t.accent, back) >= 4.5, "{} farge {}", p[0], contrast(t.accent, back));
+            }
+            assert_eq!(t.accent, accent, "{}", p[0]);
+        }
+    }
 }
