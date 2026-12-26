@@ -24,14 +24,14 @@ const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), n = Buff
 const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', Buffer.from([0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0])), chunk('IDAT', deflateSync(Buffer.concat(Array(16).fill(Buffer.from([0, ...Array(16).fill([200, 60, 90]).flat()]))))), chunk('IEND', Buffer.alloc(0))]);
 const ext = (version, more = {}, extra = {}) => ({
   'manifest.json': JSON.stringify({
-    manifest_version: 3, name: '__MSG_navn__', description: 'Bare en prøve', version, default_locale: 'en', icons: { 16: 'i.png' }, permissions: ['storage', 'tabs', 'contextMenus', 'scripting', ...(more.permissions || [])], host_permissions: ['<all_urls>'],
-    action: { default_popup: 'popup.html', default_icon: { 16: 'i.png' }, default_title: 'Prøveknapp' }, options_page: 'valg.html', background: { service_worker: 'sw.js' }, content_scripts: [{ matches: ['<all_urls>'], js: ['inne.js'], all_frames: true }],
+    manifest_version: 3, name: '__MSG_navn__', description: 'Bare en prøve', version, default_locale: 'en', icons: { 16: 'i.png' }, permissions: ['storage', 'tabs', 'contextMenus', 'scripting', 'webRequest', 'webRequestBlocking', 'declarativeNetRequest', ...(more.permissions || [])], host_permissions: ['<all_urls>'],
+    action: { default_popup: 'popup.html', default_icon: { 16: 'i.png' }, default_title: 'Prøveknapp' }, options_page: 'valg.html', background: { service_worker: 'sw.js', type: 'module' }, content_scripts: [{ matches: ['<all_urls>'], js: ['inne.js'], all_frames: true }],
   }),
   '_locales/en/messages.json': JSON.stringify({ navn: { message: 'Test' } }), '_locales/nb/messages.json': JSON.stringify({ navn: { message: 'Prøven' } }),
   'i.png': png, 'valg.html': '<!doctype html><title>Valgene</title>valg', 'popup.html': '<!doctype html><meta charset=utf-8><body style="width:220px;height:120px"><p id=p>…</p><a id=a href="https://ny.test/" target=_blank>lenke</a><script src=popup.js></script>',
   'popup.js': "chrome.tabs.query({active:true,currentWindow:true}).then(async([t])=>{p.textContent=t.url;await chrome.storage.local.set({sett:t.url})})",
   'inne.js': "document.documentElement.dataset.utvidelse='" + version + "';chrome.runtime.sendMessage({hei:1}).then(r=>{document.documentElement.dataset.svar=JSON.stringify(r)})",
-  'sw.js': "chrome.contextMenus.create({id:'m',title:'Prøvevalg',contexts:['page']});chrome.contextMenus.onClicked.addListener((i,t)=>chrome.storage.local.set({klikk:i.menuItemId+' '+t.url}));chrome.action.enable();\nchrome.runtime.onMessage.addListener((m,s,svar)=>{(async()=>{chrome.action.setBadgeText({text:'7',tabId:s.tab?.id});const u=await chrome.storage.local.get();svar({fane:s.tab?.url,lagret:u})})();return true});" + (extra.sw || ''),
+  'sw.js': "chrome.contextMenus.create({id:'m',title:'Prøvevalg',contexts:['page']});chrome.contextMenus.onClicked.addListener((i,t)=>chrome.storage.local.set({klikk:i.menuItemId+' '+t.url}));chrome.action.enable();chrome.webRequest.onBeforeRequest.addListener(()=>{},{urls:['<all_urls>']});let hendelser='';const f=()=>{};chrome.tabs.onUpdated.addListener(f);hendelser+=chrome.tabs.onUpdated.hasListener(f);chrome.tabs.onUpdated.removeListener(f);hendelser+=chrome.tabs.onUpdated.hasListener(f)+' '+(browser.commands.onCommand===chrome.commands.onCommand);\nconst c=new OffscreenCanvas(16,16),g=c.getContext('2d');g.fillStyle='#0a0';g.fillRect(0,0,16,16);chrome.action.setIcon({imageData:{16:g.getImageData(0,0,16,16)}});\nchrome.runtime.onMessage.addListener((m,s,svar)=>{(async()=>{chrome.action.setBadgeText({text:'7',tabId:s.tab?.id});const u=await chrome.storage.local.get();svar({fane:s.tab?.url,hendelser,lagret:u})})();return true});" + (extra.sw || ''),
 });
 function zip(files) {
   const parts = [], dirs = [];
@@ -252,6 +252,9 @@ check('andre sider får ikke spørre', (await visit('https://ny.test/')) && (awa
 const marks = async () => { const d = await page('({...document.documentElement.dataset})'); return JSON.stringify({ ...d, ...(d.svar && { svar: JSON.parse(d.svar) }) }); };
 check('utvidelsen kjører på nettsider', await until(async () => /"utvidelse":"1.0"/.test(await marks()) && /svar/.test(await marks())), await marks());
 check('bakgrunnen ser fanen', /ny\.test/.test(await marks()), await marks());
+check('hendelser og «browser» virker i bakgrunnen', /"hendelser":"truefalse true"/.test(await marks()), await marks());
+check('Nattugles egen blokkering virker fortsatt', (await page("fetch('https://securepubads.g.doubleclick.net/x').then((r)=>r.url,String)")).startsWith('nattugle-erstatning:'));
+check('ikonet utvidelsen har tegnet selv', await until(() => ui('(async()=>{const i=document.querySelector("#exts .ext img"),c=new OffscreenCanvas(1,1).getContext("2d");await i.decode();c.drawImage(i,0,0,1,1);const p=c.getImageData(0,0,1,1).data;return p[1]>150&&p[0]<30})()')));
 check('knappen vises med merke', await until(() => ui('document.querySelector("#exts .ext img")?.src.startsWith("data:image/png")&&document.querySelector("#exts .badge")?.textContent==="7"')), await ui('document.querySelector("#exts").outerHTML'));
 await ui('document.querySelector("#exts .ext").click()');
 const popup = (code) => main(async (n, c, e) => { const w = e.BrowserWindow.getAllWindows()[0]; return w && { at: w.getBounds(), win: n.state().win.getBounds(), v: await w.webContents.executeJavaScript(c) }; }, code);

@@ -12,6 +12,7 @@ Nattugle er lisensiert under GPL-3.0-or-later (se `LICENSE.txt`). Disse delene k
 | [SponsorBlock](https://sponsor.ajay.app)-data | Hentes bare når funksjonen er slått på | CC BY-NC-SA 4.0 |
 | [Electron](https://www.electronjs.org/), med [Chromium](https://www.chromium.org/) og Node.js | Følger med programmet | MIT. Chromiums lisenser ligger i `LICENSES.chromium.html` |
 | [electron-updater](https://www.electron.build/) | Følger med programmet | MIT |
+| [electron-chrome-extensions](https://github.com/samuelmaddock/electron-browser-shell) av Samuel Maddock | Følger med programmet | MIT |
 | Ordbøker for bokmål og engelsk, fra [Chromium](https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/) | `assets/ordbok` | Se `assets/ordbok/LICENSE.txt` |
 | [adblock-rust](https://github.com/brave/adblock-rust) fra Brave | Rust-bibliotek | MPL-2.0 |
 | Skriften [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | `docs/skrift/`, bare på nettsiden | OFL-1.1 |

@@ -40,7 +40,20 @@ bruker ikke minne før du åpner den igjen.
 ## Bokmerker fra andre nettlesere
 
 Velkomstsiden henter bokmerker, med mapper, fra Chrome, Edge, Brave, Vivaldi, Opera, Firefox, Zen og LibreWolf, eller fra
-en HTML-fil. De leses rett fra PC-en, og ingenting sendes ut. Passord og historikk hentes ikke.
+en HTML-fil. De leses rett fra PC-en, og ingenting sendes ut. Historikk hentes ikke. Passord kan hentes fra en fil, se under.
+
+## Passord
+
+Nattugle spør om å lagre passordet når du har logget inn, og foreslår kontoen når du klikker i innloggingsfeltet. Feltene
+fylles aldri ut av seg selv, for da kan skript på siden lese dem. Bare nøyaktig samme nettsted får forslaget. Nattugle kan
+også lage sterke passord. Alt ligger kryptert i `passord.dat` med nøkkelen Windows har for brukeren din, og hvert
+arbeidsområde har sine egne. Passord fra Chrome, Edge, Firefox og andre hentes fra en CSV-fil under Meny, Passord.
+
+## Utvidelser
+
+Utvidelser installeres fra [Chrome Nettmarked](https://chromewebstore.google.com). Nattugle sjekker signaturen, viser hva
+utvidelsen får tilgang til, og spør før den installeres. Den er på i alle arbeidsområder, med egne data i hvert av dem.
+Nye versjoner hentes av seg selv, og Google får da vite hvilke utvidelser du har.
 
 ## Standardnettleser
 
@@ -82,11 +95,12 @@ Ingen liste fanger alt. Nye svindelsider kan slippe gjennom.
 
 - Tunge nettsteder bruker mye minne, som i andre Chromium-nettlesere.
 - Netflix og andre tjenester med kopisperre (Widevine) virker ikke.
-- Nattugle lagrer ikke passord. Du kan forbli innlogget på nettsteder du velger.
-- Utvidelser støttes ikke.
+- Ikke alle utvidelser virker, for Electron mangler noen av funksjonene i Chrome. Utvidelser som blokkerer trafikk selv,
+  som annonseblokkere, får ikke gjort det, og hurtigtastene til utvidelser virker ikke.
+- Passordene beskyttes av Windows-kontoen din. Et program som kjører som deg, kan lese dem, som i andre nettlesere.
 - Vernet mot gjenkjenning gjelder selve siden, ikke bakgrunnsskript (workers).
 
-Alle data ligger i `%LOCALAPPDATA%\Nattugle`.
+Alle data ligger i `%LOCALAPPDATA%\Nattugle Chromium`.
 
 ## Oppbygning
 

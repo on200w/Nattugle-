@@ -151,7 +151,9 @@ function setup(ui) {
   // ---- nettmarkedet ----
 
   async function fetchFrom(url, room) {
-    const r = await ui.session(room).fetch(url, { credentials: 'omit' });
+    const get = () => ui.session(room).fetch(url, { credentials: 'omit' });
+    // Rett etter at en utvidelse er slått av, kan motoren avbryte forespørsler som er på vei.
+    const r = await get().catch(() => new Promise((ok) => setTimeout(ok, 800)).then(get));
     if (!r.ok) throw new Error(`Fikk svaret ${r.status}`);
     return Buffer.from(await r.arrayBuffer());
   }
