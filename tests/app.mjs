@@ -237,6 +237,7 @@ await main((x) => { const { wc } = x.state().tabs.find((t) => t.id === x.state()
 let spelled = false;
 // Ordboken leses i bakgrunnen, og ord skrevet før den er klar, blir ikke sett på igjen. Da skrives ordet på nytt.
 for (let n = 0; n < 3 && !spelled; n++) {
+  await ui('Menus.close(true)'); // en åpen meny tar imot tastene
   await page('(() => { const o = document.querySelector("#ord"); o.value = ""; o.focus(); })()');
   for (const c of 'netleser ') {
     await main((x, k) => { const { wc } = x.state().tabs.find((y) => y.id === x.state().active); for (const type of ['keyDown', 'char', 'keyUp']) wc.sendInputEvent({ type, keyCode: k === ' ' ? 'Space' : k }); }, c);
@@ -244,6 +245,7 @@ for (let n = 0; n < 3 && !spelled; n++) {
   }
   await sleep(1000);
   spelled = await until(async () => {
+    await ui('Menus.close(true)');
     await main((x) => { const { wc } = x.state().tabs.find((t) => t.id === x.state().active); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: 15, y: 12, button: 'right', clickCount: 1 }); });
     await sleep(400);
     return main((x) => x && globalThis.feil.some(([w, s]) => w === 'netleser' && s.includes('nettleser')));
