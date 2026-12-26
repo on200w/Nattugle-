@@ -65,6 +65,18 @@ figcaption{margin-top:12px;font-size:15px;color:var(--dus)}
 #omrader img{box-shadow:0 20px 48px #0004}
 .smal{display:grid;gap:22px}
 .smal>*{max-width:760px}
+.vern form{display:grid;gap:18px}
+form label{display:grid;gap:7px;font-weight:600}
+form label .dus{font-weight:400}
+form input,form select,form textarea{font:400 17px "Segoe UI",system-ui,sans-serif;width:100%;padding:12px 14px;color:var(--lys);background:var(--natt);border:1.5px solid #6f9583;border-radius:10px}
+form textarea{resize:vertical}
+form ::placeholder{color:var(--dus);opacity:1}
+form :is(input,select,textarea,button):focus-visible{outline:3px solid var(--gul);outline-offset:2px}
+.valg{display:flex;flex-wrap:wrap;gap:12px}
+.valg button{border:0;cursor:pointer;font-family:inherit}
+.valg .lys{padding:15px 22px;border-radius:12px;font-weight:700;font-size:18px;color:var(--lys);background:none;box-shadow:inset 0 0 0 1.5px #6f9583}
+.valg .lys:hover{background:var(--natt)}
+#svar{margin:0;min-height:1.5em}
 .smal ol{margin:0;padding-left:1.3em;display:grid;gap:8px}
 dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:10px 24px}
 dt{color:var(--dus)}dd{margin:0}
@@ -113,7 +125,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
       <g fill="#ffc93c"><path d="M88 244q8-9 16 0v20q-8 9-16 0ZM106 246q8-9 16 0v20q-8 9-16 0ZM136 246q8-9 16 0v20q-8 9-16 0ZM154 244q8-9 16 0v20q-8 9-16 0Z"/></g>
     </g>
   </svg>
-  <nav aria-label="Hovedmeny"><b>Nattugle</b><a href="#vern">Vern</a><a href="#tilpass">Tilpasning</a><a href="#omrader">Arbeidsområder</a><a href="#installer">Installering</a><a href="#kontroll">Kontroll</a><a class="last" href="https://github.com/on200w/Nattugle-">Kildekode</a></nav>
+  <nav aria-label="Hovedmeny"><b>Nattugle</b><a href="#vern">Vern</a><a href="#tilpass">Tilpasning</a><a href="#omrader">Arbeidsområder</a><a href="#installer">Installering</a><a href="#kontroll">Kontroll</a><a href="#problemer">Meld problem</a><a class="last" href="https://github.com/on200w/Nattugle-">Kildekode</a></nav>
   <div class="helt"><div class="i"><div class="tekst">
     <h1>Nettleseren som holder øye med annonser, sporing og svindel</h1>
     <p>Nattugle er en lett nettleser for Windows, bygget på Chromium. Vernet er innebygd, og nesten alt er på fra første start.</p>
@@ -198,8 +210,21 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <li><b>Nye versjoner kommer av seg selv</b><span class="dus">Nattugle henter dem fra GitHub og legger dem inn når du lukker nettleseren. Har du versjon 0.2, må du laste ned på nytt her.</span></li>
   </ul>
 </div></section>
+<section class="b vern" id="problemer"><div class="i smal">
+  <h2>Si fra når noe ikke virker</h2>
+  <p>Nattugle testes nå, og hver melding hjelper. Skriv hva som skjedde, så lages meldingen for deg.</p>
+  <form id="melding">
+    <label>Hva gjelder det?<select id="slag"><option>En nettside virker ikke</option><option>En annonse eller cookie-boks blir stående</option><option>Passord eller innlogging</option><option>En utvidelse</option><option>Installering eller oppdatering</option><option>Noe annet</option></select></label>
+    <label><span>Hvilken nettside? <span class="dus">Kan stå tomt.</span></span><input id="side" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="for eksempel vg.no"></label>
+    <label>Hva skjedde?<textarea id="hva" rows="5" maxlength="3000" required></textarea></label>
+    <div class="valg"><button class="knapp" type="submit">Send på GitHub</button><button class="lys" id="kopimelding" type="button">Kopier meldingen</button></div>
+    <p id="svar" role="status"></p>
+  </form>
+  <p class="dus">«Send på GitHub» åpner meldingen der, og du trykker selv på den grønne knappen til slutt. Det krever en gratis konto. Har du ikke det, kan du kopiere meldingen og sende den til den som tipset deg om Nattugle. Meldinger på GitHub kan leses av alle, så ikke ta med passord eller private opplysninger.</p>
+  <p><a href="https://github.com/on200w/Nattugle-/issues">Se det andre har meldt</a></p>
+</div></section>
 </main>
-<footer><div class="i"><span>Nattugle er fri programvare under GPL-3.0.</span><span><a href="https://github.com/on200w/Nattugle-">Kildekode</a> · <a href="https://github.com/on200w/Nattugle-/blob/main/THIRD-PARTY.md">Innhold fra andre</a> · <a href="https://github.com/on200w/Nattugle-/issues">Meld fra om feil</a></span></div></footer>
+<footer><div class="i"><span>Nattugle er fri programvare under GPL-3.0.</span><span><a href="https://github.com/on200w/Nattugle-">Kildekode</a> · <a href="https://github.com/on200w/Nattugle-/blob/main/THIRD-PARTY.md">Innhold fra andre</a> · <a href="#problemer">Meld fra om feil</a></span></div></footer>
 <script>
 {
   const blikk = document.getElementById('blikk');
@@ -210,6 +235,18 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   const alle = (navn, tekst) => document.querySelectorAll(`[data-${navn}]`).forEach((e) => { e.textContent = tekst; });
   const knapp = document.getElementById('kopier');
   knapp.onclick = async () => { await navigator.clipboard.writeText(document.getElementById('linje').textContent); knapp.textContent = 'Kopiert'; setTimeout(() => { knapp.textContent = 'Kopier'; }, 2000); };
+  const melding = document.getElementById('melding'), felt = (id) => document.getElementById(id).value.trim();
+  const tekst = () => `**Gjelder:** ${felt('slag')}\n**Nettside:** ${felt('side') || 'ikke oppgitt'}\n\n${felt('hva')}\n\nNyeste versjon da dette ble skrevet: ${document.querySelector('[data-v]').textContent}`;
+  const svar = (t) => { document.getElementById('svar').textContent = t; };
+  melding.onsubmit = (e) => {
+    e.preventDefault();
+    open(`https://github.com/on200w/Nattugle-/issues/new?title=${encodeURIComponent(felt('slag') + (felt('side') ? ': ' + felt('side') : ''))}&body=${encodeURIComponent(tekst())}`, '_blank', 'noopener');
+    svar('Meldingen er åpnet på GitHub i en ny fane. Den er ikke sendt før du trykker på den grønne knappen der.');
+  };
+  document.getElementById('kopimelding').onclick = async () => {
+    if (!melding.reportValidity()) return;
+    try { await navigator.clipboard.writeText(tekst()); svar('Kopiert. Lim den inn i en melding til den som tipset deg.'); } catch { svar('Nettleseren lot oss ikke kopiere. Merk teksten i feltet og kopier den selv.'); }
+  };
   // Nedlastingen peker alltid på nyeste utgivelse, så tallene hentes derfra. Uten svar står tallene fra da siden ble laget.
   fetch('https://api.github.com/repos/on200w/Nattugle-/releases/latest').then((r) => (r.ok ? r.json() : null)).then((u) => {
     const f = u?.assets.find((a) => a.name === 'Nattugle-Chromium-installer.exe'), sha = /^sha256:([0-9a-f]{64})$/.exec(f?.digest)?.[1];
