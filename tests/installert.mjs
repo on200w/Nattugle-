@@ -14,7 +14,7 @@ console.log(Math.round(statSync(setup).size / 1e6), 'MB');
 // Gamle Nattugle 0.2 skal ikke blandes med den nye.
 const old = path.join(process.env.LOCALAPPDATA, 'Programs', 'Nattugle');
 const listed = () => execFileSync('powershell', ['-NoProfile', '-Command', "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | ? DisplayName -like 'Nattugle*' | % { $_.DisplayName + ' | ' + $_.QuietUninstallString }"]).toString().trim().split(/\r?\n/).filter(Boolean);
-if (existsSync('docs/last-ned/Nattugle-installer.exe')) { execFileSync(path.resolve('docs/last-ned/Nattugle-installer.exe'), ['/S']); must('0.2 er lagt inn', existsSync(path.join(old, 'nattugle.exe'))); }
+if (existsSync('tests/gammel/Nattugle-installer.exe')) { execFileSync(path.resolve('tests/gammel/Nattugle-installer.exe'), ['/S']); must('0.2 er lagt inn', existsSync(path.join(old, 'nattugle.exe'))); }
 execFileSync(setup, ['/S']);
 const apps = listed();
 console.log(apps.join('\n'));
