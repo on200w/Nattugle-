@@ -35,9 +35,11 @@ if (process.type === 'service-worker' || location.protocol === 'chrome-extension
         });
       }
       fill(chrome.tabs, { move: answer([]), duplicate: answer(), highlight: answer(), captureVisibleTab: answer(''), group: answer(-1), ungroup: answer(), getZoom: answer(1), setZoom: answer(), detectLanguage: answer('und'), onMoved: event(), onAttached: event(), onDetached: event(), onHighlighted: event(), onZoomChange: event() });
-      // Mange utvidelser bruker `browser` i stedet for `chrome`. De skal se de samme funksjonene.
-      try { Object.defineProperty(globalThis, 'browser', { value: chrome, configurable: true, writable: true }); } catch {}
-      if (globalThis.browser !== chrome) for (const k of Object.keys(chrome)) try { Object.defineProperty(globalThis.browser, k, { value: chrome[k], configurable: true, enumerable: true }); } catch {}
+      // Biblioteket fryser `chrome`, men noen utvidelser legger til noe selv. Mange bruker `browser` i stedet.
+      // De får derfor en åpen kopi med de samme funksjonene, under begge navnene.
+      const own = {};
+      for (const k of Object.keys(chrome)) own[k] = chrome[k];
+      for (const name of ['chrome', 'browser']) try { Object.defineProperty(globalThis, name, { value: own, configurable: true, writable: true }); } catch {}
       fill(chrome.commands, { update: answer(), reset: answer(), onCommand: event() });
     },
     args: [(id, name, ...a) => ipcRenderer.invoke('crx-msg', id, name, ...a)],

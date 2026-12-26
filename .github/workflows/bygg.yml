@@ -56,3 +56,16 @@ jobs:
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
       - run: npm run core
       - run: node tests/nettmarked.mjs
+  vindu:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: rustup target add wasm32-unknown-unknown
+      - run: npm ci && npm ci --prefix app
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: npm run core
+      - run: node tests/vindu.mjs
