@@ -163,12 +163,29 @@ function setup(ui) {
 
   // ---- nettmarkedet ----
 
+  /**
+   * Rett etter at en utvidelse er slått av, kan motoren avbryte forespørsler som er på vei, eller miste dem
+   * uten å si fra. Kommer det ikke noe på en stund, prøves det på nytt.
+   */
+  async function get(url, room, opts) {
+    for (let left = 2; ; left--) {
+      const stop = new AbortController();
+      const soon = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('Ikke noe svar')), 10e3); })]).finally(() => clearTimeout(t)); };
+      try {
+        const r = await soon(ui.session(room).fetch(url, { credentials: 'omit', ...opts, signal: stop.signal })), parts = [];
+        if (r.ok) for (const body = r.body.getReader(); ;) { const { done, value } = await soon(body.read()); if (done) break; parts.push(value); }
+        return { ok: r.ok, status: r.status, data: Buffer.concat(parts) };
+      } catch (e) {
+        stop.abort();
+        if (!left) throw e;
+        await new Promise((ok) => setTimeout(ok, 800));
+      }
+    }
+  }
   async function fetchFrom(url, room) {
-    const get = () => ui.session(room).fetch(url, { credentials: 'omit' });
-    // Rett etter at en utvidelse er slått av, kan motoren avbryte forespørsler som er på vei.
-    const r = await get().catch(() => new Promise((ok) => setTimeout(ok, 800)).then(get));
+    const r = await get(url, room);
     if (!r.ok) throw new Error(`Fikk svaret ${r.status}`);
-    return Buffer.from(await r.arrayBuffer());
+    return r.data;
   }
   const crxUrl = (id) => `https://clients2.google.com/service/update2/crx?response=redirect&acceptformat=crx3&prodversion=${process.versions.chrome}&x=${encodeURIComponent(`id=${id}&uc`)}`;
 
@@ -230,11 +247,11 @@ function setup(ui) {
   /** Spør Google om nye versjoner. Bare id-ene sendes. Returnerer hvor mange som ble oppdatert. */
   async function update() {
     if (!list.length) return 0;
-    const r = await ui.session(ui.rooms()[0]).fetch('https://update.googleapis.com/service/update2/json', {
-      method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
+    const r = await get('https://update.googleapis.com/service/update2/json', ui.rooms()[0], {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ request: { '@updater': 'nattugle', acceptformat: 'crx3', app: list.map((x) => ({ appid: x.id, updatecheck: {} })), os: { platform: 'win', arch: 'x64' }, prodversion: process.versions.chrome, protocol: '3.1' } }),
     });
-    const found = JSON.parse((await r.text()).replace(/^\)\]\}'\s*/, '')).response?.app || [];
+    const found = JSON.parse(r.data.toString().replace(/^\)\]\}'\s*/, '')).response?.app || [];
     let n = 0;
     for (const f of found) {
       const x = find(f.appid), u = f.updatecheck, base = u?.urls?.url?.map((y) => y.codebase).find((y) => y?.startsWith('https://')), pack = u?.manifest?.packages?.package?.[0]?.name;
