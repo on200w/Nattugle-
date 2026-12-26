@@ -40,9 +40,11 @@ const PAGES = {
   'bar.test/': doc('<p>svart tekst</p>'), 'mork.test/': doc('<meta name=color-scheme content="dark"><p>lys tekst</p>'),
   'consent.google.com/m': doc('<p id=main>Vi bruker informasjonskapsler</p><img src="https://securepubads.g.doubleclick.net/i.png" onerror="window.stoppet=1"><button onclick="window.nei=(window.nei||0)+1">Avvis alle</button><button>Godta alle</button>'),
   'to-steg.test/': doc('<div id=sp_message_container_1><iframe src="https://cmp.to-steg.test/1"></iframe></div><script>onmessage=(e)=>{window[e.data]=1;if(e.data==="tilpass")document.querySelector("iframe").src="https://cmp.to-steg.test/2"}</script>'),
-  'cmp.to-steg.test/1': doc('<p>Vi bruker cookies</p><button class="message-button sp_choice_type_12" onclick="parent.postMessage(\'tilpass\',\'*\')">Tilpass cookies</button><div>Betalt tjeneste, 49 kr/md<button class="message-button sp_choice_type_13" onclick="parent.postMessage(\'betalt\',\'*\')">Avvis personlig tilpassede annonser</button></div><button class="message-button sp_choice_type_11" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button>'),
+  'cmp.to-steg.test/1': doc('<p>Vi bruker cookies</p><button class="message-button sp_choice_type_12" onclick="parent.postMessage(\'tilpass\',\'*\')">Tilpass eller avvis</button><button class="message-button sp_choice_type_11" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button>'),
   'cmp.to-steg.test/2': doc('<p>Cookies</p><button id=s role=switch aria-checked=true onclick="this.ariaChecked=false">Annonser</button><button class="sp_choice_type_ACCEPT_ALL" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button><button class="sp_choice_type_SAVE_AND_EXIT" onclick="parent.postMessage(document.querySelector(\'#s\').ariaChecked===\'false\'?\'lagret\':\'feil\',\'*\')">Lagre og lukk</button>'),
   'tilfeldig.test/': doc('<div style="position:fixed;bottom:0"><h3>Informasjonskapsler</h3><div><button>Lukk</button><button onclick="window.nei=1">Godkjenn nødvendige</button><button onclick="window.ja=1">Godkjenn alle</button></div></div><p><button onclick="window.feil=1">Avvis</button></p>'),
+  'betalt.test/': doc('<div id=sp_message_container_1><iframe src="https://cmp.betalt.test/1"></iframe></div><script>onmessage=(e)=>{window[e.data]=1}</script>'),
+  'cmp.betalt.test/1': doc('<p>Vi bruker cookies</p><button class="message-button sp_choice_type_12" onclick="parent.postMessage(\'tilpass\',\'*\')">Tilpass cookies</button><div>Betalt tjeneste<button class="message-button sp_choice_type_13" onclick="parent.postMessage(\'betalt\',\'*\')">Avvis personlig tilpassede annonser</button></div><button class="message-button sp_choice_type_11" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button><script>parent.postMessage("klar","*")</script>'),
   'skygge.test/': doc('<div id=v></div><script>const r=v.attachShadow({mode:"open"});r.innerHTML="<div>Vi bruker cookies<button id=n>Avslå alle valgfrie cookies</button></div>";r.querySelector("#n").onclick=()=>{window.nei=1}</script>'),
   'consent.youtube.com/m': doc('<h1>Les dette før du går videre</h1><p>Vi bruker informasjonskapsler</p><form action="/save"><button name=v value=ja>Godta alle</button></form><form action="/save"><button name=v value=nei aria-label="Avvis alle"><span>Avvis alle</span></button></form><a href="/innst">Flere alternativer</a>'),
   'strict.test/': doc(`<p>csp</p>`),
@@ -287,7 +289,11 @@ await visit('https://tilfeldig.test/');
 check('rute med tilfeldige navn: godkjenner bare nødvendige', await until(() => page('window.nei===1&&!window.ja&&!window.feil')));
 await visit('https://to-steg.test/');
 check('avslag i to steg: velger bort og lagrer', await until(() => page('window.lagret===1')), await page('JSON.stringify([window.tilpass,window.lagret,window.feil])'));
-check('avslag i to steg: trykker aldri på en betalt knapp eller «Godta»', await page('!window.betalt&&!window.ja'));
+check('avslag i to steg: trykker aldri «Godta»', await page('!window.ja'));
+await visit('https://betalt.test/');
+await until(() => page('window.klar'));
+await sleep(2500);
+check('koster avslaget penger, trykkes ingenting', await page('!!window.klar&&!window.tilpass&&!window.betalt&&!window.ja'));
 await main((x) => x.close(x.state().active));
 await main((x, i) => x.activate(i), settingsTab);
 await pick('side_tabs', 'true');

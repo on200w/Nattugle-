@@ -48,7 +48,7 @@ class Tab {
 
   /** Lukker siden i en favoritt. Neste gang begynner den på adressen sin igjen. */
   goHome() {
-    if (this.view && !this.wc) { this.ui.detach(this); this.view = null; } // siden lukket seg selv
+    if (this.view && !this.wc) { this.ui.detach(this.view); this.view = null; } // siden lukket seg selv
     this.sleep(false);
     if (this.url === this.home) return;
     this.url = this.home;
@@ -113,7 +113,11 @@ class Tab {
     this.answer();
     const nav = wc.navigationHistory;
     this.history = keepHistory ? { entries: nav.getAllEntries(), index: nav.getActiveIndex() } : null;
-    this.ui.detach(this);
+    // Siden blir skjult i vinduet til den er helt lukket. Tas den ut før, krasjer motoren hvis siden har fokus.
+    const view = this.view;
+    view.setVisible(false);
+    if (wc.isFocused()) this.ui.unfocus();
+    wc.once('destroyed', () => this.ui.detach(view));
     this.view = null;
     this.loading = this.audio = this.dirty = false;
     wc.close();

@@ -24,7 +24,8 @@
   const free = (e) => { const near = e.parentElement ? words(e.parentElement) : ''; return !PAID.test(`${words(e)} ${e.title || ''} ${e.getAttribute('aria-label') || ''} ${near.length < 200 ? near : ''}`); };
   // Sourcepoint (VG, FINN og mange aviser) har ofte avslaget bak «Tilpass». Rutene ligger i egne rammer, og ingenting er valgt på forhånd.
   const second = () => {
-    if (window === top || !document.querySelector('[class*="sp_choice_type_"]')) return;
+    // Koster det penger å si nei, fører «Tilpass» bare til en ny rute. Da står den første urørt.
+    if (window === top || !document.querySelector('[class*="sp_choice_type_"]') || PAID.test(words(document.body))) return;
     const save = document.querySelector('.sp_choice_type_SAVE_AND_EXIT');
     if (save) {
       for (const on of document.querySelectorAll('[role=switch][aria-checked=true]:not([disabled]):not([aria-disabled=true])')) on.click();

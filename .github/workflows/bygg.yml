@@ -69,6 +69,7 @@ jobs:
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
       - run: npm run core
       - run: node tests/vindu.mjs
+      - run: node tests/lukke.mjs
   samtykke:
     runs-on: windows-latest
     timeout-minutes: 20

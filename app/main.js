@@ -86,7 +86,7 @@ function push() {
   pushing = true;
   setImmediate(() => {
     pushing = false;
-    if (!ui || ui.webContents.isDestroyed()) return;
+    if (!ui || win.isDestroyed() || ui.webContents.isDestroyed()) return;
     const s = store.settings, t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
     ui.webContents.send('ui', {
       t: 'state', max: win.isMaximized(), front: win.isFocused(), css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
@@ -212,7 +212,8 @@ function say(text, act = null, label = '', ms = 6000, other = null) {
 const tabUi = {
   theme, changed: push, close: (id) => closeTab(id), open: (url, o) => open(url, o), fullscreen: (on, page) => fullscreen(on, page), key: (e, i, t) => key(e, i, t),
   attach: (t) => { t.view.setVisible(t.id === active); win.contentView.addChildView(t.view, 0); if (t.id === active) showActive(); ext.tab(t); },
-  detach: (t) => { if (!win.isDestroyed()) win.contentView.removeChildView(t.view); },
+  unfocus: () => { if (!win.isDestroyed()) ui.webContents.focus(); },
+  detach: (view) => { if (!win.isDestroyed()) win.contentView.removeChildView(view); },
   navigated: (t) => { if (t.id === active) recording = false; },
   session: (room) => net.room(room).session, visited: (t) => net.room(t.room).visited(t.url),
   contextMenu: (t, p) => menus.page(t, p, { x: p.x + inset.left, y: p.y + inset.top, flip: p.x + inset.left }),

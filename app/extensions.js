@@ -132,7 +132,20 @@ function setup(ui) {
   async function load(x, room) {
     const ses = ui.session(room);
     library(room);
-    if (!ses.extensions.getExtension(x.id)) await ses.extensions.loadExtension(at(x.id, x.version));
+    if (!ses.extensions.getExtension(x.id)) { await ses.extensions.loadExtension(at(x.id, x.version)); wake(ses, x).catch(console.error); }
+  }
+  /** Bakgrunnsdelen starter ikke alltid på første forsøk. Da gjør utvidelsen ingenting før nettleseren startes på nytt. */
+  async function wake(ses, x) {
+    const loaded = () => ses.extensions.getExtension(x.id);
+    if (!loaded()?.manifest.background?.service_worker) return;
+    for (const wait of [300, 1200, 3000]) {
+      await new Promise((r) => setTimeout(r, wait));
+      if (!loaded()) return; // slått av eller fjernet imens
+      try { await ses.serviceWorkers.startWorkerForScope(`chrome-extension://${x.id}/`); return; } catch {}
+    }
+    if (!loaded()) return;
+    ses.extensions.removeExtension(x.id);
+    await ses.extensions.loadExtension(at(x.id, x.version));
   }
   const unload = (id) => { for (const r of rooms.keys()) { const e = ui.session(r).extensions; if (e.getExtension(id)) e.removeExtension(id); } };
   /** En utvidelse som ikke lar seg laste, skal ikke stoppe de andre eller nettleseren. */
