@@ -130,7 +130,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <h1>Nettleseren som holder øye med annonser, sporing og svindel</h1>
     <p>Nattugle er en lett nettleser for Windows, bygget på Chromium. Vernet er innebygd, og nesten alt er på fra første start.</p>
     <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
-    <small>Gratis. Versjon <span data-v>0.8.2</span>, <span data-mb>118</span> MB, for 64-biters Windows&nbsp;10 og&nbsp;11.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
+    <small>Gratis. Versjon <span data-v>0.8.3</span>, <span data-mb>118</span> MB, for 64-biters Windows&nbsp;10 og&nbsp;11.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
   </div></div></div>
 </header>
 <main>
@@ -189,13 +189,13 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 <section class="b vern" id="kontroll"><div class="i smal">
   <h2>Kontroller filen før du åpner den</h2>
   <p>Alle utgivelser har et fingeravtrykk, SHA-256. Stemmer det med filen du lastet ned, er den nøyaktig den som ble lagt ut, og ikke skadet eller byttet på veien.</p>
-  <dl><dt>Fil</dt><dd>Nattugle-Chromium-installer.exe, versjon <span data-v>0.8.2</span></dd><dt>SHA-256</dt><dd><code id="sha" data-sha>fd0b3b6194b018c5717829f502402b742e890f8599ffe703d57b0d9d812ee6d5</code></dd></dl>
+  <dl><dt>Fil</dt><dd>Nattugle-Chromium-installer.exe, versjon <span data-v>0.8.3</span></dd><dt>SHA-256</dt><dd><code id="sha" data-sha>38b915525cdaae3a4e5965c3e5da7cd40bebe125905a1c24ba4e9b1208dab9e5</code></dd></dl>
   <ol>
     <li>Åpne Start-menyen, skriv <b>PowerShell</b> og trykk Enter.</li>
     <li>Kopier linjen under, lim den inn og trykk Enter. Ligger filen et annet sted enn i Nedlastinger, må du endre plasseringen.</li>
     <li>Svarer den <b>True</b>, er filen riktig. Svarer den <b>False</b>, skal du ikke åpne den. Slett den og last ned på nytt.</li>
   </ol>
-  <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>fd0b3b6194b018c5717829f502402b742e890f8599ffe703d57b0d9d812ee6d5</span>"</code><button id="kopier" type="button">Kopier</button></div>
+  <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>38b915525cdaae3a4e5965c3e5da7cd40bebe125905a1c24ba4e9b1208dab9e5</span>"</code><button id="kopier" type="button">Kopier</button></div>
   <p class="dus">Fingeravtrykket viser at filen er uendret, ikke hvem som har laget den. Hver utgivelse bygges derfor åpent på GitHub, som også lager et signert bevis på hvilken kildekode filen kommer fra. Har du GitHub CLI, sjekker du det med <code>gh attestation verify Nattugle-Chromium-installer.exe --repo on200w/Nattugle-</code></p>
   <p><a href="https://github.com/on200w/Nattugle-/releases/latest">Se utgivelsen på GitHub</a></p>
 </div></section>
