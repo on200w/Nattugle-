@@ -18,8 +18,9 @@ if (existsSync('docs/last-ned/Nattugle-installer.exe')) { execFileSync(path.reso
 execFileSync(setup, ['/S']);
 const apps = listed();
 console.log(apps.join('\n'));
-must('står i listen over installerte apper', apps.some((x) => x.startsWith(name)));
-const dir = [path.join(process.env.LOCALAPPDATA, 'Programs', name), path.join(process.env.LOCALAPPDATA, 'Programs', JSON.parse(readFileSync('app/package.json', 'utf8')).name)].find(existsSync);
+must('står i listen over installerte apper', apps.some((x) => x.startsWith(`${name} ${JSON.parse(readFileSync('app/package.json', 'utf8')).version}`)));
+const meta = JSON.parse(readFileSync('app/package.json', 'utf8'));
+const dir = [meta.name, name].map((d) => path.join(process.env.LOCALAPPDATA, 'Programs', d)).find(existsSync); // 0.2 ligger i «Nattugle»
 must('installert for brukeren alene', !!dir);
 const data = mkdtempSync(path.join(tmpdir(), 'nattugle-'));
 const p = spawn(path.join(dir, name + '.exe'), [], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore' });

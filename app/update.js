@@ -3,7 +3,8 @@
 const { app } = require('electron');
 
 module.exports = ({ say }) => {
-  let updater = null, ready = false, again = false;
+  let updater = null, ready = '', again = false, asked = false;
+  const tell = () => say(`Nattugle ${ready} er klar, og legges inn neste gang du lukker nettleseren.`, 'restart', 'Start på nytt nå', 0);
   function start() {
     if (!app.isPackaged) return;
     updater = require('electron-updater').autoUpdater;
@@ -12,16 +13,27 @@ module.exports = ({ say }) => {
     updater.allowDowngrade = false;
     updater.logger = null;
     updater.on('error', () => {}); // uten nett prøver vi bare igjen senere
-    updater.on('update-downloaded', (i) => {
-      ready = true;
-      say(`Nattugle ${i.version} er klar, og legges inn neste gang du lukker nettleseren.`, 'restart', 'Start på nytt nå', 0);
-    });
-    const look = () => { if (!ready) updater.checkForUpdates().catch(() => {}); };
+    updater.on('update-downloaded', (i) => { ready = i.version; asked = false; tell(); });
+    const look = () => { if (!ready) updater.checkForUpdates().then((r) => r?.downloadPromise).catch(() => {}); };
     setTimeout(look, 15e3);
     setInterval(look, 4 * 3600e3);
   }
   return {
     start,
+    /** Brukeren spør selv, og skal alltid få et svar. */
+    async check() {
+      if (ready) return tell();
+      if (!updater) return say('Oppdateringer virker bare i den installerte utgaven.');
+      if (asked) return;
+      asked = true;
+      say('Ser etter ny versjon …', null, '', 0);
+      try {
+        const r = await updater.checkForUpdates();
+        if (!r?.isUpdateAvailable) return say(`Du har den nyeste versjonen, ${app.getVersion()}.`);
+        say(`Henter Nattugle ${r.updateInfo.version} …`, null, '', 0);
+        await r.downloadPromise;
+      } catch { if (!ready) say('Fikk ikke sett etter ny versjon. Prøv igjen senere.'); } finally { asked = false; }
+    },
     restart: () => { again = true; },
     /** Kalles helt til slutt. Gir true hvis installeren tar over og avslutter programmet. */
     finish() {

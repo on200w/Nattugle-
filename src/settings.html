@@ -15,6 +15,7 @@
 <div class=row data-if=side_tabs><div><b>Bredde på sidefeltet</b><small>Helt til venstre viser bare ikoner. Du kan også dra i kanten av feltet.</small></div><input type=range min=56 max=400 step=4 data-range=side_width aria-label="Bredde på sidefeltet"></div>
 <div class=row data-unless=side_tabs><div><b>Største bredde på en fane</b></div><input type=range min=90 max=360 step=5 data-range=tab_width aria-label="Fanebredde"></div>
 <div class=row><div><b>Lukk ned ubrukte faner</b><small>Frigjør minne. Fanen blir stående og lastes på nytt når du åpner den.</small></div><select data-num=sleep_minutes><option value=5>Etter 5 minutter<option value=15>Etter 15 minutter<option value=30>Etter 30 minutter<option value=60>Etter en time<option value=0>Aldri</select></div>
+<div class=row><div><b>Minnegrense</b><small>Bruker Nattugle mer enn dette, lukkes sidene i fanene du ikke har brukt på lengst. Fanen du ser på, lyd og halvskrevne skjemaer røres ikke.</small></div><select data-num=memory_limit><option value=750>750 MB<option value=1000>1 GB<option value=1500>1,5 GB<option value=2500>2,5 GB<option value=4000>4 GB<option value=0>Ingen grense</select></div>
 <div class=row><div><b>Arbeidsområder</b><small>Egne faner, innlogginger, bokmerker og historikk i hvert område.</small></div><a class="button plain" href="nattugle://app/rooms">Endre områdene</a></div>
 <label class=row><div><b>Åpne fanene fra sist når Nattugle starter</b></div><input type=checkbox data-bool=restore></label>
 </section>

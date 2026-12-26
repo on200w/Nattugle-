@@ -8,12 +8,11 @@ const { Tab, internal, isWeb, pageUrl } = require('./tab');
 const importer = require('./import');
 
 const { op } = store;
-const TRIAL = app.getName() !== 'Nattugle'; // prøveversjon ved siden av den installerte Nattugle
 const LOCAL = process.env.LOCALAPPDATA || app.getPath('appData');
-const DIR = process.env.NATTUGLE_DATA || path.join(LOCAL, TRIAL ? 'Nattugle Chromium' : 'Nattugle');
+const DIR = process.env.NATTUGLE_DATA || path.join(LOCAL, 'Nattugle Chromium'); // «Nattugle» er datamappen til 0.2
 fs.mkdirSync(DIR, { recursive: true });
 app.setPath('userData', path.join(DIR, 'profil'));
-app.setAppUserModelId(TRIAL ? 'no.nattugle.chromium' : 'no.nattugle');
+app.setAppUserModelId('no.nattugle.chromium');
 
 // Hver tom reserveprosess koster rundt 50 MB. Ingenting skal sendes til Google eller andre fra motoren selv.
 app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,MediaRouter,OptimizationHints,Translate');
@@ -490,10 +489,17 @@ function saveWindow() {
   if (!win.isMinimized() && !win.isFullScreen()) { const b = win.getNormalBounds(); op('window', { value: [b.x, b.y, b.x + b.width, b.y + b.height, win.isMaximized()] }); }
 }
 
+/** En fane som kan lukkes uten at brukeren mister noe eller merker det før den åpnes igjen. */
+const idle = (t, wait) => t.id !== active && t.wc && !t.audio && !t.dirty && !t.loading && Date.now() - t.lastActive > wait;
+
 function tick() {
   store.save(sessionNow());
-  const minutes = store.settings.sleep_minutes, wait = minutes * 60e3;
-  if (minutes) for (const t of tabs) if (t.id !== active && t.wc && !t.audio && !t.dirty && !t.loading && Date.now() - t.lastActive > wait) { t.sleep(); push(); }
+  const { sleep_minutes: minutes, memory_limit: limit } = store.settings;
+  let asleep = minutes ? tabs.filter((t) => idle(t, minutes * 60e3)) : [];
+  // Over grensen tas én om gangen, den som er minst brukt. Neste runde ser hva det hjalp.
+  if (limit && !asleep.length && memory() > limit) asleep = tabs.filter((t) => idle(t, 60e3)).sort((a, b) => a.lastActive - b.lastActive).slice(0, 1);
+  for (const t of asleep) t.sleep();
+  if (asleep.length) push();
 }
 
 function createWindow() {
@@ -569,7 +575,7 @@ app.whenReady().then(async () => {
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ win: () => win, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ win: () => win, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   applyTheme();
   layout();
@@ -598,4 +604,4 @@ app.whenReady().then(async () => {
   update.start();
 });
 
-if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, pin, sessionNow, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };
+if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

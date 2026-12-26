@@ -67,6 +67,8 @@ pub struct Settings {
     // Minne
     /// Minutter før en ubrukt fane lukkes ned og frigjør minnet. 0 = aldri.
     pub sleep_minutes: u32,
+    /// Over så mange MB lukkes de fanene som er minst brukt. 0 = ingen grense.
+    pub memory_limit: u32,
 
     pub keys: BTreeMap<String, String>,
 
@@ -126,6 +128,7 @@ impl Default for Settings {
             fingerprint_off: BTreeSet::new(),
             sponsorblock: false,
             sleep_minutes: 15,
+            memory_limit: 1500,
             keys: BTreeMap::new(),
             logins: BTreeSet::new(),
             not_keep: BTreeSet::new(),

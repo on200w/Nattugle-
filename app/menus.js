@@ -101,6 +101,7 @@ module.exports = (a) => {
       { label: 'Zoom', submenu: [{ label: 'Større\tCtrl++', click: () => a.current()?.zoom(1) }, { label: 'Mindre\tCtrl+-', click: () => a.current()?.zoom(-1) }, { label: 'Vanlig størrelse\tCtrl+0', click: () => a.current()?.zoom(0) }] },
       act('Skjul et element på siden', 'hide'),
       line,
+      { label: 'Se etter ny versjon', click: () => a.checkUpdate() },
       { label: 'Oppdater filterlistene nå', click: () => a.updateFilters() },
       { label: 'Slett nettleserdata …', click: () => a.clearData() },
       line,

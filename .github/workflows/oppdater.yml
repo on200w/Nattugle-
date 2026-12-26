@@ -38,6 +38,7 @@ jobs:
           npm test
           npx electron-builder --win --x64 --publish never
           node tests/installert.mjs
+          node tests/oppdatering.mjs
           v=$(node -p "require('./app/package.json').version")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

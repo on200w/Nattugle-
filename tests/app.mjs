@@ -233,17 +233,21 @@ await answer(false);
 await visit('andre.test', 'https://andre.test/');
 await page('document.body.insertAdjacentHTML("afterbegin", "<textarea id=ord lang=nb style=\'position:fixed;left:0;top:0;width:200px;height:60px;z-index:9\'></textarea>")');
 await main((x) => { const { wc } = x.state().tabs.find((t) => t.id === x.state().active); wc.focus(); globalThis.feil = []; wc.on('context-menu', (_, p) => globalThis.feil.push([p.misspelledWord, p.dictionarySuggestions])); });
-await page('document.querySelector("#ord").focus()');
-for (const c of 'netleser ') {
-  await main((x, k) => { const { wc } = x.state().tabs.find((y) => y.id === x.state().active); for (const type of ['keyDown', 'char', 'keyUp']) wc.sendInputEvent({ type, keyCode: k === ' ' ? 'Space' : k }); }, c);
-  await sleep(30);
+let spelled = false;
+// Ordboken leses i bakgrunnen, og ord skrevet før den er klar, blir ikke sett på igjen. Da skrives ordet på nytt.
+for (let n = 0; n < 3 && !spelled; n++) {
+  await page('(() => { const o = document.querySelector("#ord"); o.value = ""; o.focus(); })()');
+  for (const c of 'netleser ') {
+    await main((x, k) => { const { wc } = x.state().tabs.find((y) => y.id === x.state().active); for (const type of ['keyDown', 'char', 'keyUp']) wc.sendInputEvent({ type, keyCode: k === ' ' ? 'Space' : k }); }, c);
+    await sleep(30);
+  }
+  await sleep(1000);
+  spelled = await until(async () => {
+    await main((x) => { const { wc } = x.state().tabs.find((t) => t.id === x.state().active); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: 15, y: 12, button: 'right', clickCount: 1 }); });
+    await sleep(400);
+    return main((x) => x && globalThis.feil.some(([w, s]) => w === 'netleser' && s.includes('nettleser')));
+  }, 4000);
 }
-await sleep(1000);
-const spelled = await until(async () => {
-  await main((x) => { const { wc } = x.state().tabs.find((t) => t.id === x.state().active); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: 15, y: 12, button: 'right', clickCount: 1 }); });
-  await sleep(400);
-  return main((x) => x && globalThis.feil.some(([w, s]) => w === 'netleser' && s.includes('nettleser')));
-});
 check('stavekontroll på norsk uten nettet', spelled, await main(() => globalThis.feil.slice(-1)));
 
 // Innstillinger og grensesnitt
@@ -339,6 +343,15 @@ await shot('uten-luft');
 await main((x) => { x.op('set', { key: 'frame', value: true }); x.act('close'); });
 await main((x) => x.op('set', { key: 'side_tabs', value: false }) && x.settingsChanged());
 
+// Minnegrensen
+await main((x) => { for (const t of x.state().tabs) t.lastActive -= 120e3; x.op('set', { key: 'memory_limit', value: 1 }); });
+const awake = async () => (await state()).tabs.filter((t) => t.awake).length, many = await awake();
+await main((x) => x.tick());
+check('over minnegrensen lukkes én fane om gangen', (await awake()) === many - 1, [many, await awake()]);
+for (let i = 0; i < many + 2; i++) await main((x) => x.tick());
+check('fanen i bruk og halvskrevne skjemaer røres ikke', (await main((x) => x.state().tabs.every((t) => (t.id === x.state().active || t.dirty) === !!t.wc))), await state());
+await main((x) => x.op('set', { key: 'memory_limit', value: 0 }));
+
 // Velkomst og import
 await main((x) => { x.act('newtab'); x.act('welcome'); });
 check('velkomstsiden finner nettleserne', await until(async () => (await page('[...document.querySelectorAll("#sources b")].map((b) => b.textContent).join()')) === 'Chrome,Firefox'), await page('document.querySelector("#sources").textContent'));
@@ -370,6 +383,8 @@ const openMenu = async (name, m) => { await main(() => { globalThis.menu = null;
 const pickItem = (...names) => main((_, l) => { let m = globalThis.menu, i; for (const n of l) { i = m.items.find((x) => x.label.split('\t')[0] === n); m = i.submenu; } i.click(); }, names);
 const all = JSON.stringify(await openMenu('menu-main'));
 check('hovedmenyen har områder, mapper og velkomst', all.includes('{"Arbeidsområder":["Privat","Jobb","Nytt eller endre …"]}') && all.includes('{"Andre bokmerker":["Gammel"]}') && all.includes('Velkomstsiden'), all);
+await pickItem('Se etter ny versjon');
+check('spørsmål om ny versjon får svar', await until(async () => (await ui('document.querySelector("#note span").textContent')).startsWith('Oppdateringer virker bare')));
 const folder = await openMenu('menu-marks', { folder: 'Dyr' });
 check('mappe på bokmerkelinjen', folder.join() === 'Rev,Alle bokmerker' || folder.join() === 'Ingen bokmerker ennå,Alle bokmerker', folder);
 await openMenu('menu-mark', { i: 1 });
