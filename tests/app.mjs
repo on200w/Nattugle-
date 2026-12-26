@@ -164,6 +164,14 @@ check('vernet virker på sider med streng CSP', (await page('navigator.globalPri
 await visit('www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 const yt = await page('({a:window.ytInitialPlayerResponse,b:window.parsed})');
 check('YouTube: annonser fjernet, video beholdt', !yt.a?.adPlacements && !yt.b?.adPlacements && (yt.a?.videoDetails || yt.b?.videoDetails)?.title === 'v', yt);
+// Rekkefølgen på skriptene er tilfeldig, så ett besøk er ikke nok.
+const left = [];
+for (let i = 0; i < 25; i++) {
+  await main((n, k) => { n.open(`https://www.youtube.com/watch?v=${k}`); }, i);
+  left.push(await until(() => page('document.readyState==="complete"&&document.scripts.length>0&&[window.ytInitialPlayerResponse,window.parsed].flatMap((o)=>["adPlacements","playerAds","adSlots"].filter((k)=>JSON.stringify(o).includes(k))).join()+"."')));
+  await main((n) => n.close(n.state().active));
+}
+check('YouTube: ingen annonser i 25 nye faner', left.every((x) => x === '.'), left);
 
 // Svindel og https
 await main((n) => n.go('vipps-betaling.com'));

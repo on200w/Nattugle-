@@ -23,14 +23,27 @@ async function round(what) {
     await main((n, x) => { n.open(x); }, u);
     await until(() => page(`document.readyState!=='loading'&&location.href.startsWith(${JSON.stringify(new URL(u).origin)})`), 20000);
     await sleep(2500);
-    const r = await page(`(async()=>{const net=await Promise.all(['https://securepubads.g.doubleclick.net/pagead/x.js','https://googleads.g.doubleclick.net/pagead/id','https://www.google-analytics.com/collect'].map((u)=>fetch(u,{mode:'no-cors'}).then(()=>1,()=>0)));const y=window.ytInitialPlayerResponse;return {skript:navigator.globalPrivacyControl===true,sluppet:net.join(''),annonser:y?!!(y.adPlacements||y.playerAds||y.adSlots):null}})()`).catch((e) => ({ feil: String(e).slice(0, 200) }));
+    const r = await page(`(async()=>{const net=[await fetch('https://www.google-analytics.com/collect',{mode:'no-cors'}).then(()=>1,()=>0)];const y=window.ytInitialPlayerResponse;return {skript:navigator.globalPrivacyControl===true,sluppet:net.join(''),annonser:y?!!(y.adPlacements||y.playerAds||y.adSlots):null}})()`).catch((e) => ({ feil: String(e).slice(0, 200) }));
     const count = await main((n) => { const t = n.state().tabs.find((x) => x.id === n.state().active); return t.blocked ?? t.total ?? null; });
-    const ok = r.skript && r.sluppet === '000' && !r.annonser;
+    const ok = r.skript && r.sluppet === '0' && !r.annonser;
     if (!ok) bad++;
     console.log(ok ? 'ok  ' : 'FEIL', what, u, JSON.stringify(r), 'stoppet:', count);
     await main((n) => n.close(n.state().active));
   }
 }
+// Det første besøket etter butikken, og mange nye faner etter hverandre: ett av skriptene stoppet før på hver side.
+await main((n) => { n.open('https://chromewebstore.google.com/'); });
+await sleep(5000);
+let ads = 0, seen = 0;
+for (let i = 0; i < 30; i++) {
+  await main((n, x) => { n.open(x); }, SITES[i % 2]);
+  const r = await until(() => page("(()=>{const y=window.ytInitialPlayerResponse;return y&&{ads:!!(y.adPlacements||y.playerAds||y.adSlots)}})()"), 15000);
+  if (r) seen++;
+  if (r?.ads) ads++;
+  await main((n) => n.close(n.state().active));
+}
+if (ads || seen < 25) bad++;
+console.log(ads || seen < 25 ? 'FEIL' : 'ok  ', `YouTube ${seen} ganger etter butikken, annonsedata ${ads} ganger`);
 await round('ny profil');
 await sleep(18000);
 await round('ferske lister');

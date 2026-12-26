@@ -151,8 +151,9 @@ impl Blocker {
         if x.reject_cookies {
             last += include_str!("consent.js");
         }
+        // Skriptene fra uBlock Origin venter `scriptletGlobals`. Uten den stopper det første av dem på hver side.
         format!(
-            "(()=>{{const port=window[{key}];delete window[{key}];if(location.hostname!=={host})return;\n{first}{core}\n({{css:{css},proc:{proc},generic:{generic},gpc:{gpc}}},port);\n(()=>{{{script}\n}})();\n{last}\n}})();",
+            "(()=>{{const port=window[{key}];delete window[{key}];if(location.hostname!=={host})return;\n{first}{core}\n({{css:{css},proc:{proc},generic:{generic},gpc:{gpc}}},port);\n(()=>{{const scriptletGlobals={{}};\n{script}\n}})();\n{last}\n}})();",
             key = KEY,
             host = js(host.into()),
             core = include_str!("inject.js").trim_end().trim_end_matches(';'),
