@@ -1,4 +1,5 @@
 // Utvidelser mange bruker, og som er prøvd i Nattugle (tests/nettmarked.mjs). De hentes og oppdateres fra Chrome Nettmarked.
+// Logoene ligger i app/logoer, så Google ikke får vite noe før brukeren velger en.
 const POPULAR = [
   ['mnjggcdmjocbbbhaepdhchncahnbgone', 'SponsorBlock', 'Hopper over sponsorreklame inne i YouTube-videoer og viser den i farger på tidslinjen.'],
   ['gebbhagfogifgggkldgodflihgfeippi', 'Return YouTube Dislike', 'Viser igjen hvor mange som ikke liker en video.'],
@@ -11,13 +12,14 @@ const POPULAR = [
 /** `have` er id-ene til de som er installert. Velkomstsiden viser bare de første. */
 function popular(box, have, count = POPULAR.length) {
   box.replaceChildren(...POPULAR.slice(0, count).map(([id, name, about]) => {
-    const done = have.includes(id), b = document.createElement('button'), row = document.createElement('div'), text = document.createElement('div'), title = document.createElement('b'), small = document.createElement('small');
+    const done = have.includes(id), b = document.createElement('button'), row = document.createElement('div'), text = document.createElement('div'), title = document.createElement('b'), small = document.createElement('small'), who = document.createElement('div'), logo = document.createElement('img');
     b.textContent = done ? 'Installert' : 'Installer';
     b.disabled = done;
     b.setAttribute('aria-label', `${b.textContent}: ${name}`);
     b.onclick = () => { b.disabled = true; b.textContent = 'Henter …'; send({ t: 'ext-add', id }); };
     title.textContent = name; small.textContent = about;
-    text.append(title, small); row.className = 'row'; row.append(text, b);
+    logo.src = `/logo/${id}`; logo.alt = '';
+    text.append(title, small); who.className = 'who'; who.append(logo, text); row.className = 'row'; row.append(who, b);
     return row;
   }));
 }

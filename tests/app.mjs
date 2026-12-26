@@ -392,6 +392,7 @@ for (const [i, name] of ['vern', 'utvidelser', 'utseende', 'omrader', 'standard'
   check('vern og søk velges på velkomstsiden', await until(() => main((x) => x.settings().check_downloads === false && x.settings().search === 1)));
   await main((x) => { x.op('set', { key: 'check_downloads', value: true }); x.op('set', { key: 'search', value: 0 }); });
 }
+if (name === 'utvidelser') check('utvidelsene har logo', await until(() => page('[...document.querySelectorAll("#exts img")].filter((i) => i.naturalWidth === 64).length === 6')));
 if (name === 'utvidelser') check('anbefalte utvidelser på velkomstsiden', (await page('[...document.querySelectorAll("#exts b")].map((b) => b.textContent).join()')).startsWith('SponsorBlock,') && (await page('document.querySelectorAll("#exts button:not(:disabled)").length')) === 6);
 if (name === 'standard') {
   await main((_, __, e) => { globalThis.opened = []; globalThis.standard = '/annen'; e.app.getApplicationInfoForProtocol = async () => ({ path: globalThis.standard }); e.shell.openExternal = async (u) => { globalThis.opened.push(u); }; });

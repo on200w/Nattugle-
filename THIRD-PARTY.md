@@ -16,5 +16,6 @@ Nattugle er lisensiert under GPL-3.0-or-later (se `LICENSE.txt`). Disse delene k
 | [adblock-rust](https://github.com/brave/adblock-rust) fra Brave | Rust-bibliotek | MPL-2.0 |
 | Skriften [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | `docs/skrift/`, bare på nettsiden | OFL-1.1 |
 | [NSIS](https://nsis.sourceforge.io/License) | Installeren er laget med NSIS | zlib/libpng, LZMA-delen CPL-1.0 med unntak |
+| Logoene til de foreslåtte utvidelsene | `app/logoer`, for å vise hvilken utvidelse det er | Tilhører lagerne av hver utvidelse. Nattugle er ikke knyttet til dem |
 
 Resten av Rust-bibliotekene står i `Cargo.lock`, og resten av JavaScript-bibliotekene i `app/package-lock.json`.
