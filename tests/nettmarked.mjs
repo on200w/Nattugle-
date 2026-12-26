@@ -20,7 +20,10 @@ let where = 'start';
 app.process().once('exit', (c) => { console.log(`FEIL nettleseren avsluttet med ${c} ved: ${where}`); process.exit(1); });
 const raw = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => { setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } }); }), [f.toString(), arg]);
 // Svarer den ikke, har motoren frosset eller krasjet. Da er det bedre å si hvor enn å vente.
-const main = (f, arg) => Promise.race([raw(f, arg).catch(async (e) => { await sleep(1500); throw e; }), sleep(60e3).then(() => { console.log(`FEIL nettleseren svarte ikke ved: ${where}`); process.exit(1); })]);
+const main = async (f, arg) => {
+  const slow = setTimeout(() => { console.log(`FEIL nettleseren svarte ikke ved: ${where}`); process.exit(1); }, 60e3);
+  try { return await raw(f, arg); } catch (e) { await sleep(1500); throw e; } finally { clearTimeout(slow); }
+};
 const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c, true), code);
 await until(() => main((n) => !!n.state().tabs.length));
 await main((n, _, e) => {
