@@ -28,12 +28,16 @@ for (const v of found.slice(0, 6)) {
   await until(() => page(`location.search.includes(${JSON.stringify(v.id)})&&document.querySelector('#movie_player video')?.duration>0`), 20000);
   const state = await page(`(()=>{const p=document.querySelector('#movie_player'),v=p?.querySelector('video'),b=p?.querySelector('.ytp-progress-bar');return {tittel:document.title,side:location.href,spiller:p?.className,lengde:v?.duration,feil:p?.querySelector('.ytp-error')?.innerText,linje:b&&[b.offsetWidth,b.offsetHeight]}})()`);
   console.log(v.id, JSON.stringify(state));
+  // På byggemaskiner lar YouTube ofte være å sende videoen. Da settes lengden for hånd, så merkene likevel prøves på den ekte spilleren.
+  const faked = !(state.lengde > 0);
+  if (faked) await page(`(()=>{const v=document.querySelector('#movie_player video');let at=${v.segment[0] - 1};Object.defineProperty(v,'duration',{get:()=>${v.length}});Object.defineProperty(v,'currentTime',{get:()=>at,set:(x)=>{at=x}})})()`);
   const marks = await until(() => page(`(()=>{const l=[...document.querySelectorAll('.nattugle-sponsor>i')].map((i)=>{const r=i.getBoundingClientRect(),b=i.closest('.ytp-progress-bar').getBoundingClientRect();return {fra:(r.left-b.left)/b.width,til:(r.right-b.left)/b.width,h:r.height,linje:b.height,farge:getComputedStyle(i).backgroundColor}});return l.length&&l})()`), 10000);
   console.log('merker:', JSON.stringify(marks), 'ventet:', v.segment.map((s) => s / v.length));
   if (!marks) continue;
-  await page(`document.querySelector('#movie_player video').play();document.querySelector('#movie_player video').currentTime=${v.segment[0] - 1}`);
+  await page(`document.querySelector('#movie_player video').play().catch(()=>{});document.querySelector('#movie_player video').currentTime=${v.segment[0] - 1}`);
+  if (faked) await page(`(()=>{const v=document.querySelector('#movie_player video');v.currentTime=${v.segment[0] + 1};v.dispatchEvent(new Event('timeupdate'))})()`);
   const at = await until(() => page(`(()=>{const t=document.querySelector('#movie_player video').currentTime;return t>=${v.segment[1] - 1}&&t})()`), 20000);
-  console.log('hoppet til:', at, 'ventet:', v.segment[1]);
+  console.log('hoppet til:', at, faked ? '(lengden satt for hånd)' : '', 'ventet:', v.segment[1]);
   const shot = await main(async (n) => { const t = n.state().tabs.find((x) => x.id === n.state().active); return (await t.wc.capturePage()).resize({ width: 900 }).toJPEG(60).toString('base64'); });
   console.log(`BILDE ${shot}`);
   if (at) { good = true; break; }
