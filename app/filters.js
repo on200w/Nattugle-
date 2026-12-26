@@ -12,7 +12,7 @@ const listDir = () => store.file('lists');
 let running = null, again = false;
 
 function read() {
-  try { return store.core.loadFilters(fs.readFileSync(file('filters')), fs.readFileSync(file('scam'))); } catch { return false; }
+  try { return store.core.loadFilters(file('filters'), file('scam')); } catch { return false; }
 }
 
 const runBuilder = () => new Promise((done) => {
