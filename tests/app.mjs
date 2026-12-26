@@ -36,6 +36,8 @@ const PAGES = {
   'www.youtube.com/watch': doc(`<script>var ytInitialPlayerResponse={videoDetails:{title:'v'},adPlacements:[1],playerAds:[1],adSlots:[1]};window.parsed=JSON.parse('{"videoDetails":{"title":"v"},"adPlacements":[1],"playerAds":[1]}')</script>`),
   'sprett.test/': doc(`<button id=b onclick="window.open('https://andre.test/')">åpne</button><script>window.auto=window.open('https://andre.test/')</script>`),
   'slem.test/': doc(`<iframe src="nattugle://app/settings"></iframe><script>setTimeout(()=>{location.href='nattugle://app/settings'},100)</script>`),
+  'bar.test/': doc('<p>svart tekst</p>'), 'mork.test/': doc('<meta name=color-scheme content="dark"><p>lys tekst</p>'),
+  'consent.youtube.com/m': doc('<h1>Les dette før du går videre</h1><p>Vi bruker informasjonskapsler</p><form action="/save"><button name=v value=ja>Godta alle</button></form><form action="/save"><button name=v value=nei aria-label="Avvis alle"><span>Avvis alle</span></button></form><a href="/innst">Flere alternativer</a>'),
   'strict.test/': doc(`<p>csp</p>`),
   'svindel.test/': doc('svindel'), 'vipps-betaling.com/': doc('falsk'), 'www.usikker.example/': doc('uten https'),
 };
@@ -235,6 +237,18 @@ await until(() => page('document.querySelectorAll("[data-bool]").length > 5'));
 const pick = (k, v) => page(`document.querySelector('[data-seg=${k}] button[value="${v}"]').click()`);
 await page('document.querySelector(".preset[data-base=\\"#12172b\\"]").click()');
 check('farger endres med en gang', await until(async () => (await ui('document.documentElement.style.cssText')).includes('#12172b')));
+const pixel = () => main(async (x) => [...(await x.state().tabs.find((t) => t.id === x.state().active).view.webContents.capturePage({ x: 300, y: 300, width: 4, height: 4 })).toBitmap().subarray(0, 4)]);
+const settingsTab = (await state()).active;
+await main((x) => x.act('newtab'));
+await visit('bar.test', 'https://bar.test/');
+check('side uten egen bakgrunn er hvit i mørkt tema', await until(async () => (await pixel()).join() === '255,255,255,255'), await pixel());
+await shot('hvit-side');
+await visit('mork.test', 'https://mork.test/');
+check('side som ber om mørkt, er mørk', (await pixel())[0] < 60, await pixel());
+await main((x) => { x.go('https://consent.youtube.com/m'); });
+check('YouTubes egen samtykkeside: avslår', await until(async () => (await url()) === 'https://consent.youtube.com/save?v=nei'), await url());
+await main((x) => x.close(x.state().active));
+await main((x, i) => x.activate(i), settingsTab);
 await pick('side_tabs', 'true');
 check('faner på siden', await until(async () => (await ui('document.body.classList.contains("side")')) && (await main((x) => x.state().tabs.find((t) => t.id === x.state().active).view.getBounds().x)) === 220));
 check('adressefeltet følger fanen', (await ui('document.querySelector("#address").value')) === '', await ui('document.querySelector("#address").value'));

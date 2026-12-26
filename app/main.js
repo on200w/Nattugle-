@@ -119,7 +119,7 @@ function applyTheme() {
   const t = theme();
   win.setBackgroundColor(t.bar);
   try { win.setTitleBarOverlay({ color: s.side_tabs ? t.bar : t.strip, symbolColor: t.text, height: [34, 40, 46][s.density] }); } catch {}
-  for (const x of tabs) x.view?.setBackgroundColor(t.bar);
+  for (const x of tabs) x.paint();
   tellPages();
   push();
 }

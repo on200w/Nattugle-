@@ -1,7 +1,7 @@
 {
   "name": "nattugle-chromium",
   "productName": "Nattugle Chromium",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Lett nettleser med innebygd annonse- og sporingsblokkering",
   "license": "GPL-3.0-or-later",
   "author": "Nattugle",

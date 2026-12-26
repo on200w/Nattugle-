@@ -81,12 +81,15 @@ class Tab {
     wc.close();
   }
 
+  /** Nettsider uten egen bakgrunn regner med hvitt, som i andre nettlesere. Bare Nattugles egne sider følger temaet. */
+  paint() { this.view?.setBackgroundColor(internal(this.url) || this.failed ? this.ui.theme().bar : '#ffffff'); }
+
   /** `given` er et vindu en side har åpnet, som må beholde forbindelsen til den. */
   create(given) {
     if (this.wc) return this.wc;
     const view = given ? new WebContentsView({ webContents: given }) : new WebContentsView({ webPreferences: PREFS });
     this.view = view;
-    view.setBackgroundColor(this.ui.theme().bar);
+    this.paint();
     const wc = view.webContents;
     wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
     wc.setAudioMuted(this.muted);
@@ -115,6 +118,7 @@ class Tab {
       // På en feilside er det adressen brukeren ville til, som gjelder.
       this.failed = url.startsWith(pageUrl('error?'));
       this.url = this.failed ? decodeURIComponent(url.split('&').slice(1).join('&')) : url;
+      this.paint();
       this.title = ''; // den nye tittelen kommer i page-title-updated
       if (originOf(this.url) !== before) this.icon = '';
       if (!this.failed) this.visited();
