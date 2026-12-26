@@ -1,0 +1,220 @@
+'use strict';
+// Én fane: siden i den og det som skal vises om den.
+const path = require('node:path');
+const { WebContentsView } = require('electron');
+const store = require('./store');
+
+const ORIGIN = 'nattugle://app/';
+const internal = (u) => u.startsWith(ORIGIN);
+const isWeb = (u) => /^https?:\/\//.test(u);
+const originOf = (u) => { try { return new URL(u).origin; } catch { return ''; } };
+const pageUrl = (name) => ORIGIN + name;
+
+const NAMES = { settings: 'Innstillinger', welcome: 'Velkommen', rooms: 'Arbeidsområder', bookmarks: 'Bokmerker', history: 'Historikk', downloads: 'Nedlastinger' };
+
+const PREFS = {
+  preload: path.join(__dirname, 'preload.js'),
+  sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, // preload også i rammer
+  webviewTag: false, plugins: true /* PDF-viseren */, autoplayPolicy: 'document-user-activation-required',
+};
+
+let nextId = 1;
+
+class Tab {
+  /** `ui` er vinduet: { attach, detach, changed, close, open, fullscreen, contextMenu, key, icon, theme } */
+  constructor(ui, url, title = '', room = 0) {
+    Object.assign(this, {
+      ui, room, session: ui.session(room), id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, home: '', homeIcon: '', crashed: false,
+      dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0,
+    });
+    this.resetTraffic();
+    this.track(url);
+  }
+
+  /** Spør kjernen på vegne av fanens arbeidsområde. */
+  op(name, args) { return store.op(name, { room: this.room, ...args }); }
+
+  get wc() { return this.view && !this.view.webContents.isDestroyed() ? this.view.webContents : null; }
+
+  get label() {
+    if (this.crashed) return `${this.title || this.url} (krasjet)`;
+    if (this.title) return this.title;
+    return internal(this.url) ? (NAMES[this.url.slice(ORIGIN.length).split(/[?#]/)[0]] || 'Ny fane') : this.op('site', { url: this.url }).site || this.url;
+  }
+
+  /** En favoritt blir stående med samme adresse og ikon, også når siden i den er lukket. */
+  keep(url = this.url, icon = this.icon) { this.pinned = true; this.home = url; this.homeIcon = icon; this.letter = [...this.op('site', { url }).site || '?'][0].toUpperCase(); }
+
+  /** Lukker siden i en favoritt. Neste gang begynner den på adressen sin igjen. */
+  goHome() {
+    if (this.view && !this.wc) { this.ui.detach(this); this.view = null; } // siden lukket seg selv
+    this.sleep(false);
+    if (this.url === this.home) return;
+    this.url = this.home;
+    this.title = '';
+    this.icon = this.homeIcon;
+  }
+
+  setIcon(data) {
+    this.icon = data;
+    if (this.pinned && originOf(this.url) === originOf(this.home)) this.homeIcon = data;
+    this.ui.changed();
+  }
+
+  resetTraffic() { this.blocked = 0; this.hosts = new Map(); }
+
+  count(host) {
+    this.blocked++;
+    this.hosts.set(host, (this.hosts.get(host) || 0) + 1);
+    this.ui.changed();
+  }
+
+  /** Husker hvilke nettsteder fanen har vært innom, så de kan glemmes når den lukkes. */
+  track(url) { if (isWeb(url)) this.origins.add(originOf(url)); }
+
+  post(m) { this.wc?.send('page', m); }
+
+  load(url) {
+    this.crashed = false;
+    if (!this.wc) { this.url = url; this.history = null; }
+    this.create(false);
+    this.wc.loadURL(url).catch(() => {});
+  }
+
+  /** Åpner visningen igjen hvis fanen hviler. */
+  wake() {
+    if (this.wc) return;
+    this.crashed = false;
+    this.create(false);
+    const h = this.history;
+    this.history = null;
+    if (h) this.wc.navigationHistory.restore(h).catch(() => {});
+    else this.wc.loadURL(this.url).catch(() => {});
+  }
+
+  /** Lukker visningen og gir minnet tilbake. Fanen blir stående, med tilbake-historikken i behold. */
+  sleep(keepHistory = true) {
+    const wc = this.wc;
+    if (!wc) return;
+    const nav = wc.navigationHistory;
+    this.history = keepHistory ? { entries: nav.getAllEntries(), index: nav.getActiveIndex() } : null;
+    this.ui.detach(this);
+    this.view = null;
+    this.loading = this.audio = this.dirty = false;
+    wc.close();
+  }
+
+  /** Nettsider uten egen bakgrunn regner med hvitt, som i andre nettlesere. Bare Nattugles egne sider følger temaet. */
+  paint() { this.view?.setBackgroundColor(internal(this.url) || this.failed ? this.ui.theme().bar : '#ffffff'); }
+
+  /** `given` er et vindu en side har åpnet, som må beholde forbindelsen til den. */
+  create(given) {
+    if (this.wc) return this.wc;
+    const view = given ? new WebContentsView({ webContents: given }) : new WebContentsView({ webPreferences: { ...PREFS, session: this.session } });
+    this.view = view;
+    this.paint();
+    const wc = view.webContents;
+    wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
+    wc.setAudioMuted(this.muted);
+    this.ui.attach(this);
+
+    const changed = () => this.ui.changed();
+    const live = (f) => (...a) => { if (this.view === view) f(...a); };
+    const on = (name, f) => wc.on(name, live(f));
+
+    on('did-start-loading', () => { this.loading = true; changed(); });
+    on('did-stop-loading', () => { this.loading = false; changed(); });
+    on('did-start-navigation', (d) => {
+      if (!d.isMainFrame || d.isSameDocument) return;
+      this.resetTraffic();
+      this.dirty = false;
+      this.ui.navigated(this);
+    });
+    // En nettside skal aldri kunne åpne nettleserens egne sider.
+    const guard = (d) => { if (internal(d.url) && !internal(wc.getURL())) d.preventDefault(); };
+    on('will-navigate', guard);
+    on('will-frame-navigate', guard);
+    on('will-redirect', guard);
+
+    on('did-navigate', (_, url) => {
+      const before = originOf(this.url);
+      // På en feilside er det adressen brukeren ville til, som gjelder.
+      this.failed = url.startsWith(pageUrl('error?'));
+      this.url = this.failed ? decodeURIComponent(url.split('&').slice(1).join('&')) : url;
+      this.paint();
+      this.title = ''; // den nye tittelen kommer i page-title-updated
+      if (originOf(this.url) !== before) this.icon = '';
+      if (!this.failed) this.visited();
+      changed();
+    });
+    on('did-navigate-in-page', (_, url, main) => {
+      if (!main) return;
+      this.url = url;
+      this.visited();
+      changed();
+    });
+    on('page-title-updated', (_, title) => {
+      this.title = title;
+      if (isWeb(this.url) && !this.failed) this.op('retitle', { url: this.url, title });
+      changed();
+    });
+    on('page-favicon-updated', (_, urls) => this.ui.icon(this, urls));
+    on('did-fail-load', (_, code, name, url, main) => {
+      if (!main || code === -3 || code === -20) return; // avbrutt, eller stoppet av Nattugle selv
+      const host = this.op('site', { url }).host;
+      if (url.startsWith('https:') && host === this.upgraded) {
+        // Ikke noe svar over https: prøv den opprinnelige http-adressen.
+        this.op('http_ok', { host });
+        this.upgraded = '';
+        return this.load(url.replace('https:', 'http:'));
+      }
+      this.load(`${pageUrl('error')}?${encodeURIComponent(name)}&${encodeURIComponent(url)}`);
+    });
+    on('audio-state-changed', (e) => { this.audio = e.audible; changed(); });
+    on('render-process-gone', (_, d) => {
+      if (d.reason === 'clean-exit') return;
+      this.sleep();
+      this.crashed = true;
+      changed();
+    });
+    on('close', () => this.ui.close(this.id));
+    wc.on('destroyed', live(() => this.ui.close(this.id))); // siden lukket seg selv
+    on('before-input-event', (e, input) => { this.touched = Date.now(); this.ui.key(e, input, this); });
+    on('before-mouse-event', (e, m) => { if (m.type === 'mouseDown' || m.type === 'mouseUp') this.touched = Date.now(); });
+    on('enter-html-full-screen', () => this.ui.fullscreen(true, true));
+    on('leave-html-full-screen', () => this.ui.fullscreen(false, true));
+    on('context-menu', (_, p) => this.ui.contextMenu(this, p));
+    on('found-in-page', (_, r) => this.ui.found(r));
+    on('zoom-changed', (_, dir) => this.zoom(dir === 'in' ? 1 : -1));
+    on('will-prevent-unload', (e) => { if (this.ui.leave()) e.preventDefault(); });
+
+    wc.setWindowOpenHandler((d) => {
+      const wanted = Date.now() - this.touched < 1500;
+      if (internal(d.url) || (d.url && d.url !== 'about:blank' && !isWeb(d.url))) return { action: 'deny' };
+      if (store.settings.block_popups && !wanted) return { action: 'deny' };
+      const background = d.disposition === 'background-tab';
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: { webPreferences: { ...PREFS, session: this.session } },
+        createWindow: (o) => this.ui.open(d.url || 'about:blank', { opener: this, background, webContents: o.webContents }),
+      };
+    });
+    return wc;
+  }
+
+  visited() {
+    if (!isWeb(this.url)) return;
+    this.track(this.url);
+    this.ui.visited(this);
+    this.op('visit', { url: this.url, title: '', time: Math.floor(Date.now() / 1000) });
+  }
+
+  zoom(step) {
+    const wc = this.wc;
+    if (wc) wc.setZoomLevel(step === 0 ? 0 : Math.max(-5, Math.min(6, wc.getZoomLevel() + step * 0.5)));
+  }
+
+  mute(on) { this.muted = on; this.wc?.setAudioMuted(on); this.ui.changed(); }
+}
+
+module.exports = { Tab, ORIGIN, internal, isWeb, originOf, pageUrl };

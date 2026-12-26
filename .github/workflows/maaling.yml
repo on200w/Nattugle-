@@ -1,0 +1,27 @@
+name: Maaling
+on: { push: { branches: [maaling] } }
+permissions: { contents: read }
+jobs:
+  kjerne:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32-unknown-unknown && npm run core
+      - uses: actions/upload-artifact@v4
+        with: { name: kjerne, path: app/core.wasm }
+  maal:
+    needs: kjerne
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [a, b, c]
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kjerne, path: app }
+      - run: npm ci && npm ci --prefix app && cp -r app/node_modules app/core.wasm gammel/
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: node tests/variant.mjs ${{ matrix.v }}

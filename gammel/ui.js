@@ -1,0 +1,298 @@
+'use strict';
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const { send, suggest } = window.app;
+const PATHS = {
+  back: '<path d="M13 8H3m4.5-4.5L3 8l4.5 4.5"/>', forward: '<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>', reload: '<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2v3h-3"/>',
+  stop: '<path d="m4 4 8 8M12 4l-8 8"/>', home: '<path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5"/>', shield: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z" fill="currentColor"/>',
+  hide: '<path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4ZM3 13 13 3"/>', marks: '<path d="M4.5 2.5h7v11L8 10.8l-3.5 2.7Z"/>', history: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>',
+  downloads: '<path d="M8 2.5v7.5M4.8 7 8 10l3.2-3M3 13.5h10"/>', newtab: '<path d="M8 3v10M3 8h10"/>', settings: '<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>',
+  menu: '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>', star: '<path d="m8 2 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5Z"/>', page: '<path d="M4 2h5l3 3v9H4ZM9 2v3h3"/>',
+  search: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/>', clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>', sound: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 5.5a3.5 3.5 0 0 1 0 5"/>', muted: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 6.2l3.5 3.6M14 6.2l-3.5 3.6"/>',
+  folder: '<path d="M2 4.5h4.5L8 6h6v7H2Z"/>', up: '<path d="m4 10 4-4 4 4"/>', down: '<path d="m4 6 4 4 4-4"/>', more: '<path d="m4 4 4 4-4 4M8.5 4l4 4-4 4"/>',
+};
+const icon = (n) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = PATHS[n]; return s; };
+const below = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.bottom + 4 }; };
+
+let S = null;
+
+// ---- faner ----
+
+const tabs = new Map();
+function makeTab(id) {
+  const fav = el('span', { className: 'fav' }), name = el('span', { className: 'name' }), sound = el('button', { className: 'sound', tabIndex: -1 }), x = el('button', { className: 'x', tabIndex: -1 }, icon('stop'));
+  const e = el('div', { className: 'tab', tabIndex: 0 }, fav, name, sound, x);
+  e.setAttribute('role', 'tab');
+  x.setAttribute('aria-label', 'Lukk fanen');
+  for (const b of [x, sound]) b.onpointerdown = (ev) => ev.stopPropagation();
+  x.onclick = (ev) => { ev.stopPropagation(); send('close', { id }); };
+  sound.onclick = (ev) => { ev.stopPropagation(); send('mute', { id }); };
+  e.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') send('tab', { id }); if (ev.key === 'Delete') send('close', { id }); };
+  e.onauxclick = (ev) => { if (ev.button === 1) send('close', { id }); };
+  e.oncontextmenu = (ev) => { ev.preventDefault(); ev.stopPropagation(); send('menu-tab', { id, x: ev.clientX, y: ev.clientY }); };
+  e.onpointerdown = (ev) => {
+    if (ev.button) return;
+    send('tab', { id });
+    const from = [ev.clientX, ev.clientY];
+    let on = false, into = false;
+    e.setPointerCapture(ev.pointerId);
+    e.onpointermove = (m) => {
+      if (!on && Math.hypot(m.clientX - from[0], m.clientY - from[1]) < 8) return;
+      on = true;
+      e.classList.add('moving');
+      const area = $('#favs').getBoundingClientRect(), now = S.tabs.find((t) => t.id === id);
+      into = S.set.side && now && !now.own && (now.pinned ? m.clientY > area.bottom + 12 : m.clientY >= area.top && m.clientY <= area.bottom);
+      $('#favs').classList.toggle('drop', into && !now.pinned);
+      const over = [...tabs].find(([k, t]) => { const r = t.e.getBoundingClientRect(); return k !== id && S.tabs.find((t) => t.id === k)?.pinned === now?.pinned && (S.set.side && now?.pinned ? m.clientX > r.left && m.clientX < r.right && m.clientY > r.top && m.clientY < r.bottom : S.set.side ? m.clientY > r.top + r.height / 4 && m.clientY < r.bottom - r.height / 4 : m.clientX > r.left + r.width / 4 && m.clientX < r.right - r.width / 4); });
+      if (over) send('move', { id, to: S.tabs.findIndex((t) => t.id === over[0]) });
+    };
+    e.onpointerup = e.onpointercancel = () => { e.onpointermove = null; e.classList.remove('moving'); $('#favs').classList.remove('drop'); if (into) send('pin', { id }); };
+  };
+  return { e, fav, name, sound, shown: '' };
+}
+
+const addFav = el('button', { id: 'addfav', title: 'Gjør siden du er på til favoritt i dette arbeidsområdet', onclick: () => send('act', { act: 'pin' }) }, icon('star'), el('span', { textContent: 'Legg til favoritt' }));
+addFav.setAttribute('aria-label', 'Legg til favoritt');
+
+function drawTabs() {
+  const favs = $('#favs'), count = S.set.side ? S.tabs.filter((x) => x.pinned).length : 0;
+  favs.hidden = !S.set.side;
+  addFav.classList.toggle('alone', !count);
+  if (addFav.parentNode !== favs) favs.append(addFav);
+  for (const [id, t] of tabs) if (!S.tabs.some((x) => x.id === id)) { t.e.remove(); tabs.delete(id); }
+  S.tabs.forEach((x, i) => {
+    if (!tabs.has(x.id)) tabs.set(x.id, makeTab(x.id));
+    const t = tabs.get(x.id);
+    const box = i < count ? favs : $('#tabs'), at = i < count ? i : i - count;
+    if (box.children[at] !== t.e) box.insertBefore(t.e, box.children[at] || null);
+    if (t.name.textContent !== x.label) { t.name.textContent = x.label; t.e.title = x.label; }
+    t.e.setAttribute('aria-selected', x.id === S.active);
+    t.e.classList.toggle('pinned', x.pinned);
+    t.e.classList.toggle('resting', x.pinned && !x.awake);
+    const show = x.loading ? 'spin' : x.icon || (x.pinned ? `bokstav ${x.letter}` : x.own ? 'own' : 'page');
+    if (t.shown !== show) {
+      t.shown = show;
+      t.fav.className = 'fav' + (show === 'spin' ? ' spin' : show === 'own' ? ' own' : show.startsWith('bokstav ') ? ' letter' : '');
+      t.fav.replaceChildren(...(show === 'spin' ? [] : show.startsWith('bokstav ') ? [show.slice(8)] : show.startsWith('data:') ? [el('img', { src: show, className: 'fav', alt: '', onerror: () => { t.fav.replaceChildren(icon('page')); } })] : [icon(show === 'own' ? 'shield' : 'page')]));
+    }
+    t.sound.hidden = !(x.audio || x.muted);
+    if (!t.sound.hidden) { t.sound.replaceChildren(icon(x.muted ? 'muted' : 'sound')); t.sound.setAttribute('aria-label', x.muted ? 'Slå på lyden' : 'Demp lyden'); t.sound.title = t.sound.getAttribute('aria-label'); }
+  });
+  tight();
+  if (S.set.side) tabs.get(S.active)?.e.scrollIntoView({ block: 'nearest' });
+}
+
+// ---- arbeidsområder ----
+
+let roomsShown = '';
+function drawRooms() {
+  const key = JSON.stringify([S.rooms, S.room, S.set.side]);
+  if (key === roomsShown) return;
+  roomsShown = key;
+  const menu = (e) => { e.preventDefault(); e.stopPropagation(); send('menu-rooms', { x: e.clientX, y: e.clientY }); };
+  const now = S.rooms.find((r) => r.id === S.room), dot = el('i');
+  dot.style.background = now.color;
+  const name = el('button', { className: 'room', title: `${now.name}. Klikk for å bytte arbeidsområde.`, oncontextmenu: menu }, dot, el('span', { textContent: now.name }));
+  name.setAttribute('aria-label', `Arbeidsområde: ${now.name}`);
+  name.setAttribute('aria-current', 'true');
+  name.onclick = () => send('menu-rooms', below(name));
+  $('#rooms').replaceChildren(name);
+  // Med faner på siden er det plass til en prikk for hvert område nederst.
+  $('#dots').hidden = !S.set.side;
+  $('#dots').replaceChildren(...S.rooms.map((r) => {
+    const b = el('button', { className: 'dotbtn', title: r.name, onclick: () => send('room', { id: r.id }), oncontextmenu: menu }, el('i'));
+    b.firstChild.style.background = r.color;
+    b.setAttribute('aria-label', r.id === S.room ? `${r.name}, vises nå` : `Bytt til ${r.name}`);
+    if (r.id === S.room) b.setAttribute('aria-current', 'true');
+    return b;
+  }), (() => { const b = el('button', { className: 'dotbtn add', title: 'Nytt arbeidsområde', onclick: () => send('newroom') }, icon('newtab')); b.setAttribute('aria-label', b.title); return b; })());
+}
+let wheeled = 0;
+for (const id of ['#rooms', '#dots']) $(id).onwheel = (e) => { if (S.rooms.length > 1 && Date.now() - wheeled > 250) { wheeled = Date.now(); send('act', { act: e.deltaY > 0 ? 'nextroom' : 'prevroom' }); } };
+
+const tight = () => { const t = [...$('#tabs').children].find((e) => !e.classList.contains('pinned')); $('#tabs').classList.toggle('tight', !!t && !S?.set.side && t.offsetWidth < 90); };
+
+// ---- verktøylinjen ----
+
+const input = el('input', { id: 'address', type: 'text', autocomplete: 'off', spellcheck: false, placeholder: 'Søk eller skriv en adresse' });
+input.setAttribute('aria-label', 'Adresse');
+input.setAttribute('role', 'combobox');
+input.setAttribute('aria-controls', 'rows');
+const plain = el('span', { className: 'plain', textContent: 'Ikke kryptert', title: 'Andre på nettverket kan lese det du sender til denne siden.' });
+const star = el('button', { className: 'tool star', onclick: () => send('act', { act: 'bookmark' }) }, icon('star'));
+const field = el('div', { id: 'field' }, plain, input, star);
+const buttons = {};
+let order = '';
+
+function drawBar() {
+  const list = S.set.toolbar.join();
+  if (order !== list) {
+    order = list;
+    const focused = document.activeElement === input;
+    $('#bar').replaceChildren(...S.set.toolbar.map((id) => {
+      if (id === 'field') return field;
+      const b = (buttons[id] = el('button', { className: 'tool' + (id === 'shield' ? ' shield' : '') }, icon(id)));
+      b.onclick = () => (['menu', 'shield', 'marks'].includes(id) ? send('menu-' + ({ menu: 'main' }[id] || id), below(b)) : send('act', { act: id }));
+      if (id === 'shield') b.append(el('span'));
+      return b;
+    }));
+    if (focused) input.focus();
+  }
+  for (const id of S.set.toolbar) {
+    const b = buttons[id];
+    if (id === 'field' || !b) continue;
+    const name = id === 'reload' && S.loading ? 'Stopp' : S.names[id];
+    b.title = name + (S.keys[id] ? ` (${S.keys[id]})` : '');
+    b.setAttribute('aria-label', name);
+  }
+  const on = (id, f) => { if (buttons[id]) f(buttons[id]); };
+  on('back', (b) => (b.disabled = !S.back));
+  on('forward', (b) => (b.disabled = !S.forward));
+  on('hide', (b) => (b.disabled = !S.web));
+  on('downloads', (b) => b.classList.toggle('dot', S.downloads > 0));
+  on('reload', (b) => b.replaceChildren(icon(S.loading ? 'stop' : 'reload')));
+  on('shield', (b) => {
+    b.disabled = !S.web;
+    b.classList.toggle('off', S.off);
+    b.querySelector('span').textContent = S.web ? (S.off ? 'Av' : S.blocked) : '';
+    b.title = S.off ? 'Blokkering er av her' : `${S.blocked} blokkert på denne siden`;
+    b.setAttribute('aria-label', b.title);
+  });
+  plain.hidden = !S.plain;
+  star.hidden = !S.web;
+  star.classList.toggle('on', S.marked);
+  star.title = S.marked ? 'Fjern bokmerket' : 'Lagre som bokmerke';
+  star.setAttribute('aria-label', star.title);
+  star.setAttribute('aria-pressed', S.marked);
+  if (document.activeElement !== input || !document.hasFocus()) input.value = S.url;
+}
+
+let marksShown = '';
+function drawMarks() {
+  const key = JSON.stringify(S.marks);
+  const box = $('#marks');
+  box.hidden = !S.marks?.length;
+  if (key === marksShown && !box.hidden) return;
+  marksShown = key;
+  if (box.hidden) return;
+  const all = S.marks.map(({ i, name, folder }) => (folder ? (() => {
+    const b = el('button', { className: 'mark folder', title: name, onclick: () => send('menu-marks', { folder, ...below(b) }) }, icon('folder'), el('span', { textContent: name }));
+    return b;
+  })() : el('button', {
+    className: 'mark', textContent: name, title: name, onclick: (e) => send('mark', { i, new: e.ctrlKey }), onauxclick: (e) => { if (e.button === 1) send('mark', { i, new: true }); },
+    oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); send('menu-mark', { i, x: e.clientX, y: e.clientY }); },
+  })));
+  box.replaceChildren(...all);
+  // Det som ikke får plass, legges i en meny.
+  const room = box.clientWidth - 48;
+  const from = all.findIndex((e) => e.offsetLeft + Math.min(e.scrollWidth, 170) - box.offsetLeft > room);
+  if (from > 0) {
+    all.slice(from).forEach((e) => e.remove());
+    const more = el('button', { className: 'mark more', title: 'Flere bokmerker', onclick: () => send('menu-marks', { from: S.marks.slice(0, from).filter((m) => !m.folder).length, ...below(more) }) }, icon('more'));
+    more.setAttribute('aria-label', more.title);
+    box.append(more);
+  }
+}
+
+// ---- adressefeltet ----
+
+let rows = [], picked = 0, asked = 0;
+function closeRows() { asked++; if ($('#rows').hidden) return; $('#rows').hidden = true; rows = []; send('raise', { on: false }); }
+function drawRows() {
+  const box = $('#rows'), r = field.getBoundingClientRect();
+  const was = box.hidden;
+  box.hidden = !rows.length;
+  if (was !== box.hidden) send('raise', { on: !box.hidden });
+  Object.assign(box.style, { left: r.left + 'px', width: r.width + 'px', top: r.bottom + 4 + 'px' });
+  box.replaceChildren(...rows.map((x, i) => {
+    const li = el('li', { onpointerdown: (e) => { e.preventDefault(); pick(x.go, e.button === 1); }, onpointermove: () => { if (picked !== i) { picked = i; mark(); } } }, icon(x.icon), el('b', { textContent: x.text }), el('span', { textContent: x.side }));
+    li.setAttribute('role', 'option');
+    return li;
+  }));
+  mark();
+}
+const mark = () => [...$('#rows').children].forEach((e, i) => e.setAttribute('aria-selected', i === picked));
+function pick(text, fresh) { closeRows(); input.blur(); send('go', { text, new: fresh }); }
+async function typed(e) {
+  const n = ++asked, text = input.value, end = input.selectionStart === text.length && input.selectionEnd === text.length;
+  const r = await suggest(text, end && e?.inputType === 'insertText');
+  if (n !== asked || !r || document.activeElement !== input) return;
+  if (r.full && input.value === text) { input.value = r.full; input.setSelectionRange(text.length, r.full.length); }
+  rows = r.rows; picked = 0;
+  drawRows();
+}
+input.oninput = typed;
+input.onfocus = () => { input.value = S?.whole || ''; input.select(); };
+let fresh = false;
+input.onmousedown = () => { fresh = document.activeElement !== input; };
+input.onmouseup = (e) => { if (fresh && input.selectionStart === input.selectionEnd) { e.preventDefault(); input.select(); } fresh = false; };
+input.onblur = () => { closeRows(); if (S) input.value = S.url; };
+input.onkeydown = (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); if (input.value.trim()) pick(input.value, e.altKey); }
+  if (e.key === 'Escape') { e.preventDefault(); if (!$('#rows').hidden) return closeRows(); input.blur(); send('page'); }
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && rows.length) {
+    e.preventDefault();
+    picked = (picked + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+    input.value = rows[picked].go;
+    mark();
+  }
+};
+
+// ---- søk på siden ----
+
+const needle = $('#needle');
+let searched = '';
+function look(back = false) { const text = needle.value; if (!text) $('#hits').textContent = ''; send('find', { text, back, next: text === searched }); searched = text; }
+function closeFind() { $('#find').hidden = true; searched = ''; $('#hits').textContent = ''; send('find', { text: '' }); }
+needle.oninput = () => look();
+needle.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); look(e.shiftKey); } if (e.key === 'Escape') { closeFind(); send('page'); } };
+$('#findprev').append(icon('up')); $('#findnext').append(icon('down')); $('#findclose').append(icon('stop')); $('#note .x').append(icon('stop')); $('#new').append(icon('newtab'), el('span', { textContent: 'Ny fane' }));
+$('#findprev').onclick = () => look(true);
+$('#findnext').onclick = () => look();
+$('#findclose').onclick = () => { closeFind(); send('page'); };
+$('#new').onclick = () => send('act', { act: 'newtab' });
+$('#note .x').onclick = () => send('note');
+$('#note .go').onclick = () => send('note', { go: true });
+
+for (const id of ['#strip', '#bar']) $(id).oncontextmenu = (e) => { if (e.target === input) return; e.preventDefault(); send('menu-bar', { x: e.clientX, y: e.clientY }); };
+$('#strip').onauxclick = (e) => { if (e.button === 1 && e.target.className === 'drag') send('act', { act: 'newtab' }); };
+
+$('#grip').onpointerdown = (e) => {
+  const g = $('#grip');
+  g.setPointerCapture(e.pointerId);
+  let w = S.set.side_width;
+  g.onpointermove = (m) => { w = Math.max(56, Math.min(400, m.clientX)); document.body.style.setProperty('--side', w + 'px'); };
+  g.onpointerup = g.onpointercancel = () => { g.onpointermove = null; send('width', { value: w }); };
+};
+
+// ---- fra nettleseren ----
+
+window.app.on((m) => {
+  if (m.t === 'field') { input.focus(); input.select(); }
+  if (m.t === 'find') { $('#find').hidden = false; needle.focus(); needle.select(); }
+  if (m.t === 'found') $('#hits').textContent = m.of ? `${m.at} av ${m.of}` : needle.value ? 'Ingen treff' : '';
+  if (m.t === 'left') input.blur();
+  if (m.t === 'switched') { if (!$('#find').hidden) closeFind(); input.blur(); }
+  if (m.t !== 'state') return;
+  S = m;
+  const b = document.body;
+  document.documentElement.style.cssText = m.css;
+  b.className = `d${m.set.density}${m.set.side ? ' side' : ''}${m.set.frame ? ' frame' : ''}${m.full ? ' full' : ''}`;
+  b.style.setProperty('--side', m.set.side_width + 'px');
+  b.style.setProperty('--tab', m.set.tab_width + 'px');
+  $('#grip').hidden = !m.set.side;
+  $('#note').hidden = !m.note;
+  if (m.note) { $('#note span').textContent = m.note.text; $('#note .go').textContent = m.note.label; $('#note .go').hidden = !m.note.label; }
+  $('#new').title = 'Ny fane' + (m.keys.newtab ? ` (${m.keys.newtab})` : '');
+  drawRooms(); drawTabs(); drawBar(); drawMarks();
+});
+// Når siden får fokus, skal feltet vise hvor brukeren faktisk er.
+addEventListener('blur', () => input.blur());
+let was = '';
+new ResizeObserver(() => {
+  const r = $('#page').getBoundingClientRect(), gap = Math.round(innerWidth - r.right), now = `${r.left} ${r.top} ${gap}`;
+  if (now !== was && r.width) { was = now; send('inset', { left: Math.round(r.left), top: Math.round(r.top), gap }); }
+  tight();
+}).observe($('#page'));
+addEventListener('resize', () => { marksShown = ''; if (S) drawMarks(); });
+send('ready');

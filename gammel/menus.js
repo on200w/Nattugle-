@@ -1,0 +1,169 @@
+'use strict';
+// Menyene. `a` er handlingene i main.js.
+const { Menu, app, clipboard } = require('electron');
+const store = require('./store');
+const { internal, isWeb } = require('./tab');
+
+const { op } = store;
+const line = { type: 'separator' };
+const short = (s, n = 60) => { const t = s.replace(/&/g, '&&'); return [...t].length > n ? [...t].slice(0, n).join('') + '…' : t; };
+
+module.exports = (a) => {
+  const show = (items, at) => Menu.buildFromTemplate(items).popup({ window: a.win(), ...(at && { x: Math.round(at.x), y: Math.round(at.y) }) });
+  /** Et menyvalg med hurtigtasten brukeren har valgt. */
+  const act = (label, id, extra = {}) => ({ label: short(label) + (op('keys')[id] ? `\t${op('keys')[id]}` : ''), click: () => a.act(id), ...extra });
+  const check = (label, checked, click) => ({ label, type: 'checkbox', checked, click });
+  /** Bokmerkene i en mappe, med mappene under som undermenyer. `from` hopper over de første løse. */
+  const marks = (folder = '', from = 0, all = op('marks')) => {
+    const inside = all.filter((b) => !folder || b.folder === folder || (b.folder || '').startsWith(folder + '/'));
+    const names = [...new Set(inside.map((b) => b.folder || '').filter((f) => f !== folder).map((f) => f.slice(folder ? folder.length + 1 : 0).split('/')[0]))];
+    const items = [
+      ...names.map((n) => ({ label: short(n), submenu: marks(folder ? `${folder}/${n}` : n, 0, inside) })),
+      ...inside.filter((b) => (b.folder || '') === folder).slice(from, from + 200).map((b) => ({ label: short(b.title || b.url), click: () => a.go(b.url) })),
+    ];
+    return items.length ? items : [{ label: 'Ingen bokmerker ennå', enabled: false }];
+  };
+  const others = (label, click) => {
+    const list = store.settings.rooms.filter((r) => r.id !== store.room);
+    return list.length ? [{ label, submenu: list.map((r) => ({ label: short(r.name), click: () => click(r.id) })) }] : [];
+  };
+
+  return {
+    /** `folder` åpner én mappe, `from` alt som ikke fikk plass på linjen. */
+    marks: ({ folder = '', from = 0 }, at) => show([...marks(folder, from), line, act('Alle bokmerker', 'bookmarks')], at),
+
+    rooms: (at) => show([
+      ...store.settings.rooms.map((r, i) => ({ label: short(r.name) + (i < 9 ? `\tAlt+${i + 1}` : ''), type: 'radio', checked: r.id === store.room, click: () => a.goRoom(r.id) })),
+      line,
+      act('Nytt eller endre arbeidsområder …', 'rooms'),
+    ], at),
+
+    mark: (i, at) => {
+      const all = op('marks'), near = all.flatMap((b, n) => (b.folder ? [] : [n])), n = near.indexOf(i);
+      show([
+      { label: 'Åpne i ny fane', click: () => a.open(all[i].url) },
+      ...others('Åpne i arbeidsområde', (room) => a.open(all[i].url, { room })),
+      { label: 'Legg til i favoritter', click: () => a.addFavorite(all[i].url, all[i].title) },
+      { label: 'Flytt til venstre', enabled: n > 0, click: () => a.marks('move_mark', { from: i, to: near[n - 1] }) },
+      { label: 'Flytt til høyre', enabled: n + 1 < near.length, click: () => a.marks('move_mark', { from: i, to: near[n + 1] }) },
+      line,
+      { label: 'Slett bokmerket', click: () => a.marks('delete_mark', { i }) },
+      ], at);
+    },
+
+    tab: (t, at) => {
+      const side = store.settings.side_tabs;
+      const close = (f) => a.tabs().filter((x, n) => !x.pinned && f(x, n)).forEach((x) => a.close(x.id));
+      show([
+        act('Ny fane', 'newtab'),
+        { label: 'Dupliser', click: () => a.open(t.url, { opener: t }) },
+        ...(t.pinned || isWeb(t.url) ? [{ label: t.pinned ? 'Fjern fra favoritter' : 'Legg til i favoritter', click: () => a.pin(t) }] : []),
+        { label: t.muted ? 'Slå på lyden' : 'Demp lyden', click: () => t.mute(!t.muted) },
+        ...(isWeb(t.url) ? others('Flytt til arbeidsområde', (room) => a.sendToRoom(t, room)) : []),
+        line,
+        { label: 'Lukk', enabled: !t.pinned || !!t.wc, click: () => a.close(t.id) },
+        { label: 'Lukk alle andre', click: () => { a.activate(t.id); close((x) => x !== t); } },
+        { label: side ? 'Lukk alle under' : 'Lukk alle til høyre', click: () => { const at = a.tabs().indexOf(t); close((_, n) => n > at); } },
+        act('Åpne lukket fane igjen', 'reopen'),
+        line,
+        act('Faner på siden', 'sidetabs', { type: 'checkbox', checked: side }),
+      ], at);
+    },
+
+    bar: (at) => {
+      const s = store.settings;
+      show([
+        ...op('buttons').filter(([id]) => id !== 'field' && id !== 'menu').map(([id, name]) => check(name, s.toolbar.includes(id), () => {
+          const list = s.toolbar.filter((x) => x !== id);
+          // Navigasjonsknapper hører hjemme før adressefeltet, resten foran menyen.
+          if (!s.toolbar.includes(id)) list.splice(list.indexOf(['back', 'forward', 'reload', 'home'].includes(id) ? 'field' : 'menu'), 0, id);
+          a.set('toolbar', list);
+        })),
+        line,
+        act('Bokmerkelinje', 'marksbar', { type: 'checkbox', checked: s.marks_bar === 'always' }),
+        act('Faner på siden', 'sidetabs', { type: 'checkbox', checked: s.side_tabs }),
+        line,
+        act('Tilpass Nattugle …', 'settings'),
+      ], at);
+    },
+
+    main: (at) => show([
+      act('Ny fane', 'newtab'),
+      act('Åpne lukket fane igjen', 'reopen'),
+      line,
+      { label: 'Arbeidsområder', submenu: [...store.settings.rooms.map((r) => ({ label: short(r.name), type: 'radio', checked: r.id === store.room, click: () => a.goRoom(r.id) })), line, act('Nytt eller endre …', 'rooms')] },
+      { label: 'Bokmerker', submenu: [...marks(), line, act('Alle bokmerker', 'bookmarks')] },
+      act('Historikk', 'history'),
+      act('Nedlastinger', 'downloads'),
+      line,
+      { label: 'Søk på siden\tCtrl+F', click: () => a.act('find') },
+      { label: 'Skriv ut …\tCtrl+P', click: () => a.act('print') },
+      { label: 'Zoom', submenu: [{ label: 'Større\tCtrl++', click: () => a.current()?.zoom(1) }, { label: 'Mindre\tCtrl+-', click: () => a.current()?.zoom(-1) }, { label: 'Vanlig størrelse\tCtrl+0', click: () => a.current()?.zoom(0) }] },
+      act('Skjul et element på siden', 'hide'),
+      line,
+      { label: 'Oppdater filterlistene nå', click: () => a.updateFilters() },
+      { label: 'Slett nettleserdata …', click: () => a.clearData() },
+      line,
+      act('Innstillinger', 'settings'),
+      act('Velkomstsiden', 'welcome'),
+      line,
+      { label: `Minnebruk nå: ${a.memory()} MB`, enabled: false },
+      { label: `Nattugle ${app.getVersion()}, Chromium ${process.versions.chrome}`, enabled: false },
+    ], at),
+
+    shield: (t, at) => {
+      if (!isWeb(t.url)) return;
+      const url = t.url, { site, root, off } = op('site', { url }), s = store.settings;
+      const flip = (list, reload) => () => { op('flip', { list, url }); a.settingsChanged(); if (reload) t.wc?.reload(); };
+      show([
+        { label: off ? `Blokkering er av på ${site}` : `${t.blocked} blokkert på denne siden`, enabled: false },
+        ...[...t.hosts].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([h, n]) => ({ label: `    ${h}\t${n}`, enabled: false })),
+        line,
+        act(off ? `Slå på blokkering på ${site}` : `Slå av blokkering på ${site}`, 'shield'),
+        ...(s.forget_sites ? [check(`Husk meg på ${root}`, s.keep.includes(root), flip('keep'))] : []),
+        ...(s.fingerprint ? [check('Vern mot gjenkjenning her', !s.fingerprint_off.includes(root), flip('fingerprint_off', true))] : []),
+        line,
+        act('Skjul et element på siden', 'hide'),
+      ], at);
+    },
+
+    /** Høyreklikk på en nettside. */
+    page: (t, p) => {
+      const wc = t.wc, items = [], can = p.editFlags, nav = wc.navigationHistory;
+      const group = (...x) => { if (x.length) items.push(...(items.length ? [line] : []), ...x); };
+      if (p.linkURL && !internal(p.linkURL)) {
+        group(...(isWeb(p.linkURL) ? [{ label: 'Åpne lenken i ny fane', click: () => a.open(p.linkURL, { opener: t, background: true }) }, ...others('Åpne lenken i arbeidsområde', (room) => a.open(p.linkURL, { room }))] : []),
+          { label: 'Kopier lenken', click: () => clipboard.writeText(p.linkURL) },
+          ...(isWeb(p.linkURL) ? [{ label: 'Last ned det lenken peker til', click: () => wc.downloadURL(p.linkURL) }] : []));
+      }
+      if (p.mediaType === 'image' && p.srcURL) {
+        group(...(isWeb(p.srcURL) ? [{ label: 'Åpne bildet i ny fane', click: () => a.open(p.srcURL, { opener: t, background: true }) }] : []),
+          { label: 'Kopier bildet', click: () => wc.copyImageAt(p.x, p.y) }, { label: 'Lagre bildet', click: () => wc.downloadURL(p.srcURL) });
+      }
+      if (p.misspelledWord) group(...(p.dictionarySuggestions.length ? p.dictionarySuggestions.map((w) => ({ label: w, click: () => wc.replaceMisspelling(w) })) : [{ label: 'Ingen forslag', enabled: false }]));
+      if (p.isEditable) {
+        group({ label: 'Angre\tCtrl+Z', enabled: can.canUndo, click: () => wc.undo() }, { label: 'Klipp ut\tCtrl+X', enabled: can.canCut, click: () => wc.cut() },
+          { label: 'Kopier\tCtrl+C', enabled: can.canCopy, click: () => wc.copy() }, { label: 'Lim inn\tCtrl+V', enabled: can.canPaste, click: () => wc.paste() },
+          { label: 'Lim inn som ren tekst\tCtrl+Skift+V', enabled: can.canPaste, click: () => wc.pasteAndMatchStyle() }, { label: 'Merk alt\tCtrl+A', click: () => wc.selectAll() });
+      } else if (p.selectionText.trim()) {
+        const q = p.selectionText.trim();
+        group({ label: 'Kopier\tCtrl+C', click: () => wc.copy() }, { label: `Søk etter «${short(q, 30)}»`, click: () => a.open(op('resolve', { q: `${q} ` }), { opener: t }) });
+      }
+      if (!items.length) {
+        group({ label: 'Tilbake', enabled: nav.canGoBack(), click: () => a.act('back') }, { label: 'Frem', enabled: nav.canGoForward(), click: () => a.act('forward') }, act('Last på nytt', 'reload'));
+        if (!internal(t.url)) group({ label: 'Lagre siden …', click: () => a.savePage(t) }, { label: 'Skriv ut …', click: () => a.act('print') });
+      }
+      if (!internal(t.url)) group(act('Skjul et element på siden', 'hide'), { label: 'Undersøk', click: () => wc.inspectElement(p.x, p.y) });
+      show(items);
+    },
+
+    /** Høyreklikk i adressefeltet. */
+    field: (p) => {
+      const wc = a.ui(), can = p.editFlags;
+      show([
+        { label: 'Klipp ut', enabled: can.canCut, click: () => wc.cut() }, { label: 'Kopier', enabled: can.canCopy, click: () => wc.copy() }, { label: 'Lim inn', enabled: can.canPaste, click: () => wc.paste() },
+        { label: 'Lim inn og gå', enabled: can.canPaste, click: () => a.go(clipboard.readText()) }, { label: 'Merk alt', click: () => wc.selectAll() },
+      ]);
+    },
+  };
+};

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="nb">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:">
+<title>Nattugle</title>
+<link rel="stylesheet" href="ui.css">
+<body>
+<header id="strip"><div id="rooms" role="group" aria-label="Arbeidsområder"></div><div id="favs" role="tablist" aria-label="Favoritter"></div><div id="tabs" role="tablist" aria-label="Faner"></div><button id="new" class="tool" aria-label="Ny fane"></button><div class="drag"></div><nav id="dots" aria-label="Bytt arbeidsområde"></nav></header>
+<nav id="bar" aria-label="Verktøylinje"></nav>
+<nav id="marks" aria-label="Bokmerker" hidden></nav>
+<form id="find" hidden><input id="needle" aria-label="Søk på siden" placeholder="Søk på siden" autocomplete="off" spellcheck="false"><span id="hits" role="status"></span><button type="button" class="tool" id="findprev" aria-label="Forrige treff"></button><button type="button" class="tool" id="findnext" aria-label="Neste treff"></button><button type="button" class="tool" id="findclose" aria-label="Lukk søket"></button></form>
+<div id="note" role="status" hidden><span></span><button class="go"></button><button class="tool x" aria-label="Lukk beskjeden"></button></div>
+<div id="grip" hidden></div>
+<main id="page"></main>
+<ul id="rows" role="listbox" aria-label="Forslag" hidden></ul>
+<script src="ui.js"></script>
