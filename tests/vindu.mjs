@@ -8,6 +8,7 @@ import readline from 'node:readline';
 
 const require = createRequire(import.meta.url), { _electron } = createRequire(process.env.PW || import.meta.url)('playwright');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(f, ms) { const end = Date.now() + ms; for (;;) { if (await f()) return true; if (Date.now() > end) return false; await sleep(50); } }
 let bad = 0;
 const check = (name, ok, more = '') => { console.log(ok ? 'ok  ' : 'FEIL', name, ok ? '' : more); if (!ok) bad++; };
 
@@ -28,6 +29,7 @@ while ($l = [Console]::In.ReadLine()) { $a = $l.Split(' ')
   if ($a[0] -eq 'rect') { [M]::Rect($a[1]) }
   if ($a[0] -eq 'move') { [void][M]::SetCursorPos([int]$a[1] - 2, [int]$a[2]); Start-Sleep -m 30; [void][M]::SetCursorPos($a[1], $a[2]); 'ok' }
   if ($a[0] -eq 'drag') { [void][M]::SetCursorPos($a[1], $a[2]); Start-Sleep -m 100; [M]::mouse_event(2,0,0,0,0); foreach ($i in 1..10) { Start-Sleep -m 30; [void][M]::SetCursorPos([int]$a[1] + 6 * $i, [int]$a[2] + 4 * $i) }; Start-Sleep -m 60; [M]::mouse_event(4,0,0,0,0); 'ok' }
+  if ($a[0] -eq 'tap') { [void][M]::SetCursorPos($a[1], $a[2]); [M]::mouse_event(2,0,0,0,0); Start-Sleep -m 25; [M]::mouse_event(4,0,0,0,0); 'ok' }
   if ($a[0] -eq 'click') { [void][M]::SetCursorPos([int]$a[1] - 3, [int]$a[2]); Start-Sleep -m 60; [void][M]::SetCursorPos($a[1], $a[2]); Start-Sleep -m 120; [M]::mouse_event(2,0,0,0,0); Start-Sleep -m 60; [M]::mouse_event(4,0,0,0,0); 'ok' }
 }`], { stdio: ['pipe', 'pipe', 'inherit'] });
 const lines = readline.createInterface({ input: ps.stdout })[Symbol.asyncIterator]();
@@ -60,6 +62,20 @@ async function round(scale, settings) {
     await mouse('click ' + at(2 * 46 + 23 + edge, 18 + edge).join(' ')); await sleep(500); await mouse('move 5 5'); await win((w) => w.restore()); await sleep(600);
     check('minimer er ikke markert når vinduet kommer tilbake', (await hot()) === '', await hot());
     if (!big && settings.side_tabs === false) { await mouse('drag ' + at(300, 14).join(' ')); await sleep(500); const now = (await mouse(`rect ${hwnd}`)).split(' ').map(Number); check('vinduet kan flyttes med musen', now[2] !== R, now.join()); await win((w) => w.setPosition(40, 40)); await sleep(300); }
+    // Ett klikk skal holde, også rett etter at faner er byttet, siden har fått fokus eller et annet vindu var aktivt.
+    let missed = [];
+    for (let n = 0; n < 16; n++) {
+      const kind = ['rett på', 'ny fane', 'siden har fokus', 'annet vindu aktivt'][n % 4], before = await win((w) => w.isMaximized());
+      if (n % 4 === 1) await app.evaluate(() => { globalThis.nattugle.open('nattugle://app/start'); });
+      if (n % 4 === 2) await mouse('click ' + at(450, 400).join(' '));
+      if (n % 4 === 3) await app.evaluate((e) => { const w = globalThis.other ??= new e.BaseWindow({ x: 0, y: 700, width: 200, height: 60 }); w.show(); w.focus(); });
+      const [, t, r] = (await mouse(`rect ${hwnd}`)).split(' ').map(Number), off = before ? 8 : 0;
+      await mouse(`tap ${Math.round(r - (69 + off) * scale)} ${Math.round(t + (12 + off) * scale)}`);
+      if (!(await until(async () => (await win((w) => w.isMaximized())) !== before, 1500))) missed.push(kind);
+      await sleep(150);
+    }
+    check('ett klikk holder hver gang (16 klikk på maksimer)', !missed.length, missed.join(', '));
+    await app.evaluate(() => { globalThis.other?.destroy(); globalThis.other = null; });
     for (const open of [false, true]) for (const y of [6, 20, h - 5]) {
       const got = [];
       for (const [i, name] of [[2, 'minimer'], [1, 'maksimer'], [0, 'lukk']]) {

@@ -96,7 +96,7 @@ Ingen liste fanger alt. Nye svindelsider kan slippe gjennom.
 - Tunge nettsteder bruker mye minne, som i andre Chromium-nettlesere.
 - Netflix og andre tjenester med kopisperre (Widevine) virker ikke.
 - Ikke alle utvidelser virker, for Electron mangler noen av funksjonene i Chrome. Utvidelser som blokkerer trafikk selv,
-  som annonseblokkere, får ikke gjort det, og hurtigtastene til utvidelser virker ikke.
+  som annonseblokkere, får ikke gjort det. Hurtigtastene til utvidelser og egne skript i Tampermonkey virker heller ikke.
 - Passordene beskyttes av Windows-kontoen din. Et program som kjører som deg, kan lese dem, som i andre nettlesere.
 - Vernet mot gjenkjenning gjelder selve siden, ikke bakgrunnsskript (workers).
 
