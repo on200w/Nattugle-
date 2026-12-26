@@ -9,6 +9,9 @@ const PATHS = {
   downloads: '<path d="M8 2.5v7.5M4.8 7 8 10l3.2-3M3 13.5h10"/>', newtab: '<path d="M8 3v10M3 8h10"/>', settings: '<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>',
   menu: '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>', star: '<path d="m8 2 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5Z"/>', page: '<path d="M4 2h5l3 3v9H4ZM9 2v3h3"/>',
   search: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/>', clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>', sound: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 5.5a3.5 3.5 0 0 1 0 5"/>', muted: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 6.2l3.5 3.6M14 6.2l-3.5 3.6"/>',
+  check: '<path d="m3.5 8.5 3 3 6-7"/>', right: '<path d="m6 4 4 4-4 4"/>', rooms: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="9" width="4.5" height="4.5" rx="1.2"/>',
+  reopen: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.8 3.5 3 6.5l2.8 3"/>', print: '<path d="M4.5 6V2.5h7V6M4.5 11.5h-2V6h11v5.5h-2M4.5 9.5h7v4h-7Z"/>', zoom: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5M7 5.4v3.2M5.4 7h3.2"/>',
+  filters: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z"/>', trash: '<path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.6 9h5.8l.6-9"/>', update: '<path d="M8 13V4M4.5 7.5 8 4l3.5 3.5M3 2h10"/>',
   folder: '<path d="M2 4.5h4.5L8 6h6v7H2Z"/>', up: '<path d="m4 10 4-4 4 4"/>', down: '<path d="m4 6 4 4 4-4"/>', more: '<path d="m4 4 4 4-4 4M8.5 4l4 4-4 4"/>',
 };
 const icon = (n) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = PATHS[n]; return s; };
@@ -95,7 +98,7 @@ function drawRooms() {
   const name = el('button', { className: 'room', title: `${now.name}. Klikk for å bytte arbeidsområde.`, oncontextmenu: menu }, dot, el('span', { textContent: now.name }));
   name.setAttribute('aria-label', `Arbeidsområde: ${now.name}`);
   name.setAttribute('aria-current', 'true');
-  name.onclick = () => send('menu-rooms', below(name));
+  name.onclick = () => send('menu-rooms', { ...below(name), w: Math.min(name.offsetWidth, 280) });
   $('#rooms').replaceChildren(name);
   // Med faner på siden er det plass til en prikk for hvert område nederst.
   $('#dots').hidden = !S.set.side;
@@ -272,6 +275,8 @@ window.app.on((m) => {
   if (m.t === 'find') { $('#find').hidden = false; needle.focus(); needle.select(); }
   if (m.t === 'found') $('#hits').textContent = m.of ? `${m.at} av ${m.of}` : needle.value ? 'Ingen treff' : '';
   if (m.t === 'left') input.blur();
+  if (m.t === 'menu') { if (m.items) Menus.open(m); else Menus.close(); }
+  if (m.t === 'menukey') Menus.key(m.key);
   if (m.t === 'switched') { if (!$('#find').hidden) closeFind(); input.blur(); }
   if (m.t !== 'state') return;
   S = m;

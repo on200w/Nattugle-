@@ -144,3 +144,28 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 .frame:not(.side) #strip{align-items:center}
 .frame:not(.side) #tabs{gap:3px}
 .frame:not(.side) .tab:not([aria-selected=true]):hover,.frame.side .tab:not([aria-selected=true]):hover{background:color-mix(in srgb,var(--bg) 55%,var(--strip))}
+
+/* Menyene ligger over hele vinduet, så et klikk utenfor lukker dem. */
+#menus{position:fixed;inset:0;z-index:3}
+.menuopen #strip,.menuopen #bar{-webkit-app-region:no-drag}
+.menu{position:absolute;min-width:200px;max-width:min(380px,100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;scrollbar-width:thin;padding:6px;border-radius:12px;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.3);outline:0;animation:rise .1s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(-4px)}}
+.item{display:flex;align-items:center;gap:11px;min-height:32px;padding:0 10px;border-radius:8px;white-space:nowrap}
+.d0 .item{min-height:28px}
+.d2 .item{min-height:37px}
+.item i{flex:none;display:grid;place-items:center;width:16px;height:16px;color:var(--dim)}
+.item i b{width:9px;height:9px;border-radius:50%;background:currentColor}
+.item .yes{color:var(--accent)}
+.item i svg{stroke-width:1.4}
+.item .yes svg,.now i svg{stroke-width:2.2}
+.item span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.item kbd{font:inherit;color:var(--dim);padding-left:20px;font-variant-numeric:tabular-nums}
+.item kbd:empty{display:none}
+.item>svg{flex:none;width:13px;height:13px;color:var(--dim)}
+.item.on{background:var(--line)}
+.item.on kbd,.item.on i:not(.yes):not([style]),.item.on>svg{color:var(--fg)}
+.item.now span{font-weight:600}
+.item.off{color:var(--dim)}
+.bare .item i{display:none}
+.menu .line{height:1px;margin:6px 10px;background:var(--line)}
+@media(prefers-reduced-motion:reduce){.menu{animation:none}}

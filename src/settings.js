@@ -4,7 +4,20 @@ const set = (key, value) => { S[key] = value; send({ t: 'set', key, value }); dr
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 $('#presets').append(...presetButtons((base, accent) => { S.base = base; send({ t: 'set', key: 'base', value: base }); set('accent', accent); }));
-for (const s of $$('section')) $('#nav').append(el('a', { href: '#' + s.id, textContent: $('h2', s).textContent }));
+const ICONS = {
+  utseende: '<circle cx="8" cy="8" r="5.8"/><path d="M8 2.2a5.8 5.8 0 0 1 0 11.6Z" fill="currentColor"/>', faner: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6.5 3v10M2 6h4.5M2 9h4.5"/>',
+  verktoylinje: '<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>', start: '<circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/>',
+  blokkering: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z"/>', svindel: '<path d="M8 2.5 14 13H2ZM8 6.5v3M8 11.2v.1"/>', personvern: '<rect x="3" y="7" width="10" height="6.5" rx="1.6"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"/>',
+  hurtigtaster: '<rect x="1.8" y="4" width="12.4" height="8" rx="1.8"/><path d="M4.5 7h.1M7 7h.1M9.5 7h.1M11.7 7h.1M5.5 9.6h5"/>', nullstill: '<path d="M3 8a5 5 0 1 0 1.5-3.6M3 2v3h3"/>',
+};
+for (const s of $$('section')) {
+  const a = el('a', { href: '#' + s.id });
+  a.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden=true>${ICONS[s.id]}</svg>`;
+  a.append($('h2', s).textContent);
+  $('#nav').append(a);
+  // Valgene i hvert kapittel ligger samlet på et kort, med overskriften og en eventuell forklaring over.
+  s.append(el('div', { className: 'card' }, ...[...s.children].filter((e) => !e.matches('h2, p'))));
+}
 
 const parse = (k, v) => (typeof S[k] === 'boolean' ? v === 'true' : typeof S[k] === 'number' ? +v : v);
 $$('[data-seg]').forEach((g) => $$('button', g).forEach((b) => (b.onclick = () => set(g.dataset.seg, parse(g.dataset.seg, b.value)))));

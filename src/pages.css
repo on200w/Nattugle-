@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth;background:var(--bg)}
+html{scroll-behavior:smooth;background:var(--bg);scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;color:var(--fg);font:15px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh}
 main{max-width:760px;margin:0 auto;padding:10vh 24px 64px}
@@ -82,13 +82,25 @@ a.button.plain:hover{background:var(--line)}
 .line button{background:none;margin-right:6px}
 
 /* Innstillinger */
-.settings main{max-width:940px;padding-top:40px}
-.cols{display:grid;grid-template-columns:170px minmax(0,1fr);gap:40px;margin-top:24px}
+.settings main{max-width:980px;padding-top:40px}
+.cols{display:grid;grid-template-columns:190px minmax(0,1fr);gap:40px;margin-top:24px}
 #nav{position:sticky;top:24px;align-self:start;display:grid;gap:2px}
-#nav a{padding:6px 12px;border-radius:7px;color:var(--dim);text-decoration:none}
-#nav a:hover{color:var(--fg)}
+#nav a{display:flex;align-items:center;gap:11px;height:36px;padding:0 12px;border-radius:9px;color:var(--dim);font-size:14px;text-decoration:none}
+#nav svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#nav a:hover{background:color-mix(in srgb,var(--field) 60%,transparent);color:var(--fg)}
 #nav a[aria-current=true]{background:var(--field);color:var(--fg)}
+#nav a[aria-current=true] svg{color:var(--accent)}
 section{padding-bottom:44px;scroll-margin-top:24px}
+.settings section{padding-bottom:36px}
+.settings h2{font-size:17px;margin:0 4px 10px}
+.settings section>p{margin:0 4px 12px}
+.card{padding:0 20px;border-radius:14px;overflow:hidden;background:color-mix(in srgb,var(--field) 50%,var(--bg))}
+.card>:first-child{margin-top:-1px}
+.card .row,.card .stack{border:0;border-top:1px solid var(--line);padding:14px 0}
+.card .tools{margin:0}
+.card .tools li{border:0;border-top:1px solid var(--line);padding:9px 0}
+.card :is(input[type=text],textarea,select,.seg,.key,button.plain,a.button.plain,.chip,input[type=color]){background:var(--bg);border-color:var(--line)}
+.card :is(button.plain,a.button.plain,.key):hover:not(:disabled){background:var(--line)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:11px 0;border-bottom:1px solid var(--line)}
 .row.top{align-items:flex-start}
 .row>div:first-child{flex:1 1 220px;min-width:0}
@@ -102,7 +114,7 @@ label.row{cursor:pointer}
 .seg button{background:none;color:var(--dim);padding:5px 12px;border-radius:7px}
 .seg button:hover{color:var(--fg)}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--on)}
-input[type=checkbox]{appearance:none;flex:none;width:40px;height:22px;margin:0;border-radius:11px;background:var(--line);border:1px solid var(--dim);position:relative;cursor:pointer}
+input[type=checkbox]{appearance:none;flex:none;width:40px;height:22px;margin:0;border-radius:11px;background:var(--line);border:1px solid var(--dim);position:relative;cursor:pointer;transition:background .12s}
 input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--dim);transition:left .12s}
 input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
 input[type=checkbox]:checked::after{left:21px;background:var(--on)}
@@ -110,9 +122,12 @@ input[type=checkbox]:disabled{opacity:.4;cursor:default}
 input[type=color]{width:46px;height:34px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer}
 .presets{display:grid;grid-template-columns:repeat(4,auto);gap:4px}
 .preset{background:none;color:var(--fg);padding:8px;font-size:13px;text-align:center}
-.preset i{display:block;width:52px;height:32px;margin:0 auto 4px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line)}
-.preset:hover{background:var(--field)}
-.preset[aria-pressed=true]{background:var(--field);box-shadow:0 0 0 2px var(--accent)}
+.preset i{display:grid;grid-template:6px 1fr/12px 1fr;gap:4px;width:68px;height:46px;margin:0 auto 6px;padding:6px;border-radius:9px;box-shadow:0 0 0 1px var(--line)}
+.preset span{border-radius:3px}
+.preset span:last-child{grid-area:1/2/3/3;border-radius:4px}
+.preset:hover{background:var(--line)}
+.preset[aria-pressed=true]{background:none;font-weight:600}
+.preset[aria-pressed=true] i{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 .tools{list-style:none;margin:0 0 12px;padding:0}
 .tools li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .tools li.off .name{color:var(--dim)}
@@ -125,4 +140,14 @@ input[type=color]{width:46px;height:34px;padding:3px;border:1px solid var(--line
 textarea{width:100%;font:13px/1.5 Consolas,monospace;resize:vertical}
 .key{min-width:130px;background:var(--field);color:inherit;border:1px solid var(--line)}
 .key.rec{border-color:var(--accent);color:var(--accent)}
+
+/* Nedtrekkslistene ser ut som menyene ellers i Nattugle. */
+select,select::picker(select){appearance:base-select}
+select{display:inline-flex;align-items:center;gap:10px;min-width:150px;justify-content:space-between;cursor:pointer}
+select::picker-icon{content:"";width:7px;height:7px;margin:-4px 2px 0;border:solid var(--dim);border-width:0 1.5px 1.5px 0;rotate:45deg}
+select::picker(select){margin-top:6px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);box-shadow:0 10px 32px rgba(0,0,0,.3)}
+option{display:flex;gap:10px;min-height:32px;padding:0 12px 0 10px;border-radius:8px;align-items:center}
+option:is(:hover,:focus-visible){background:var(--line);outline:0}
+option:checked{font-weight:600}
+option::checkmark{content:"";width:5px;height:10px;margin:-3px 3px 0 5px;border:solid var(--accent);border-width:0 2px 2px 0;rotate:42deg}
 @media(max-width:680px){.cols{grid-template-columns:minmax(0,1fr);gap:16px}#nav{position:static;display:flex;flex-wrap:wrap}.row{flex-wrap:wrap;gap:8px 24px}.row>input[type=text]{max-width:100%;width:100%}}

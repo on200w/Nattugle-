@@ -1,6 +1,6 @@
 'use strict';
 // Menyene. `a` er handlingene i main.js.
-const { Menu, app, clipboard } = require('electron');
+const { app, clipboard } = require('electron');
 const store = require('./store');
 const { internal, isWeb } = require('./tab');
 
@@ -9,9 +9,11 @@ const line = { type: 'separator' };
 const short = (s, n = 60) => { const t = s.replace(/&/g, '&&'); return [...t].length > n ? [...t].slice(0, n).join('') + '…' : t; };
 
 module.exports = (a) => {
-  const show = (items, at) => Menu.buildFromTemplate(items).popup({ window: a.win(), ...(at && { x: Math.round(at.x), y: Math.round(at.y) }) });
+  const show = a.menu;
   /** Et menyvalg med hurtigtasten brukeren har valgt. */
   const act = (label, id, extra = {}) => ({ label: short(label) + (op('keys')[id] ? `\t${op('keys')[id]}` : ''), click: () => a.act(id), ...extra });
+  /** Arbeidsområdene, hvert med sin farge. */
+  const rooms = () => store.settings.rooms.map((r, i) => ({ label: short(r.name) + (i < 9 ? `\tAlt+${i + 1}` : ''), type: 'radio', checked: r.id === store.room, color: a.color(r), click: () => a.goRoom(r.id) }));
   const check = (label, checked, click) => ({ label, type: 'checkbox', checked, click });
   /** Bokmerkene i en mappe, med mappene under som undermenyer. `from` hopper over de første løse. */
   const marks = (folder = '', from = 0, all = op('marks')) => {
@@ -25,7 +27,7 @@ module.exports = (a) => {
   };
   const others = (label, click) => {
     const list = store.settings.rooms.filter((r) => r.id !== store.room);
-    return list.length ? [{ label, submenu: list.map((r) => ({ label: short(r.name), click: () => click(r.id) })) }] : [];
+    return list.length ? [{ label, submenu: list.map((r) => ({ label: short(r.name), color: a.color(r), click: () => click(r.id) })) }] : [];
   };
 
   return {
@@ -33,7 +35,7 @@ module.exports = (a) => {
     marks: ({ folder = '', from = 0 }, at) => show([...marks(folder, from), line, act('Alle bokmerker', 'bookmarks')], at),
 
     rooms: (at) => show([
-      ...store.settings.rooms.map((r, i) => ({ label: short(r.name) + (i < 9 ? `\tAlt+${i + 1}` : ''), type: 'radio', checked: r.id === store.room, click: () => a.goRoom(r.id) })),
+      ...rooms(),
       line,
       act('Nytt eller endre arbeidsområder …', 'rooms'),
     ], at),
@@ -88,25 +90,25 @@ module.exports = (a) => {
     },
 
     main: (at) => show([
-      act('Ny fane', 'newtab'),
-      act('Åpne lukket fane igjen', 'reopen'),
+      act('Ny fane', 'newtab', { sign: 'newtab' }),
+      act('Åpne lukket fane igjen', 'reopen', { sign: 'reopen' }),
       line,
-      { label: 'Arbeidsområder', submenu: [...store.settings.rooms.map((r) => ({ label: short(r.name), type: 'radio', checked: r.id === store.room, click: () => a.goRoom(r.id) })), line, act('Nytt eller endre …', 'rooms')] },
-      { label: 'Bokmerker', submenu: [...marks(), line, act('Alle bokmerker', 'bookmarks')] },
-      act('Historikk', 'history'),
-      act('Nedlastinger', 'downloads'),
+      { label: 'Arbeidsområder', sign: 'rooms', submenu: [...rooms(), line, act('Nytt eller endre …', 'rooms')] },
+      { label: 'Bokmerker', sign: 'marks', submenu: [...marks(), line, act('Alle bokmerker', 'bookmarks')] },
+      act('Historikk', 'history', { sign: 'history' }),
+      act('Nedlastinger', 'downloads', { sign: 'downloads' }),
       line,
-      { label: 'Søk på siden\tCtrl+F', click: () => a.act('find') },
-      { label: 'Skriv ut …\tCtrl+P', click: () => a.act('print') },
-      { label: 'Zoom', submenu: [{ label: 'Større\tCtrl++', click: () => a.current()?.zoom(1) }, { label: 'Mindre\tCtrl+-', click: () => a.current()?.zoom(-1) }, { label: 'Vanlig størrelse\tCtrl+0', click: () => a.current()?.zoom(0) }] },
-      act('Skjul et element på siden', 'hide'),
+      { label: 'Søk på siden\tCtrl+F', sign: 'search', click: () => a.act('find') },
+      { label: 'Skriv ut …\tCtrl+P', sign: 'print', click: () => a.act('print') },
+      { label: 'Zoom', sign: 'zoom', submenu: [{ label: 'Større\tCtrl++', click: () => a.current()?.zoom(1) }, { label: 'Mindre\tCtrl+-', click: () => a.current()?.zoom(-1) }, { label: 'Vanlig størrelse\tCtrl+0', click: () => a.current()?.zoom(0) }] },
+      act('Skjul et element på siden', 'hide', { sign: 'hide' }),
       line,
-      { label: 'Se etter ny versjon', click: () => a.checkUpdate() },
-      { label: 'Oppdater filterlistene nå', click: () => a.updateFilters() },
-      { label: 'Slett nettleserdata …', click: () => a.clearData() },
+      { label: 'Se etter ny versjon', sign: 'update', click: () => a.checkUpdate() },
+      { label: 'Oppdater filterlistene nå', sign: 'filters', click: () => a.updateFilters() },
+      { label: 'Slett nettleserdata …', sign: 'trash', click: () => a.clearData() },
       line,
-      act('Innstillinger', 'settings'),
-      act('Velkomstsiden', 'welcome'),
+      act('Innstillinger', 'settings', { sign: 'settings' }),
+      act('Velkomstsiden', 'welcome', { sign: 'home' }),
       line,
       { label: `Minnebruk nå: ${a.memory()} MB`, enabled: false },
       { label: `Nattugle ${app.getVersion()}, Chromium ${process.versions.chrome}`, enabled: false },
@@ -118,7 +120,7 @@ module.exports = (a) => {
       const flip = (list, reload) => () => { op('flip', { list, url }); a.settingsChanged(); if (reload) t.wc?.reload(); };
       show([
         { label: off ? `Blokkering er av på ${site}` : `${t.blocked} blokkert på denne siden`, enabled: false },
-        ...[...t.hosts].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([h, n]) => ({ label: `    ${h}\t${n}`, enabled: false })),
+        ...[...t.hosts].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([h, n]) => ({ label: `${h}\t${n}`, enabled: false })),
         line,
         act(off ? `Slå på blokkering på ${site}` : `Slå av blokkering på ${site}`, 'shield'),
         ...(s.forget_sites ? [check(`Husk meg på ${root}`, s.keep.includes(root), flip('keep'))] : []),
@@ -129,7 +131,7 @@ module.exports = (a) => {
     },
 
     /** Høyreklikk på en nettside. */
-    page: (t, p) => {
+    page: (t, p, at) => {
       const wc = t.wc, items = [], can = p.editFlags, nav = wc.navigationHistory;
       const group = (...x) => { if (x.length) items.push(...(items.length ? [line] : []), ...x); };
       if (p.linkURL && !internal(p.linkURL)) {
@@ -155,7 +157,7 @@ module.exports = (a) => {
         if (!internal(t.url)) group({ label: 'Lagre siden …', click: () => a.savePage(t) }, { label: 'Skriv ut …', click: () => a.act('print') });
       }
       if (!internal(t.url)) group(act('Skjul et element på siden', 'hide'), { label: 'Undersøk', click: () => wc.inspectElement(p.x, p.y) });
-      show(items);
+      show(items, at);
     },
 
     /** Høyreklikk i adressefeltet. */
@@ -164,7 +166,7 @@ module.exports = (a) => {
       show([
         { label: 'Klipp ut', enabled: can.canCut, click: () => wc.cut() }, { label: 'Kopier', enabled: can.canCopy, click: () => wc.copy() }, { label: 'Lim inn', enabled: can.canPaste, click: () => wc.paste() },
         { label: 'Lim inn og gå', enabled: can.canPaste, click: () => a.go(clipboard.readText()) }, { label: 'Merk alt', click: () => wc.selectAll() },
-      ]);
+      ], { x: p.x, y: p.y, flip: p.x });
     },
   };
 };

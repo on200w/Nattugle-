@@ -53,6 +53,7 @@ const lastIn = new Map(); // arbeidsområde → de to siste fanene som var fremm
 const closed = [];
 let inset = { left: 0, top: 84, gap: 0 }, raised = false, full = false, pageFull = false, recording = false, picking = 0, quitting = false, pushing = false;
 let note = null;
+let menu = null; // menyen som er åpen: { run, back }, der `run` er handlingene og `back` siden som hadde fokus
 
 /** Fanene i arbeidsområdet som vises, eller i et annet. */
 const tabsIn = (room = store.room) => tabs.filter((t) => t.room === room);
@@ -118,8 +119,35 @@ function layout() {
 
 /** Legger grensesnittet øverst når forslagslisten skal ligge over siden, ellers siden øverst. */
 function stack() {
-  if (raised && !full) win.contentView.addChildView(ui);
+  if ((raised || menu) && !full) win.contentView.addChildView(ui);
   else if (current()?.view) win.contentView.addChildView(current().view);
+}
+
+/** Viser en meny over siden. `items` er skrevet som til Electrons egne menyer, med `color` og `sign` i tillegg. */
+function showMenu(items, at) {
+  // I fullskjerm er grensesnittet skjult, og der brukes menyen til Windows.
+  if (full) return Menu.buildFromTemplate(items.map((x) => (x.type === 'radio' || x.type === 'checkbox' ? { ...x, label: x.label.split('\t')[0] } : x))).popup({ window: win });
+  const run = [], wc = current()?.wc;
+  const plain = (list) => list.map((x) => {
+    if (x.type === 'separator') return { line: true };
+    const [label, key] = x.label.split('\t');
+    return { label: label.replace(/&&/g, '&'), key: key?.replace('Shift', 'Skift'), sign: x.sign, color: x.color, kind: x.type, checked: !!x.checked, off: x.enabled === false, ...(x.submenu ? { items: plain(x.submenu) } : { n: run.push(x.click) - 1 }) };
+  });
+  const list = plain(items);
+  menu = { run, back: menu ? menu.back : wc?.isFocused() ? wc : null };
+  stack();
+  ui.webContents.send('ui', { t: 'menu', items: list, at });
+}
+
+/** Lukker menyen og gir fokus tilbake til siden, før det som ble valgt utføres. */
+function hideMenu(n) {
+  if (!menu) return;
+  const { run, back } = menu;
+  menu = null;
+  stack();
+  if (n === undefined) ui.webContents.send('ui', { t: 'menu' });
+  if (back && !back.isDestroyed() && back === current()?.wc) back.focus();
+  run[n]?.();
 }
 
 function showActive() {
@@ -171,7 +199,7 @@ const tabUi = {
   detach: (t) => { if (!win.isDestroyed()) win.contentView.removeChildView(t.view); },
   navigated: (t) => { if (t.id === active) recording = false; },
   session: (room) => net.room(room).session, visited: (t) => net.room(t.room).visited(t.url),
-  contextMenu: (t, p) => menus.page(t, p),
+  contextMenu: (t, p) => menus.page(t, p, { x: p.x + inset.left, y: p.y + inset.top, flip: p.x + inset.left }),
   found: (r) => ui.webContents.send('ui', { t: 'found', at: r.activeMatchOrdinal, of: r.matches }),
   leave: () => dialog.showMessageBoxSync(win, { type: 'question', title: 'Nattugle', message: 'Vil du forlate siden?', detail: 'Det du har skrevet, er kanskje ikke lagret.', buttons: ['Forlat siden', 'Bli'], defaultId: 1, cancelId: 1, noLink: true }) === 0,
   async icon(t, urls) {
@@ -205,6 +233,7 @@ function open(url, { opener = null, background = false, webContents = null, pinn
 function activate(id) {
   const t = tabs.find((x) => x.id === id);
   if (!t) return;
+  hideMenu();
   const old = current();
   if (old && old !== t) { old.lastActive = Date.now(); old.wc?.stopFindInPage('clearSelection'); }
   const moved = t.room !== store.room, seen = lastIn.get(t.room) || [];
@@ -387,6 +416,10 @@ function combo(i) {
 
 function key(e, i, t) {
   if (i.type !== 'keyDown') return;
+  if (menu && !['Control', 'Alt', 'Shift', 'Meta'].includes(i.key)) {
+    if (!i.control && !i.alt) { e.preventDefault(); return ui.webContents.send('ui', { t: 'menukey', key: i.key }); }
+    hideMenu(); // en hurtigtast virker også mens menyen er åpen
+  }
   if (i.control && !i.alt && ['+', '=', '-', '0', 'Add', 'Subtract'].includes(i.key)) { e.preventDefault(); return act({ '-': 'zoomout', Subtract: 'zoomout', 0: 'zoom0' }[i.key] || 'zoomin'); }
   const c = combo(i);
   if (!c) { if (i.key === 'Escape' && full && !pageFull) { e.preventDefault(); fullscreen(false); } return; }
@@ -469,7 +502,7 @@ ipcMain.on('page', (e, m) => {
 ipcMain.handle('suggest', (e, typed, complete) => (e.sender === ui.webContents ? op('suggest', { typed, complete }) : null));
 ipcMain.on('ui', (e, m) => {
   if (e.sender !== ui.webContents) return;
-  const t = tabs.find((x) => x.id === m.id), at = { x: m.x, y: m.y };
+  const t = tabs.find((x) => x.id === m.id), at = { x: m.x, y: m.y, w: m.w };
   ({
     ready: push, inset: () => { inset = { left: m.left, top: m.top, gap: m.gap }; layout(); }, raise: () => { raised = m.on; stack(); },
     act: () => act(m.act), go: () => { if (m.new) open(op('resolve', { q: m.text })); else go(m.text); }, page: () => current()?.wc?.focus(),
@@ -477,6 +510,7 @@ ipcMain.on('ui', (e, m) => {
     mark: () => { const b = op('marks')[m.i]; if (b) { if (m.new) open(b.url, { background: true }); else go(b.url); } },
     find: () => { const wc = current()?.wc; if (!m.text) return wc?.stopFindInPage('clearSelection'); wc?.findInPage(m.text, { forward: !m.back, findNext: !m.next }); },
     note: () => { const a = note?.act; note = null; push(); if (m.go && a) (a === 'restart' ? (update.restart(), quit()) : act(a)); },
+    'menu-pick': () => hideMenu(m.n), 'menu-close': () => hideMenu(),
     'menu-main': () => menus.main(at), 'menu-shield': () => { if (current()) menus.shield(current(), at); }, 'menu-tab': () => t && menus.tab(t, at), 'menu-bar': () => menus.bar(at),
     'menu-mark': () => menus.mark(m.i, at), 'menu-marks': () => menus.marks(m, at), 'menu-rooms': () => menus.rooms(at), room: () => goRoom(m.id), newroom: () => openPage('rooms#ny'),
   })[m.t]?.();
@@ -520,7 +554,8 @@ function createWindow() {
   ui.webContents.on('before-input-event', (e, i) => key(e, i, null));
   ui.webContents.on('context-menu', (_, p) => { if (p.isEditable) menus.field(p); });
   if (seen && w[4]) win.maximize();
-  win.on('resize', layout);
+  win.on('resize', () => { hideMenu(); layout(); });
+  win.on('blur', () => hideMenu());
   for (const n of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(n, saveWindow);
   win.on('leave-full-screen', () => { if (full) { full = pageFull = false; showActive(); } });
   win.on('focus', () => { if (!ui.webContents.isFocused()) current()?.wc?.focus(); });
@@ -579,7 +614,7 @@ app.whenReady().then(async () => {
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ win: () => win, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   applyTheme();
   layout();

@@ -5,8 +5,12 @@ const PRESETS = [
 ];
 /** Knappene for ferdige farger. `pick(base, accent)` kalles når en velges. */
 const presetButtons = (pick) => PRESETS.map(([name, base, accent]) => {
-  const b = el('button', { className: 'preset', onclick: () => pick(base, accent) }, el('i'), name);
-  b.firstChild.style.background = base ? `linear-gradient(135deg, ${base} 55%, ${accent} 55%)` : 'linear-gradient(135deg, #1b1e23 50%, #dfe3e8 50%)';
+  const b = el('button', { className: 'preset', onclick: () => pick(base, accent) }, el('i', {}, el('span'), el('span')), name);
+  // Et lite vindu i fargene: grunnfargen, siden og en fane i uthevingsfargen.
+  const [tab, page] = b.firstChild.children, light = base && parseInt(base.slice(1, 3), 16) > 128;
+  b.firstChild.style.background = base || 'linear-gradient(115deg, #1b1e23 50%, #dfe3e8 50%)';
+  tab.style.background = accent || '#7d8794';
+  page.style.background = base ? `color-mix(in srgb, ${base} ${light ? 45 : 82}%, #fff)` : 'linear-gradient(115deg, #30353d 42%, #fff 42%)';
   b.dataset.base = base; b.dataset.accent = accent;
   return b;
 });
