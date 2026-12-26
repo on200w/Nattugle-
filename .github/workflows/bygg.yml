@@ -46,6 +46,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     continue-on-error: true
+    strategy: { fail-fast: false, matrix: { nr: [1, 2, 3, 4, 5, 6] } }
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4

@@ -16,7 +16,11 @@ mkdirSync(path.join(dir, 'data'), { recursive: true });
 writeFileSync(path.join(dir, 'data', 'settings.json'), JSON.stringify({ welcomed: true, forget_sites: false }));
 const app = await _electron.launch({ executablePath: require('electron'), args: [path.resolve(import.meta.dirname, '../app')], env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: path.join(dir, 'data'), LOCALAPPDATA: dir, APPDATA: dir, NATTUGLE_TEST: '1' } });
 app.process().stderr.on('data', (d) => { if (/Error/.test(d)) console.log('   |', String(d).trim().replace(/\s+/g, ' ').slice(0, 400)); });
-const main = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => { setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } }); }), [f.toString(), arg]);
+let where = 'start';
+app.process().once('exit', (c) => { console.log(`FEIL nettleseren avsluttet med ${c} ved: ${where}`); process.exit(1); });
+const raw = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => { setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } }); }), [f.toString(), arg]);
+// Svarer den ikke, har motoren frosset eller krasjet. Da er det bedre å si hvor enn å vente.
+const main = (f, arg) => Promise.race([raw(f, arg).catch(async (e) => { await sleep(1500); throw e; }), sleep(60e3).then(() => { console.log(`FEIL nettleseren svarte ikke ved: ${where}`); process.exit(1); })]);
 const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c, true), code);
 await until(() => main((n) => !!n.state().tabs.length));
 await main((n, _, e) => {
@@ -37,6 +41,7 @@ await sleep(2000);
 console.log('knappene etterpå:', await page(buttons));
 
 for (const [name, id] of LIST) {
+  where = name;
   console.log(`== ${name}`);
   console.log('installasjon:', await main((n, i) => n.ext.install(i, 0), id));
   const x = await main((n, i) => n.ext.shown().find((y) => y.id === i), id);
@@ -55,6 +60,15 @@ for (const [name, id] of LIST) {
   console.log('feil:', JSON.stringify([...new Set(await main(() => globalThis.said.splice(0)))].slice(0, 8)));
   await main((n, i) => n.ext.toggle(i, false), id);
 }
+console.log('== slår alle av og på');
+for (let k = 0; k < 6; k++) {
+  for (const [name, id] of LIST) { where = `${name} av og på, runde ${k}`; await main((n, i) => n.ext.toggle(i, true), id); }
+  await main((n) => { n.open('https://example.com/'); });
+  await sleep([200, 1500, 5000][k % 3]);
+  for (const [name, id] of LIST) { where = `${name} av, runde ${k}`; await main((n, i) => n.ext.toggle(i, false), id); }
+}
+where = 'oppdatering';
 console.log('== oppdatering:', await main((n) => n.ext.update().catch((e) => String(e))));
-await app.close().catch(() => {});
+app.process().removeAllListeners('exit');
+await Promise.race([app.close().catch(() => {}), sleep(8000)]);
 process.exit(0);
