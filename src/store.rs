@@ -59,6 +59,8 @@ pub struct Settings {
     /// Nettsteder som får huske brukeren.
     pub keep: BTreeSet<String>,
     pub notifications: bool,
+    /// Spør om å lagre passord og foreslår dem i skjemaer.
+    pub save_passwords: bool,
     /// Vern mot gjenkjenning: 0 av, 1 vanlig, 2 strengt
     pub fingerprint: u8,
     pub fingerprint_off: BTreeSet<String>,
@@ -98,7 +100,7 @@ impl Default for Settings {
             tab_width: 220,
             marks_bar: "start".into(),
             full_url: false,
-            toolbar: ["back", "forward", "reload", "field", "shield", "downloads", "menu"].map(String::from).to_vec(),
+            toolbar: ["back", "forward", "reload", "field", "shield", "downloads", "extensions", "menu"].map(String::from).to_vec(),
             home: String::new(),
             newtab_home: false,
             restore: true,
@@ -124,6 +126,7 @@ impl Default for Settings {
             forget_sites: true,
             keep: BTreeSet::new(),
             notifications: false,
+            save_passwords: true,
             fingerprint: 1,
             fingerprint_off: BTreeSet::new(),
             sponsorblock: false,
@@ -152,6 +155,8 @@ pub const BUTTONS: &[(&str, &str)] = &[
     ("marks", "Bokmerker"),
     ("history", "Historikk"),
     ("downloads", "Nedlastinger"),
+    ("passwords", "Passord"),
+    ("extensions", "Utvidelser"),
     ("newtab", "Ny fane"),
     ("settings", "Innstillinger"),
     ("menu", "Meny"),

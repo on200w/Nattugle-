@@ -82,6 +82,30 @@ a.button.plain:hover{background:var(--line)}
 .line span{color:var(--dim);font-size:13px}
 .line button{background:none;margin-right:6px}
 
+/* Passord og utvidelser */
+.login{gap:6px;padding:7px 8px 7px 12px}
+.login>div{flex:1;min-width:0}
+.login code{max-width:220px;margin-right:8px;overflow-wrap:anywhere;font:14px Consolas,monospace}
+.login button{margin:0;padding:5px 10px;background:none}
+.login button:hover{background:var(--bg)}
+#bar{margin:18px 0 10px}
+#nevers{margin-top:32px}
+details{margin:0 0 14px}
+summary{cursor:pointer;color:var(--dim)}
+details[open] summary{margin-bottom:8px}
+details ul{margin:0;padding-left:20px}
+#edit{display:grid;gap:12px;margin:14px 0 22px;padding:20px;border-radius:14px;background:color-mix(in srgb,var(--field) 50%,var(--bg))}
+#edit label{display:grid;gap:5px}
+#edit .acts{margin-top:4px}
+.extensions #list{display:grid;gap:14px;margin-top:24px}
+.extensions .card{padding:6px 20px 18px}
+.extensions .card .row:first-child{border:0}
+.extensions .card>p{margin:0 0 10px}
+.extensions .card .row+.pick,.extensions .card label.row{border:0;padding-top:4px}
+.who{display:flex;align-items:center;gap:14px}
+.who img,.who i{flex:none;width:32px;height:32px;object-fit:contain}
+.who i{border-radius:9px;background:var(--line)}
+
 /* Innstillinger */
 .settings main{max-width:980px;padding-top:40px}
 .cols{display:grid;grid-template-columns:190px minmax(0,1fr);gap:40px;margin-top:24px}

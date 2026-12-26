@@ -12,6 +12,7 @@ const PATHS = {
   check: '<path d="m3.5 8.5 3 3 6-7"/>', right: '<path d="m6 4 4 4-4 4"/>', rooms: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="9" width="4.5" height="4.5" rx="1.2"/>',
   reopen: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.8 3.5 3 6.5l2.8 3"/>', print: '<path d="M4.5 6V2.5h7V6M4.5 11.5h-2V6h11v5.5h-2M4.5 9.5h7v4h-7Z"/>', zoom: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5M7 5.4v3.2M5.4 7h3.2"/>',
   filters: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z"/>', trash: '<path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.6 9h5.8l.6-9"/>', update: '<path d="M8 13V4M4.5 7.5 8 4l3.5 3.5M3 2h10"/>',
+  key: '<circle cx="5.2" cy="10.8" r="2.8"/><path d="m7.3 8.7 6-6M11 5l2 2M9.2 6.8l1.4 1.4"/>', extensions: '<path d="M6 3.8a1.6 1.6 0 0 1 3.2 0v.7h2.6a.7.7 0 0 1 .7.7v2.4h-.6a1.6 1.6 0 0 0 0 3.2h.6v2a.7.7 0 0 1-.7.7H3.7a.7.7 0 0 1-.7-.7v-2.4h.6a1.5 1.5 0 0 0 0-3H3V5.200a.7.7 0 0 1 .7-.7H6Z"/>',
   flag: '<path d="M4 14V2.5h7.5L10 5.5l1.5 3H4"/>',
   folder: '<path d="M2 4.5h4.5L8 6h6v7H2Z"/>', up: '<path d="m4 10 4-4 4 4"/>', down: '<path d="m4 6 4 4 4-4"/>', more: '<path d="m4 4 4 4-4 4M8.5 4l4 4-4 4"/>',
 };
@@ -143,7 +144,11 @@ input.setAttribute('role', 'combobox');
 input.setAttribute('aria-controls', 'rows');
 const plain = el('span', { className: 'plain', textContent: 'Ikke kryptert', title: 'Andre på nettverket kan lese det du sender til denne siden.' });
 const star = el('button', { className: 'tool star', onclick: () => send('act', { act: 'bookmark' }) }, icon('star'));
-const field = el('div', { id: 'field' }, plain, input, star);
+const keyed = el('button', { className: 'tool keyed', title: 'Lagrede passord for denne siden', onclick: () => send('keyed', below(keyed)) }, icon('key'));
+keyed.setAttribute('aria-label', keyed.title);
+const get = el('button', { className: 'get', textContent: 'Legg til i Nattugle', onclick: () => send('store', { id: S.store }) });
+const field = el('div', { id: 'field' }, plain, input, get, keyed, star);
+const pins = el('div', { id: 'exts' });
 const buttons = {};
 let order = '';
 
@@ -155,10 +160,12 @@ function drawBar() {
     $('#bar').replaceChildren(...S.set.toolbar.map((id) => {
       if (id === 'field') return field;
       const b = (buttons[id] = el('button', { className: 'tool' + (id === 'shield' ? ' shield' : '') }, icon(id)));
-      b.onclick = () => (['menu', 'shield', 'marks'].includes(id) ? send('menu-' + ({ menu: 'main' }[id] || id), below(b)) : send('act', { act: id }));
+      b.onclick = () => (['menu', 'shield', 'marks', 'extensions'].includes(id) ? send('menu-' + ({ menu: 'main' }[id] || id), below(b)) : send('act', { act: id }));
       if (id === 'shield') b.append(el('span'));
       return b;
     }));
+    pins.remove();
+    (buttons.extensions?.isConnected ? buttons.extensions : buttons.menu).before(pins);
     if (focused) input.focus();
   }
   for (const id of S.set.toolbar) {
@@ -182,12 +189,31 @@ function drawBar() {
     b.setAttribute('aria-label', b.title);
   });
   plain.hidden = !S.plain;
+  keyed.hidden = !S.keyed;
+  get.hidden = !S.store;
+  drawExts();
   star.hidden = !S.web;
   star.classList.toggle('on', S.marked);
   star.title = S.marked ? 'Fjern bokmerket' : 'Lagre som bokmerke';
   star.setAttribute('aria-label', star.title);
   star.setAttribute('aria-pressed', S.marked);
   if (document.activeElement !== input || !document.hasFocus()) input.value = S.url;
+}
+
+/** Knappene til utvidelsene brukeren har festet. */
+let extsShown = '';
+function drawExts() {
+  const list = S.exts.filter((x) => x.pinned && x.active), key = JSON.stringify(list);
+  if (key === extsShown) return;
+  extsShown = key;
+  pins.replaceChildren(...list.map((x) => {
+    const b = el('button', { className: 'tool ext', title: x.title }, x.icon ? el('img', { src: x.icon, alt: '' }) : icon('extensions'));
+    b.setAttribute('aria-label', x.title);
+    if (x.badge) { const n = el('span', { className: 'badge', textContent: x.badge }); if (x.color) n.style.background = x.color; b.append(n); }
+    b.onclick = () => { const r = b.getBoundingClientRect(); send('ext', { id: x.id, x: r.x, y: r.y, w: r.width, h: r.height }); };
+    b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); send('menu-ext', { id: x.id, ...below(b) }); };
+    return b;
+  }));
 }
 
 let marksShown = '';
@@ -276,6 +302,7 @@ $('#findclose').onclick = () => { closeFind(); send('page'); };
 $('#new').onclick = () => send('act', { act: 'newtab' });
 $('#note .x').onclick = () => send('note');
 $('#note .go').onclick = () => send('note', { go: true });
+$('#note .other').onclick = () => send('note', { other: true });
 
 for (const id of ['#strip', '#bar']) $(id).oncontextmenu = (e) => { if (e.target === input) return; e.preventDefault(); send('menu-bar', { x: e.clientX, y: e.clientY }); };
 $('#strip').onauxclick = (e) => { if (e.button === 1 && e.target.className === 'drag') send('act', { act: 'newtab' }); };
@@ -307,7 +334,7 @@ window.app.on((m) => {
   b.style.setProperty('--tab', m.set.tab_width + 'px');
   $('#grip').hidden = !m.set.side;
   $('#note').hidden = !m.note;
-  if (m.note) { $('#note span').textContent = m.note.text; $('#note .go').textContent = m.note.label; $('#note .go').hidden = !m.note.label; }
+  if (m.note) { $('#note span').textContent = m.note.text; $('#note .go').textContent = m.note.label; $('#note .go').hidden = !m.note.label; $('#note .other').textContent = m.note.other || ''; $('#note .other').hidden = !m.note.other; }
   $('#new').title = 'Ny fane' + (m.keys.newtab ? ` (${m.keys.newtab})` : '');
   drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth();
 });

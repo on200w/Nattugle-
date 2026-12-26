@@ -3,11 +3,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
-const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, protocol, screen, session, Menu } = require('electron');
+const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, protocol, screen, session, clipboard, Menu } = require('electron');
 const store = require('./store');
-const { Tab, internal, isWeb, pageUrl } = require('./tab');
+const { Tab, internal, isWeb, originOf, pageUrl } = require('./tab');
 const importer = require('./import');
 const standard = require('./standard');
+const extensions = require('./extensions');
 
 const { op } = store;
 const LOCAL = process.env.LOCALAPPDATA || app.getPath('appData');
@@ -32,6 +33,7 @@ protocol.registerSchemesAsPrivileged([
 // Samme navn som andre Chromium-nettlesere, både for nettsteder som avviser ukjente og for ikke å skille seg ut.
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|nattugle[^/ ]*)\/\S+/gi, '').replace(/Chrome\/(\d+)[\d.]+/, 'Chrome/$1.0.0.0');
 Menu.setApplicationMenu(null);
+app.enableSandbox(); // alle prosesser med innhold fra nettet, også bakgrunnsskriptene til utvidelser
 // Ordbøkene følger med. Uten dem i profilen ville motoren hentet dem fra Google.
 {
   const from = [path.join(__dirname, 'ordbok'), path.join(__dirname, '../assets/ordbok')].find((d) => fs.existsSync(d)), to = path.join(DIR, 'profil', 'Dictionaries');
@@ -49,7 +51,7 @@ for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, (x) =
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
-let win, ui, net, menus, filters, update;
+let win, ui, net, menus, filters, update, ext, passwords;
 let tabs = [], active = 0; // fanene i alle arbeidsområdene
 const lastIn = new Map(); // arbeidsområde → de to siste fanene som var fremme: [nå, før]
 const closed = [];
@@ -87,13 +89,14 @@ function push() {
     if (!ui || ui.webContents.isDestroyed()) return;
     const s = store.settings, t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
     ui.webContents.send('ui', {
-      t: 'state', css: theme().css, full, active, note, auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
+      t: 'state', css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
       // Et område uten egen farge bruker uthevingsfargen, ikke fargen til området som vises.
       rooms: s.rooms.map((r) => ({ ...r, color: r.color || op('theme', { dark: dark(), room: r.id }).accent })), room: store.room,
       tabs: tabsIn().map((x) => ({ id: x.id, label: x.label, icon: x.pinned ? x.homeIcon : x.icon, letter: x.letter, awake: !!x.wc, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
       url: shownUrl(t), whole: t && !internal(t.url) ? t.url : '', web: !!site, plain: !!t?.url.startsWith('http://'), marked: !!site?.marked, off: !!site?.off, blocked: t?.blocked || 0, loading: !!t?.loading,
       back: !!nav?.canGoBack(), forward: !!nav?.canGoForward(), downloads: net.downloads.active(store.room),
       marks: s.marks_bar === 'always' || (s.marks_bar === 'start' && t?.url.startsWith(pageUrl('start'))) ? op('bar') : null,
+      exts: ext.buttons(t), keyed: !!site && passwords.match(store.room, originOf(t.url)).length > 0, store: t && ext.onStore(t.url) && !ext.has(ext.onStore(t.url)) ? ext.onStore(t.url) : '',
       set: { density: s.density, side: s.side_tabs, side_width: s.side_width, frame: s.frame, tab_width: s.tab_width, toolbar: s.toolbar }, names: Object.fromEntries(op('buttons')), keys: op('keys'),
     });
   });
@@ -133,18 +136,22 @@ function stack() {
   else if (current()?.view) win.contentView.addChildView(current().view);
 }
 
-/** Viser en meny over siden. `items` er skrevet som til Electrons egne menyer, med `color` og `sign` i tillegg. */
-function showMenu(items, at) {
+/**
+ * Viser en meny over siden. `items` er skrevet som til Electrons egne menyer, med `color`, `sign` og `image` i tillegg.
+ * En `soft` meny er et forslag mens brukeren skriver: tastene går til siden, bortsett fra dem som velger i menyen.
+ */
+function showMenu(items, at, soft = false) {
   // I fullskjerm er grensesnittet skjult, og der brukes menyen til Windows.
   if (full) return Menu.buildFromTemplate(items.map((x) => (x.type === 'radio' || x.type === 'checkbox' ? { ...x, label: x.label.split('\t')[0] } : x))).popup({ window: win });
+  hideMenu();
   const run = [], wc = current()?.wc;
   const plain = (list) => list.map((x) => {
     if (x.type === 'separator') return { line: true };
     const [label, key] = x.label.split('\t');
-    return { label: label.replace(/&&/g, '&'), key: key?.replace('Shift', 'Skift'), sign: x.sign, color: x.color, kind: x.type, checked: !!x.checked, off: x.enabled === false, ...(x.submenu ? { items: plain(x.submenu) } : { n: run.push(x.click) - 1 }) };
+    return { label: label.replace(/&&/g, '&'), key: key?.replace('Shift', 'Skift'), sign: x.sign, image: x.image, color: x.color, kind: x.type, checked: !!x.checked, off: x.enabled === false, ...(x.submenu ? { items: plain(x.submenu) } : { n: run.push(x.click) - 1 }) };
   });
   const list = plain(items);
-  menu = { run, back: menu ? menu.back : wc?.isFocused() ? wc : null };
+  menu = { run, soft, back: wc?.isFocused() ? wc : null };
   stack();
   ui.webContents.send('ui', { t: 'menu', items: list, at });
 }
@@ -192,10 +199,10 @@ async function refilter() {
   for (const t of tabs) if (t.url.startsWith(pageUrl('settings'))) t.post({ t: 'filters', ok });
 }
 
-/** En kort beskjed over siden. */
+/** En kort beskjed over siden. `act` er en handling eller en funksjon. `other` er en knapp til: [tekst, funksjon]. Uten tekst fjernes beskjeden. */
 let noteTimer;
-function say(text, act = null, label = '', ms = 6000) {
-  note = { text, act, label };
+function say(text, act = null, label = '', ms = 6000, other = null) {
+  note = text ? { text, act, label, other: other?.[0], act2: other?.[1] } : null;
   clearTimeout(noteTimer);
   if (ms) noteTimer = setTimeout(() => { note = null; push(); }, ms);
   push();
@@ -205,7 +212,7 @@ function say(text, act = null, label = '', ms = 6000) {
 
 const tabUi = {
   theme, changed: push, close: (id) => closeTab(id), open: (url, o) => open(url, o), fullscreen: (on, page) => fullscreen(on, page), key: (e, i, t) => key(e, i, t),
-  attach: (t) => { t.view.setVisible(t.id === active); win.contentView.addChildView(t.view, 0); if (t.id === active) showActive(); },
+  attach: (t) => { t.view.setVisible(t.id === active); win.contentView.addChildView(t.view, 0); if (t.id === active) showActive(); ext.tab(t); },
   detach: (t) => { if (!win.isDestroyed()) win.contentView.removeChildView(t.view); },
   navigated: (t) => { if (t.id === active) recording = false; },
   session: (room) => net.room(room).session, visited: (t) => net.room(t.room).visited(t.url),
@@ -254,6 +261,7 @@ function activate(id) {
   recording = false;
   t.lastActive = Date.now();
   t.wake();
+  ext.selected(t);
   showActive();
   if (moved) applyTheme(); // området kan ha sin egen farge
   ui.webContents.send('ui', { t: 'switched' });
@@ -304,6 +312,7 @@ function addRoom(name, color = '') {
   while (store.settings.rooms.some((r) => r.id === id)) id++;
   const ok = op('room_add', { id, name, color });
   settingsChanged();
+  if (ok && ext.any()) ext.room(id);
   return ok ? id : null;
 }
 
@@ -316,6 +325,7 @@ async function removeRoom(id) {
   lastIn.delete(id);
   for (let i = closed.length; i--;) if (closed[i].room === id) closed.splice(i, 1);
   op('room_remove', { id });
+  passwords.removeRoom(id);
   settingsChanged();
   await net.room(id).clearAll();
 }
@@ -415,7 +425,7 @@ function act(id) {
     back: () => wc?.navigationHistory.goBack(), forward: () => wc?.navigationHistory.goForward(), reload: () => reload(false), hardreload: () => reload(true), home: () => t?.load(home()),
     bookmark: () => { if (t && isWeb(t.url)) { op('mark', { url: t.url, title: t.title }); push(); } },
     marksbar: () => set('marks_bar', s.marks_bar === 'always' ? 'never' : 'always'), sidetabs: () => set('side_tabs', !s.side_tabs),
-    history: () => openPage('history'), downloads: () => openPage('downloads'), settings: () => openPage('settings'),
+    history: () => openPage('history'), passwords: () => openPage('passwords'), extensions: () => openPage('extensions'), downloads: () => openPage('downloads'), settings: () => openPage('settings'),
     hide: () => { if (wc && isWeb(t.url)) { picking = t.id; wc.focus(); t.post({ t: 'picker', code: op('picker') }); } },
     shield: () => { if (t && isWeb(t.url)) { op('flip', { list: 'allow', url: t.url }); settingsChanged(); wc?.reload(); } },
     fullscreen: () => fullscreen(!full), find: () => { if (!full) { ui.webContents.focus(); ui.webContents.send('ui', { t: 'find' }); } }, print: () => wc?.print({}, () => {}),
@@ -437,6 +447,10 @@ function combo(i) {
 function key(e, i, t) {
   if (i.type !== 'keyDown') return;
   if (menu && !['Control', 'Alt', 'Shift', 'Meta'].includes(i.key)) {
+    const steps = ['ArrowDown', 'ArrowUp'].includes(i.key);
+    // Skriver brukeren videre, er forslagene i veien.
+    if (menu.soft && !steps && i.key !== 'Escape' && !(i.key === 'Enter' && menu.moved)) return hideMenu();
+    if (steps) menu.moved = true;
     if (!i.control && !i.alt) { e.preventDefault(); return ui.webContents.send('ui', { t: 'menukey', key: i.key }); }
     hideMenu(); // en hurtigtast virker også mens menyen er åpen
   }
@@ -478,7 +492,7 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'unpick' && op('unrule', { url })) { tellPages(); refilter(); }
     return;
   }
-  if (!internal(url)) return;
+  if (extensions.isExt(url) || !internal(url)) return;
   const on = (name) => url.split(/[?#]/)[0] === pageUrl(name);
   if (on('settings') || on('welcome')) {
     if (m.t === 'set') set(String(m.key), m.value);
@@ -504,6 +518,17 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'import-pages') added(undefined, m.pages);
     if (m.t === 'welcomed') { op('welcomed'); t.load(home()); focusField(); }
   }
+  if (on('passwords')) passwordPage(t, m);
+  if (on('extensions')) {
+    if (m.t === 'ext-on') ext.toggle(m.id, !!m.on).then(tell);
+    if (m.t === 'ext-pin') ext.pin(m.id, !!m.on);
+    if (m.t === 'ext-remove') ext.askRemove(m.id).then(tell);
+    if (m.t === 'ext-options') ext.openOptions(m.id);
+    if (m.t === 'ext-find') open(ext.storeUrl(), { opener: t });
+    if (m.t === 'ext-update') ext.update().then((n) => { say(n ? `${n} ${n === 1 ? 'utvidelse' : 'utvidelser'} er oppdatert.` : 'Alle utvidelsene er oppdatert.'); tell(); }, () => say('Fikk ikke sjekket om det finnes nye versjoner.'));
+    if (m.t === 'extensions' || m.t === 'ext-pin') tell();
+    function tell() { t.post({ t: 'extensions', list: ext.shown() }); }
+  }
   if (on('bookmarks')) {
     if (m.t === 'mark-delete' && t.op('marks')[m.i]?.url === m.url) t.op('delete_mark', { i: m.i });
     if (m.t === 'folder-delete' && m.folder) t.op('delete_folder', { folder: m.folder });
@@ -521,6 +546,73 @@ ipcMain.on('page', (e, m) => {
   }
 });
 
+// ---- passord ----
+
+/** Det som gjelder akkurat denne siden i en fane. Bare hovedsiden og rammer fra samme nettsted får svar. */
+ipcMain.on('login', (e, m) => {
+  const f = e.senderFrame, t = tabs.find((x) => x.wc === e.sender);
+  if (!t || !f || !m || !isWeb(f.url) || f.origin !== f.top.origin || !store.settings.save_passwords) return;
+  const { origin } = f, room = t.room;
+  if (m.t === 'user') t.loginName = { origin, user: String(m.user).slice(0, 300), time: Date.now() };
+  if (m.t === 'cred') {
+    // Noen sider spør om brukernavnet først og passordet på neste side.
+    const before = t.loginName?.origin === origin && Date.now() - t.loginName.time < 300e3 ? t.loginName.user : '';
+    t.login = { origin, user: String(m.user || before).slice(0, 300), password: String(m.password).slice(0, 2000), time: Date.now() };
+  }
+  if (m.t === 'gone' && t.login?.origin === origin) offerPassword(t);
+  if (m.t === 'looked') { if (m.password) t.login = null; else offerPassword(t); } // feltet står der ennå, så innloggingen gikk ikke
+  if (m.t === 'field' && t.id === active && !menu) {
+    const all = passwords.match(room, origin), z = t.wc.getZoomFactor();
+    const fill = (user, password, fresh) => { try { if (f.origin === origin) f.send('login', { t: 'fill', origin, user, password, fresh }); } catch {} };
+    if (!all.length && !(m.fresh && passwords.state() === 'ok')) return;
+    showMenu([
+      ...all.map((x) => ({ label: x.user || 'Uten brukernavn', sign: 'key', click: () => { fill(x.user, x.password); passwords.used(room, x.id); } })),
+      ...(m.fresh ? [{ label: 'Lag et sterkt passord', sign: 'shield', click: () => fill('', passwords.strong(), true) }] : []),
+      { type: 'separator' }, { label: 'Lagrede passord', click: () => act('passwords') },
+    ], { x: inset.left + m.x * z, y: inset.top + (m.y + 4) * z, w: Math.min(m.w * z, 360) }, true);
+  }
+});
+
+/** Spør om passordet skal lagres, når innloggingen ser ut til å ha gått bra. */
+function offerPassword(t) {
+  const { login } = t, room = t.room;
+  t.login = null;
+  if (!login || Date.now() - login.time > 60e3) return;
+  const { origin, user, password } = login, kind = passwords.question(room, origin, user, password), host = new URL(origin).host;
+  if (!kind) return;
+  say(kind === 'new' ? `Vil du lagre passordet${user ? ` for ${user}` : ''} på ${host}?` : `Vil du bytte det lagrede passordet for ${user || host}?`, () => { passwords.put(room, origin, user, password); push(); }, kind === 'new' ? 'Lagre' : 'Bytt', 60e3,
+    kind === 'new' ? ['Aldri her', () => passwords.never(room, origin)] : ['Ikke nå', () => {}]);
+}
+
+/** Kontoene som er lagret for siden, fra nøkkelen i adressefeltet. */
+function passwordMenu(t, at) {
+  showMenu([...passwords.match(t.room, originOf(t.url)).map((x) => ({ label: x.user || 'Uten brukernavn', sign: 'key', submenu: [
+    { label: 'Fyll inn på siden', click: () => t.wc?.mainFrame.send('login', { t: 'fill', origin: x.origin, user: x.user, password: x.password }) },
+    { label: 'Kopier brukernavnet', enabled: !!x.user, click: () => clipboard.writeText(x.user) }, { label: 'Kopier passordet', click: () => passwordPage(t, { t: 'password-copy', id: x.id }) },
+  ] })), { type: 'separator' }, { label: 'Lagrede passord', click: () => act('passwords') }], at);
+}
+
+async function passwordPage(t, m) {
+  const room = t.room, x = m.id && passwords.get(room, m.id);
+  const tell = (extra) => { t.post({ t: 'passwords', on: store.settings.save_passwords, ...passwords.all(room), ...extra }); push(); };
+  if (m.t === 'passwords') tell();
+  if (m.t === 'password-on') { set('save_passwords', !!m.on); tell(); }
+  if (m.t === 'password-show' && x) t.post({ t: 'password', id: x.id, password: x.password });
+  if (m.t === 'password-copy' && x) {
+    clipboard.writeText(x.password);
+    setTimeout(() => { if (clipboard.readText() === x.password) clipboard.clear(); }, 60e3);
+    say('Passordet er kopiert. Det fjernes fra utklippstavlen om et minutt.');
+  }
+  if (m.t === 'password-save') { const ok = x ? passwords.edit(room, x.id, String(m.url), String(m.user), String(m.password)) : !!passwords.add(room, [m]); tell({ saved: ok }); }
+  if (m.t === 'password-delete' && x) { passwords.remove(room, x.id); tell(); }
+  if (m.t === 'password-never') { passwords.never(room, String(m.origin), false); tell(); }
+  if (m.t === 'password-import') tell({ added: passwords.add(room, m.list) });
+  if (m.t === 'password-export' && await ask('Lagre passordene i en fil?', 'Filen er ikke kryptert. Alle som får tak i den, kan lese passordene dine. Slett den når du er ferdig med den.', { yes: 'Lagre fil', no: 'Avbryt' })) {
+    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), 'Nattugle-passord.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    if (r.filePath) try { fs.writeFileSync(r.filePath, passwords.csv(room)); say('Passordene er lagret i filen.'); } catch { say('Filen kunne ikke lagres.'); }
+  }
+}
+
 ipcMain.handle('suggest', (e, typed, complete) => (e.sender === ui.webContents ? op('suggest', { typed, complete }) : null));
 ipcMain.on('ui', (e, m) => {
   if (e.sender !== ui.webContents) return;
@@ -531,9 +623,18 @@ ipcMain.on('ui', (e, m) => {
     tab: () => activate(m.id), close: () => closeTab(m.id), move: () => moveTab(m.id, m.to), pin: () => t && pin(t), mute: () => t?.mute(!t.muted), width: () => set('side_width', Math.round(m.value)),
     mark: () => { const b = op('marks')[m.i]; if (b) { if (m.new) open(b.url, { background: true }); else go(b.url); } },
     find: () => { const wc = current()?.wc; if (!m.text) return wc?.stopFindInPage('clearSelection'); wc?.findInPage(m.text, { forward: !m.back, findNext: !m.next }); },
-    note: () => { const a = note?.act; note = null; push(); if (m.go && a) (a === 'restart' ? (update.restart(), quit()) : act(a)); },
+    note: () => { const a = m.go ? note?.act : m.other && note?.act2; note = null; push(); if (a) (typeof a === 'function' ? a() : a === 'restart' ? (update.restart(), quit()) : act(a)); },
     auth: () => t?.answer(m.user, m.password),
-    'menu-pick': () => hideMenu(m.n), 'menu-close': () => hideMenu(),
+    'menu-pick': () => hideMenu(m.n),
+    'menu-close': () => {
+      const { soft } = menu || {}, wc = current()?.wc;
+      hideMenu();
+      // Et klikk utenfor et forslag skal virke som om forslaget ikke var der.
+      const x = Math.round(m.x - inset.left), y = Math.round(m.y - inset.top);
+      if (soft && wc && x >= 0 && y >= 0) for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 });
+    },
+    ext: () => ext.click(m.id, current(), m), 'menu-ext': () => menus.extension(m.id, at), 'menu-extensions': () => menus.extensions(at), store: () => ext.install(m.id, store.room),
+    keyed: () => { const x = current(); if (x) passwordMenu(x, at); },
     'menu-main': () => menus.main(at), 'menu-shield': () => { if (current()) menus.shield(current(), at); }, 'menu-tab': () => t && menus.tab(t, at), 'menu-bar': () => menus.bar(at),
     'menu-mark': () => menus.mark(m.i, at), 'menu-marks': () => menus.marks(m, at), 'menu-rooms': () => menus.rooms(at), room: () => goRoom(m.id), newroom: () => openPage('rooms#ny'),
   })[m.t]?.();
@@ -595,6 +696,7 @@ async function quit() {
   win.hide();
   if (store.settings.clear_on_exit) { for (const r of store.settings.rooms) await net.room(r.id).clearAll().catch(console.error); last.leftover = []; last.leftovers = {}; }
   store.save(last);
+  await passwords.done();
   for (const r of store.settings.rooms) await net.room(r.id).session.cookies.flushStore().catch(() => {});
   if (!update.finish()) app.exit(0);
 }
@@ -641,17 +743,24 @@ app.whenReady().then(async () => {
   const s = store.open(DIR, [path.join(LOCAL, 'Nattugle'), path.join(LOCAL, 'Vern')]);
   filters = require('./filters');
   update = require('./update')({ say });
+  passwords = require('./passwords')(path.join(DIR, 'passord.dat'));
+  ext = extensions.setup({
+    dir: path.join(DIR, 'utvidelser'), win: () => win, rooms: () => store.settings.rooms.map((r) => r.id), session: (id) => net.room(id).session, tabs: (room) => (room === undefined ? tabs : tabsIn(room)),
+    current, open, activate, close: closeTab, ask, say: (text, ms) => say(text, null, '', ms), changed: push,
+  });
   net = require('./net').setup({
+    visitStore: ext.visitStore, extensionOrigins: ext.origins,
     tabOf: (id) => tabs.find((t) => t.wc?.id === id), tabs: tabsIn, ask, dark, settingsChanged,
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   applyTheme();
   layout();
   win.show();
   nativeTheme.on('updated', () => applyTheme());
+  await passwords.start();
   // Filtrene må være på plass før den første nettsiden åpnes.
   if (!(await filters.start())) say('Filtrene kunne ikke lastes. Annonser blokkeres ikke nå.', null, '', 0);
 
@@ -664,6 +773,7 @@ app.whenReady().then(async () => {
     net.room(id).forgetLater([...((id ? s.leftovers?.[id] : s.leftover) || []), ...closedNow]);
   }
   applyTheme();
+  await ext.start(store.room).catch(console.error);
   const urls = argUrls(process.argv, process.cwd()), mine = tabsIn(), was = tabs[keep.indexOf((s.tabs || [])[s.active])];
   if (urls.length) urls.forEach((u) => open(u));
   else if (!store.settings.welcomed) open(pageUrl('welcome'));
@@ -672,7 +782,9 @@ app.whenReady().then(async () => {
   setInterval(tick, 10e3);
   setTimeout(() => filters.update(false).catch(console.error), 20e3);
   setInterval(() => filters.update(false).catch(console.error), 3600e3);
+  setTimeout(() => ext.update().catch(console.error), 60e3);
+  setInterval(() => ext.update().catch(console.error), 12 * 3600e3);
   update.start();
 });
 
-if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };
+if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

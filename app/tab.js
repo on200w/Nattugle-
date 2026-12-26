@@ -8,9 +8,10 @@ const ORIGIN = 'nattugle://app/';
 const internal = (u) => u.startsWith(ORIGIN);
 const isWeb = (u) => /^https?:\/\//.test(u);
 const originOf = (u) => { try { return new URL(u).origin; } catch { return ''; } };
+const originExt = (u) => u.split('/').slice(0, 3).join('/');
 const pageUrl = (name) => ORIGIN + name;
 
-const NAMES = { settings: 'Innstillinger', welcome: 'Velkommen', rooms: 'Arbeidsområder', bookmarks: 'Bokmerker', history: 'Historikk', downloads: 'Nedlastinger' };
+const NAMES = { settings: 'Innstillinger', welcome: 'Velkommen', rooms: 'Arbeidsområder', bookmarks: 'Bokmerker', passwords: 'Passord', extensions: 'Utvidelser', history: 'Historikk', downloads: 'Nedlastinger' };
 
 const PREFS = {
   preload: path.join(__dirname, 'preload.js'),
@@ -25,7 +26,7 @@ class Tab {
   constructor(ui, url, title = '', room = 0) {
     Object.assign(this, {
       ui, room, session: ui.session(room), id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, home: '', homeIcon: '', crashed: false,
-      auth: null, dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0,
+      auth: null, login: null, loginName: null, dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0,
     });
     this.resetTraffic();
     this.track(url);
@@ -137,7 +138,11 @@ class Tab {
     const on = (name, f) => wc.on(name, live(f));
 
     on('did-start-loading', () => { this.loading = true; changed(); });
-    on('did-stop-loading', () => { this.loading = false; changed(); });
+    on('did-stop-loading', () => {
+      this.loading = false;
+      if (this.login && isWeb(this.url)) setTimeout(live(() => { if (this.login) wc.mainFrame.send('login', { t: 'look', origin: originOf(wc.getURL()) }); }), 600); // gikk innloggingen bra?
+      changed();
+    });
     on('did-start-navigation', (d) => {
       if (!d.isMainFrame || d.isSameDocument) return;
       this.answer(); // siden spørsmålet gjaldt, er på vei bort
@@ -205,7 +210,8 @@ class Tab {
 
     wc.setWindowOpenHandler((d) => {
       const wanted = Date.now() - this.touched < 1500;
-      if (internal(d.url) || (d.url && d.url !== 'about:blank' && !isWeb(d.url))) return { action: 'deny' };
+      const own = d.url.startsWith('chrome-extension://') && originExt(d.url) === originExt(wc.getURL()); // en utvidelse åpner sin egen side
+      if (internal(d.url) || (d.url && d.url !== 'about:blank' && !isWeb(d.url) && !own)) return { action: 'deny' };
       if (store.settings.block_popups && !wanted) return { action: 'deny' };
       const background = d.disposition === 'background-tab';
       return {

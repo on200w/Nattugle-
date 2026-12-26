@@ -71,6 +71,13 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 #field .plain{margin-left:8px;padding:2px 7px;border-radius:5px;background:var(--line);font-size:12px;white-space:nowrap}
 .star.on svg{fill:var(--accent);stroke:var(--accent)}
 
+#exts{display:flex;flex:none;gap:2px}
+#exts:empty{display:none}
+.ext img{width:18px;height:18px;object-fit:contain}
+.badge{position:absolute;right:1px;bottom:1px;min-width:13px;padding:0 3px;border-radius:5px;background:#5f6b66;color:#fff;font-size:9.5px;font-weight:600;line-height:13px;text-align:center}
+#field .get{flex:none;height:24px;margin-right:4px;padding:0 11px;border-radius:7px;background:var(--accent);color:var(--on)}
+.keyed{color:var(--accent)}
+
 #marks{grid-area:marks;display:flex;gap:2px;padding:0 8px 5px;background:var(--bg);overflow:hidden}
 .mark{flex:0 1 auto;min-width:0;max-width:170px;padding:4px 9px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mark:hover{background:var(--line)}
@@ -86,6 +93,8 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 
 #note{grid-area:note;display:flex;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:var(--bg);border-top:1px solid var(--line)}
 #note span{flex:1}
+#note .other{padding:6px 14px;border-radius:8px;background:var(--field)}
+#note .other:hover{background:var(--line)}
 #note .go{padding:6px 14px;border-radius:8px;background:var(--accent);color:var(--on)}
 
 #page{grid-area:page;pointer-events:none}
@@ -170,6 +179,7 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 .item i{flex:none;display:grid;place-items:center;width:16px;height:16px;color:var(--dim)}
 .item i b{width:9px;height:9px;border-radius:50%;background:currentColor}
 .item .yes{color:var(--accent)}
+.item i img{width:16px;height:16px;object-fit:contain}
 .item i svg{stroke-width:1.4}
 .item .yes svg,.now i svg{stroke-width:2.2}
 .item span{flex:1;overflow:hidden;text-overflow:ellipsis}

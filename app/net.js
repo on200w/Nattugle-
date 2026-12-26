@@ -8,6 +8,7 @@ const { originOf, isWeb, pageUrl } = require('./tab');
 
 const KINDS = { subFrame: 'subdocument', stylesheet: 'stylesheet', script: 'script', image: 'image', font: 'font', object: 'object', xhr: 'xmlhttprequest', ping: 'ping', cspReport: 'csp_report', media: 'media', webSocket: 'websocket' };
 const URLS = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
+const STORE = 'https://chromewebstore.google.com';
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
 /** `ui`: { tabOf(webContentsId), tabs(room), ask(title, text, opts), changed(), downloads(), started(x), settingsChanged(), dark() } */
@@ -45,7 +46,7 @@ function setup(ui) {
     },
   };
 
-  const CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; form-action 'none'; frame-ancestors 'none'";
+  const CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; form-action 'none'; frame-ancestors 'none'";
 
   /** Et arbeidsområde har sin egen økt, så innlogginger og lagrede data aldri deles med de andre. */
   function prepare(ses, room) {
@@ -69,6 +70,7 @@ function setup(ui) {
         const tab = d.webContentsId ? ui.tabOf(d.webContentsId) : null;
         if (d.resourceType === 'mainFrame') {
           if (!tab) return done({});
+          if (originOf(d.url) === STORE) ui.visitStore(ses);
           if (tab.request !== d.id) { tab.request = d.id; tab.upgraded = ''; }
           const r = op('nav', { url: d.url, form: !!d.uploadData?.length, upgraded: d.url.startsWith('http:') ? tab.upgraded : '' });
           if (r.page) { setImmediate(() => tab.load(r.page)); return done({ cancel: true }); }
@@ -209,8 +211,10 @@ function setup(ui) {
     async function clearAll() {
       op('clear_history');
       known.clear();
-      await ses.clearStorageData();
-      await ses.clearData();
+      // Utvidelsene beholder innstillingene sine, som i andre nettlesere.
+      const excludeOrigins = ui.extensionOrigins();
+      if (excludeOrigins.length) await ses.clearData({ excludeOrigins });
+      else { await ses.clearStorageData(); await ses.clearData(); }
       await ses.clearCache();
       await ses.clearAuthCache();
     }

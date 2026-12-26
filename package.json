@@ -4,7 +4,7 @@
   "scripts": {
     "core": "cargo build --release --target wasm32-unknown-unknown && node tools/core.mjs",
     "start": "electron app",
-    "test": "cargo test && node tests/app.mjs",
+    "test": "cargo test && node tests/app.mjs && node tests/passord-og-utvidelser.mjs",
     "dist": "electron-builder --win --x64 --publish never"
   },
   "devDependencies": {

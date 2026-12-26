@@ -136,6 +136,8 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             "<h1>Bokmerker</h1><div class=pick><input type=text id=find placeholder=\"Søk i bokmerkene\" aria-label=\"Søk i bokmerkene\" autocomplete=off><a class=\"button plain\" href=\"nattugle://app/welcome#import\">Hent fra en annen nettleser</a></div><div id=list></div><p id=none class=dim></p>",
             &[&data(serde_json::json!({"marks": st.marks().collect::<Vec<_>>()})), include_str!("bookmarks.js")].concat(),
         ),
+        "passwords" => page("Passord", "bookmarks", theme, include_str!("passwords.html"), include_str!("passwords.js")),
+        "extensions" => page("Utvidelser", "extensions", theme, include_str!("extensions.html"), include_str!("extensions.js")),
         "warning" => {
             let target = decode(query);
             let h = host(&target);
@@ -212,7 +214,7 @@ mod tests {
         if let Ok(dir) = std::env::var("NATTUGLE_PAGES") {
             let st = Store::open("", "", "");
             let css = crate::theme::theme(false, None, None).css();
-            for (name, u) in [("start", START.to_string()), ("settings", SETTINGS.to_string()), ("warning", warning_url("https://vipps-betaling.com/x")), ("listed", warning_url("https://falsk.example/")), ("error", error_url("ERR_NAME_NOT_RESOLVED", "https://finnesikke.no/")), ("downloads", DOWNLOADS.to_string()), ("welcome", format!("{ORIGIN}welcome")), ("rooms", format!("{ORIGIN}rooms")), ("bookmarks", format!("{ORIGIN}bookmarks"))] {
+            for (name, u) in [("start", START.to_string()), ("settings", SETTINGS.to_string()), ("warning", warning_url("https://vipps-betaling.com/x")), ("listed", warning_url("https://falsk.example/")), ("error", error_url("ERR_NAME_NOT_RESOLVED", "https://finnesikke.no/")), ("downloads", DOWNLOADS.to_string()), ("welcome", format!("{ORIGIN}welcome")), ("rooms", format!("{ORIGIN}rooms")), ("bookmarks", format!("{ORIGIN}bookmarks")), ("passwords", format!("{ORIGIN}passwords")), ("extensions", format!("{ORIGIN}extensions"))] {
                 std::fs::write(format!("{dir}/{name}.html"), render(&u, &st, &css).unwrap()).unwrap();
             }
         }

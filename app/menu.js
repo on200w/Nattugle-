@@ -19,8 +19,9 @@ const Menus = (() => {
   function row(m, x, i, depth) {
     if (x.line) { const hr = el('div', { className: 'line' }); hr.setAttribute('role', 'separator'); return hr; }
     const sign = el('i');
+    if (x.image) sign.append(el('img', { src: x.image, alt: '' }));
     // Arbeidsområdet som vises, får en hake i sin egen farge. De andre får en prikk.
-    if (x.checked) sign.append(icon('check')); else if (x.color) sign.append(el('b')); else if (x.sign) sign.append(icon(x.sign));
+    else if (x.checked) sign.append(icon('check')); else if (x.color) sign.append(el('b')); else if (x.sign) sign.append(icon(x.sign));
     if (x.color) sign.style.color = x.color; else if (x.checked) sign.className = 'yes';
     const r = el('div', { className: 'item' + (x.off ? ' off' : '') + (x.checked && x.color ? ' now' : ''), id: `meny-${depth}-${i}` }, sign, el('span', { textContent: x.label }), el('kbd', { textContent: x.key || '' }));
     if (x.items) { r.append(icon('right')); r.setAttribute('aria-haspopup', 'menu'); r.setAttribute('aria-expanded', 'false'); }
@@ -41,7 +42,7 @@ const Menus = (() => {
     const depth = levels.length, box = el('div', { className: 'menu', tabIndex: -1 }), m = { box, items, from, at: -1 };
     box.setAttribute('role', 'menu');
     m.rows = items.map((x, i) => row(m, x, i, depth));
-    box.classList.toggle('bare', !items.some((x) => x.sign || x.color || x.kind));
+    box.classList.toggle('bare', !items.some((x) => x.sign || x.color || x.kind || x.image));
     box.append(...m.rows);
     if (at.w) box.style.minWidth = `${at.w}px`;
     $('#menus').append(box);
@@ -65,14 +66,14 @@ const Menus = (() => {
     send('menu-pick', { n: x.n });
   }
   /** `tell` er usann når nettleseren selv har lukket menyen. */
-  function close(tell = false) {
+  function close(tell = false, at = {}) {
     if (!levels.length) return;
     drop(0);
     $('#menus').hidden = true;
     document.body.classList.remove('menuopen');
     if (before?.isConnected) before.focus({ preventScroll: true });
     before = null;
-    if (tell) send('menu-close');
+    if (tell) send('menu-close', at);
   }
 
   function key(k) {
@@ -101,7 +102,7 @@ const Menus = (() => {
 
   const all = $('#menus');
   all.onmousedown = (e) => e.preventDefault();
-  all.onpointerdown = (e) => { if (e.target === all) close(true); };
+  all.onpointerdown = (e) => { if (e.target === all) close(true, e.button ? {} : { x: e.clientX, y: e.clientY }); };
   all.oncontextmenu = (e) => e.preventDefault();
   return { open, close, key };
 })();

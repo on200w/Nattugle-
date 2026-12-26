@@ -7,6 +7,7 @@
   "author": "Nattugle",
   "main": "main.js",
   "dependencies": {
+    "electron-chrome-extensions": "^4.10.0",
     "electron-updater": "^6.8.11"
   },
   "overrides": {

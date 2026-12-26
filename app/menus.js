@@ -89,6 +89,30 @@ module.exports = (a) => {
       ], at);
     },
 
+    /** Alle utvidelsene i området, fra puslespillbrikken i verktøylinjen. */
+    extensions: (at) => {
+      const t = a.current(), list = a.ext.buttons(t);
+      show([
+        ...(list.length ? list.map((x) => ({ label: short(x.name, 40), image: x.icon, sign: 'extensions', click: () => (x.active ? a.ext.click(x.id, t, { x: at.x, y: at.y - 36, w: 32, h: 32 }) : a.ext.openOptions(x.id)) })) : [{ label: 'Ingen utvidelser ennå', enabled: false }]),
+        line,
+        { label: 'Finn utvidelser i Chrome Nettmarked', click: () => a.open(a.ext.storeUrl()) },
+        act('Administrer utvidelser', 'extensions'),
+      ], at);
+    },
+
+    /** Høyreklikk på knappen til én utvidelse. */
+    extension: (id, at) => {
+      const x = a.ext.shown().find((y) => y.id === id);
+      if (x) show([
+        { label: short(x.name, 40), enabled: false }, line,
+        { label: 'Innstillinger for utvidelsen', enabled: !!x.options, click: () => a.ext.openOptions(id) },
+        { label: 'Skjul knappen', click: () => a.ext.pin(id, false) },
+        { label: 'Slå av', click: () => a.ext.toggle(id, false) },
+        { label: 'Fjern …', click: () => a.ext.askRemove(id) }, line,
+        act('Administrer utvidelser', 'extensions'),
+      ], at);
+    },
+
     main: (at) => show([
       act('Ny fane', 'newtab', { sign: 'newtab' }),
       act('Åpne lukket fane igjen', 'reopen', { sign: 'reopen' }),
@@ -97,6 +121,8 @@ module.exports = (a) => {
       { label: 'Bokmerker', sign: 'marks', submenu: [...marks(), line, act('Alle bokmerker', 'bookmarks')] },
       act('Historikk', 'history', { sign: 'history' }),
       act('Nedlastinger', 'downloads', { sign: 'downloads' }),
+      act('Passord', 'passwords', { sign: 'key' }),
+      act('Utvidelser', 'extensions', { sign: 'extensions' }),
       line,
       { label: 'Søk på siden\tCtrl+F', sign: 'search', click: () => a.act('find') },
       { label: 'Skriv ut …\tCtrl+P', sign: 'print', click: () => a.act('print') },
@@ -157,6 +183,9 @@ module.exports = (a) => {
         group({ label: 'Tilbake', enabled: nav.canGoBack(), click: () => a.act('back') }, { label: 'Frem', enabled: nav.canGoForward(), click: () => a.act('forward') }, act('Last på nytt', 'reload'));
         if (!internal(t.url)) group({ label: 'Lagre siden …', click: () => a.savePage(t) }, { label: 'Skriv ut …', click: () => a.act('print') });
       }
+      // Det utvidelsene har lagt til for det brukeren klikket på
+      const own = (x) => (x.type === 'separator' ? line : { label: short(x.label), enabled: x.enabled, checked: x.checked, ...(x.type === 'checkbox' || x.type === 'radio' ? { type: x.type } : {}), ...(x.icon && !x.icon.isEmpty() ? { image: x.icon.resize({ width: 32 }).toDataURL() } : {}), ...(x.submenu ? { submenu: x.submenu.items.map(own) } : { click: () => x.click() }) });
+      group(...a.ext.menu(t, p).filter((x) => x.visible).map(own));
       if (!internal(t.url)) group(act('Skjul et element på siden', 'hide'), { label: 'Undersøk', click: () => wc.inspectElement(p.x, p.y) });
       show(items, at);
     },
