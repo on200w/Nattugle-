@@ -53,6 +53,7 @@ arbeidsområde har sine egne. Passord fra Chrome, Edge, Firefox og andre hentes 
 
 Utvidelser installeres fra [Chrome Nettmarked](https://chromewebstore.google.com). Nattugle sjekker signaturen, viser hva
 utvidelsen får tilgang til, og spør før den installeres. Den er på i alle arbeidsområder, med egne data i hvert av dem.
+Siden «Utvidelser» og velkomstsiden foreslår noen mange bruker, blant dem SponsorBlock.
 Nye versjoner hentes av seg selv, og Google får da vite hvilke utvidelser du har.
 
 ## Standardnettleser
@@ -80,7 +81,6 @@ andre programmer i Nattugle. HTML-filer på PC-en kan også åpnes, enten derfra
 - PC-en blir vanskeligere å kjenne igjen: lerret, lyd, skjermkort og maskinvare gir litt andre svar på hvert nettsted.
   Kan settes til strengt, eller slås av for ett nettsted i skjoldmenyen.
 - Ordbøkene til stavekontrollen følger med, og motoren henter ingenting fra Google.
-- SponsorBlock kan slås på for YouTube. Tjenesten får IP-adressen din og fire tegn av en kontrollsum, ikke hvilken video du ser.
 
 ## Slik stoppes svindel
 

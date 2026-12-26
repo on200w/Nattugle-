@@ -58,7 +58,6 @@ function serve(q, r) {
   if (/^laas/.test(url.hostname)) return q.headers.authorization === `Basic ${Buffer.from('ugle:natt').toString('base64')}` ? r.writeHead(200, { 'Content-Type': 'text/html' }).end('inne') : r.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Lager"', 'Content-Type': 'text/html' }).end('nektet');
   if (url.pathname === '/app.js') return r.writeHead(200, { 'Content-Type': 'text/javascript' }).end('window.ran=(window.ran||0)+1');
   if (key === 'ukjent.com/bilde') return r.writeHead(200, { 'Set-Cookie': 'spor=1; Secure; SameSite=None', 'Content-Type': 'image/gif' }).end();
-  if (key.startsWith('sponsor.ajay.app/')) return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify([{ videoID: 'dQw4w9WgXcQ', segments: [{ segment: [10, 30], votes: 5, actionType: 'skip' }, { segment: [80, 88], votes: 1, actionType: 'skip' }, { segment: [84, 90], votes: 1, actionType: 'skip' }, { segment: [50, 60], votes: -5, actionType: 'skip' }] }]));
   if (key.endsWith('/fil')) return r.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${url.searchParams.get('navn')}"` }).end('innhold');
   const body = PAGES[key] ?? PAGES[url.hostname + '/'];
   if (!body) return r.writeHead(404).end();
@@ -165,22 +164,6 @@ check('vernet virker på sider med streng CSP', (await page('navigator.globalPri
 await visit('www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 const yt = await page('({a:window.ytInitialPlayerResponse,b:window.parsed})');
 check('YouTube: annonser fjernet, video beholdt', !yt.a?.adPlacements && !yt.b?.adPlacements && (yt.a?.videoDetails || yt.b?.videoDetails)?.title === 'v', yt);
-const api = await until(() => seen.find((x) => x.key.startsWith('sponsor.ajay.app/')));
-check('SponsorBlock: spør bare med fire tegn', /skipSegments\/[0-9a-f]{4}$/.test(api?.key) && !api.search.includes('dQw4'), api?.key);
-await page(`(()=>{const p=document.createElement('div');p.id='movie_player';p.style.cssText='position:relative;width:400px;height:200px';const v=document.createElement('video'),b=document.createElement('div');b.className='ytp-progress-bar';b.style.cssText='position:absolute;left:0;bottom:0;width:400px;height:6px;background:#888';let at=0;Object.defineProperty(v,'duration',{value:100});Object.defineProperty(v,'currentTime',{get:()=>at,set:(x)=>{at=x}});p.seekTo=(x)=>{v.currentTime=x;v.dispatchEvent(new Event('seeking'))};p.append(v,b);document.body.append(p);window.v=v})()`);
-const marks = () => page(`[...document.querySelectorAll('.ytp-progress-bar i')].map((i)=>[i.offsetLeft,i.offsetWidth,getComputedStyle(i).backgroundColor,i.className].join())`);
-const yellow = 'rgb(255, 201, 60)';
-check('SponsorBlock: delene vises i gult på tidslinjen', await until(async () => (await marks()).join('|') === `40,80,${yellow},|320,40,${yellow},`), await marks());
-check('SponsorBlock: hopper over delen', (await page("v.currentTime=12;v.dispatchEvent(new Event('timeupdate'));v.currentTime")) === 30);
-await shot('sponsor');
-await page("[...document.querySelectorAll('button')].find((b)=>b.textContent==='Angre').click()");
-check('SponsorBlock: angre går tilbake og demper merket', (await page("v.dispatchEvent(new Event('timeupdate'));v.currentTime")) === 10 && (await marks())[0].endsWith(',av'), await marks());
-check('SponsorBlock: spoler brukeren selv inn i en del, vises den', (await page("v.currentTime=85;v.dispatchEvent(new Event('seeking'));v.dispatchEvent(new Event('timeupdate'));v.currentTime")) === 85);
-check('SponsorBlock: hopper igjen når delen nås på vanlig måte', (await page("v.currentTime=70;v.dispatchEvent(new Event('seeking'));v.dispatchEvent(new Event('timeupdate'));v.currentTime=80.1;v.dispatchEvent(new Event('timeupdate'));v.currentTime")) === 90);
-await page("document.querySelector('#movie_player').classList.add('ad-showing')");
-check('SponsorBlock: ingen merker på tidslinjen til en annonse', await until(async () => !(await marks()).length));
-await page("document.querySelector('#movie_player').classList.remove('ad-showing');document.querySelector('.ytp-progress-bar').replaceChildren()");
-check('SponsorBlock: merkene kommer tilbake', await until(async () => (await marks()).length === 2));
 
 // Svindel og https
 await main((n) => n.go('vipps-betaling.com'));
@@ -409,7 +392,7 @@ for (const [i, name] of ['vern', 'utvidelser', 'utseende', 'omrader', 'standard'
   check('vern og søk velges på velkomstsiden', await until(() => main((x) => x.settings().check_downloads === false && x.settings().search === 1)));
   await main((x) => { x.op('set', { key: 'check_downloads', value: true }); x.op('set', { key: 'search', value: 0 }); });
 }
-if (name === 'utvidelser') check('anbefalte utvidelser på velkomstsiden', (await page('[...document.querySelectorAll("#exts b")].map((b) => b.textContent).join()')) === 'SponsorBlock,Dark Reader,Bitwarden' && (await page('document.querySelectorAll("#exts button:not(:disabled)").length')) === 3);
+if (name === 'utvidelser') check('anbefalte utvidelser på velkomstsiden', (await page('[...document.querySelectorAll("#exts b")].map((b) => b.textContent).join()')) === 'SponsorBlock,Return YouTube Dislike,Dark Reader,Bitwarden' && (await page('document.querySelectorAll("#exts button:not(:disabled)").length')) === 3);
 if (name === 'standard') {
   await main((_, __, e) => { globalThis.opened = []; globalThis.standard = '/annen'; e.app.getApplicationInfoForProtocol = async () => ({ path: globalThis.standard }); e.shell.openExternal = async (u) => { globalThis.opened.push(u); }; });
   await page('send({ t: "standard" })');

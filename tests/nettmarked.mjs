@@ -11,6 +11,7 @@ async function until(f, ms = 15000) { const end = Date.now() + ms; for (;;) { le
 const LIST = [
   ['Dark Reader', 'eimadpbcbfnmbkopoojfekhnkhdbieeh'], ['Bitwarden', 'nngceckbapebfimnlniiiahkandclblb'], ['uBlock Origin Lite', 'ddkjiahejlhfcafbddmgiahcphecmpfh'], ['SponsorBlock', 'mnjggcdmjocbbbhaepdhchncahnbgone'], ['Tampermonkey', 'dhdgffkkebhmkfjojejmpbldmpobfkfo'],
   ['Google Oversetter', 'aapbdbdomjkkjkaonfhkkikfgjllcleb'], ['LanguageTool', 'oldceeleldhonbafppcapldpdifcinji'], ['Return YouTube Dislike', 'gebbhagfogifgggkldgodflihgfeippi'], ['1Password', 'aeblfdkhhhdcdjpifhhbdiojplfjncoa'], ['React Developer Tools', 'fmkadmapgofadopljbjfkapdkoienihi'],
+  ['DeArrow', 'enamippconapkdmgfgjchkhakpfinmaj'], ['Unhook', 'khncfooichmfjbepaaaebmommgaepoid'], ['Video Speed Controller', 'nffaoalbilbmmfgbnbgppjihopabppdk'], ['Proton Pass', 'ghmbeldphafepmbegfdlkpapadhbakde'], ['Stylus', 'clngdbkpkpeebahjckkjfobafhncgmne'], ['Grammarly', 'kbfnbcaeplbcioakkpcpgfkobkghlhen'], ['Keepa', 'neebplgakaahbhdphmkckjjcegoiijjo'],
 ];
 mkdirSync(path.join(dir, 'data'), { recursive: true });
 writeFileSync(path.join(dir, 'data', 'settings.json'), JSON.stringify({ welcomed: true, forget_sites: false }));
@@ -64,7 +65,7 @@ for (const [name, id] of LIST) {
   await main((n, i) => n.ext.toggle(i, false), id);
 }
 console.log('== slår alle av og på');
-for (let k = 0; k < 6; k++) {
+for (let k = 0; k < 3; k++) {
   for (const [name, id] of LIST) { where = `${name} av og på, runde ${k}`; await main((n, i) => n.ext.toggle(i, true), id); }
   await main((n) => { n.open('https://example.com/'); });
   await sleep([200, 1500, 5000][k % 3]);

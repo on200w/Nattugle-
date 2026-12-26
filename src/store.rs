@@ -64,7 +64,6 @@ pub struct Settings {
     /// Vern mot gjenkjenning: 0 av, 1 vanlig, 2 strengt
     pub fingerprint: u8,
     pub fingerprint_off: BTreeSet<String>,
-    pub sponsorblock: bool,
 
     // Minne
     /// Minutter før en ubrukt fane lukkes ned og frigjør minnet. 0 = aldri.
@@ -129,7 +128,6 @@ impl Default for Settings {
             save_passwords: true,
             fingerprint: 1,
             fingerprint_off: BTreeSet::new(),
-            sponsorblock: false,
             sleep_minutes: 15,
             memory_limit: 1500,
             keys: BTreeMap::new(),

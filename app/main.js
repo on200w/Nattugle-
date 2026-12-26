@@ -468,13 +468,11 @@ function key(e, i, t) {
 
 // ---- meldinger fra sidene og grensesnittet ----
 
-/** Er denne utvidelsen på, hopper Nattugle ikke selv, så ikke to styrer samme video. */
-const SPONSORBLOCK = 'mnjggcdmjocbbbhaepdhchncahnbgone';
 ipcMain.on('script', (e, url) => {
   let code = '';
   const room = tabs.find((x) => x.wc === e.sender)?.room;
   // Rammen har ikke fått den nye adressen ennå, så den kommer fra preload.js, som siden ikke når.
-  try { code = op('script', { room, url, own_sponsor: !ext.active(SPONSORBLOCK), top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; } catch (x) { console.error(x); }
+  try { code = op('script', { room, url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; } catch (x) { console.error(x); }
   e.returnValue = code; // sendes med en gang, så den kan bare settes én gang
 });
 
@@ -526,6 +524,7 @@ ipcMain.on('page', (e, m) => {
   if (on('passwords')) passwordPage(t, m);
   if (on('extensions')) {
     if (m.t === 'ext-on') ext.toggle(m.id, !!m.on).then(tell);
+    if (m.t === 'ext-add') ext.install(String(m.id), t.room).then(tell);
     if (m.t === 'ext-pin') ext.pin(m.id, !!m.on);
     if (m.t === 'ext-remove') ext.askRemove(m.id).then(tell);
     if (m.t === 'ext-options') ext.openOptions(m.id);

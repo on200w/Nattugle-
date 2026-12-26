@@ -118,7 +118,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 "welcome",
                 theme,
                 &include_str!("welcome.html").replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
-                &[&data(serde_json::json!({"settings": st.settings, "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), include_str!("standard.js"), include_str!("welcome.js")].concat(),
+                &[&data(serde_json::json!({"settings": st.settings, "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), include_str!("standard.js"), include_str!("anbefalt.js"), include_str!("welcome.js")].concat(),
             )
         }
         "rooms" => page(
@@ -137,7 +137,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             &[&data(serde_json::json!({"marks": st.marks().collect::<Vec<_>>()})), include_str!("bookmarks.js")].concat(),
         ),
         "passwords" => page("Passord", "bookmarks", theme, include_str!("passwords.html"), include_str!("passwords.js")),
-        "extensions" => page("Utvidelser", "extensions", theme, include_str!("extensions.html"), include_str!("extensions.js")),
+        "extensions" => page("Utvidelser", "extensions", theme, include_str!("extensions.html"), &[include_str!("anbefalt.js"), include_str!("extensions.js")].concat()),
         "warning" => {
             let target = decode(query);
             let h = host(&target);

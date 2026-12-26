@@ -25,7 +25,6 @@ pub struct Extras {
     pub reject_cookies: bool,
     /// 0 av, 1 vanlig, 2 strengt
     pub fingerprint: u8,
-    pub sponsor: bool,
     pub seed: u32,
 }
 
@@ -151,9 +150,6 @@ impl Blocker {
         let mut last = String::new();
         if x.reject_cookies {
             last += include_str!("consent.js");
-        }
-        if x.sponsor && (host == "youtube.com" || host.ends_with(".youtube.com")) {
-            last += include_str!("sponsor.js");
         }
         format!(
             "(()=>{{const port=window[{key}];delete window[{key}];if(location.hostname!=={host})return;\n{first}{core}\n({{css:{css},proc:{proc},generic:{generic},gpc:{gpc}}},port);\n(()=>{{{script}\n}})();\n{last}\n}})();",

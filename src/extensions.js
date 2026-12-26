@@ -4,6 +4,7 @@ $('find').onclick = () => send({ t: 'ext-find' });
 $('update').onclick = () => send({ t: 'ext-update' });
 nattugle.on((m) => {
   if (m.t !== 'extensions') return;
+  popular($('popular'), m.list.map((x) => x.id));
   $('none').hidden = m.list.length > 0;
   $('update').hidden = !m.list.length;
   $('list').replaceChildren(...m.list.map((x) => {
