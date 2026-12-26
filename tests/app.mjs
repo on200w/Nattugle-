@@ -487,8 +487,9 @@ check('faner på siden er standard', await ui('document.body.classList.contains(
 await shot('forste-start');
 await page('document.querySelector(".done").click()');
 check('hopp over går til startsiden', await until(async () => (await url()) === 'nattugle://app/start'));
-await main((x) => { setTimeout(() => x.state().win.close(), 50); });
-await sleep(3000);
+const ended = new Promise((ok) => app.process().once('exit', () => ok(true)));
+await ui('setTimeout(()=>document.querySelector("#shut").click(),50),1');
+check('lukkeknappen lukker nettleseren', await Promise.race([ended, sleep(6000)]));
 app = await start(path.join(dir, 'ny'));
 check('velkomsten vises bare én gang', await until(async () => (await url()) === 'nattugle://app/start') && (await state()).tabs.length === 1);
 await app.close().catch(() => {});

@@ -89,7 +89,7 @@ function push() {
     if (!ui || ui.webContents.isDestroyed()) return;
     const s = store.settings, t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
     ui.webContents.send('ui', {
-      t: 'state', css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
+      t: 'state', max: win.isMaximized(), front: win.isFocused(), css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
       // Et område uten egen farge bruker uthevingsfargen, ikke fargen til området som vises.
       rooms: s.rooms.map((r) => ({ ...r, color: r.color || op('theme', { dark: dark(), room: r.id }).accent })), room: store.room,
       tabs: tabsIn().map((x) => ({ id: x.id, label: x.label, icon: x.pinned ? x.homeIcon : x.icon, letter: x.letter, awake: !!x.wc, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
@@ -179,7 +179,6 @@ function applyTheme() {
   nativeTheme.themeSource = s.mode === 'light' || s.mode === 'dark' ? s.mode : 'system';
   const t = theme();
   win.setBackgroundColor(s.frame ? t.strip : t.bar);
-  try { win.setTitleBarOverlay({ color: s.side_tabs && !s.frame ? t.bar : t.strip, symbolColor: t.text, height: [34, 40, 46][s.density] }); } catch {}
   for (const x of tabs) x.paint();
   tellPages();
   push();
@@ -624,6 +623,7 @@ ipcMain.on('ui', (e, m) => {
     mark: () => { const b = op('marks')[m.i]; if (b) { if (m.new) open(b.url, { background: true }); else go(b.url); } },
     find: () => { const wc = current()?.wc; if (!m.text) return wc?.stopFindInPage('clearSelection'); wc?.findInPage(m.text, { forward: !m.back, findNext: !m.next }); },
     note: () => { const a = m.go ? note?.act : m.other && note?.act2; note = null; push(); if (a) (typeof a === 'function' ? a() : a === 'restart' ? (update.restart(), quit()) : act(a)); },
+    win: () => { if (!m.typing) current()?.wc?.focus(); if (m.act === 'min') win.minimize(); else if (m.act === 'max') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); } else win.close(); },
     auth: () => t?.answer(m.user, m.password),
     'menu-pick': () => hideMenu(m.n),
     'menu-close': () => {
@@ -668,7 +668,7 @@ function createWindow() {
   const w = store.settings.window, area = w && screen.getDisplayMatching({ x: w[0], y: w[1], width: w[2] - w[0], height: w[3] - w[1] }).workArea;
   // En skjerm kan være koblet fra siden sist.
   const seen = w && w[2] - w[0] > 300 && w[0] < area.x + area.width - 80 && w[2] > area.x + 80 && w[1] >= area.y - 20 && w[1] < area.y + area.height - 80;
-  win = new BaseWindow({ ...(seen ? { x: w[0], y: w[1], width: w[2] - w[0], height: w[3] - w[1] } : { width: 1280, height: 860 }), minWidth: 420, minHeight: 320, show: false, title: 'Nattugle', icon: path.join(__dirname, 'nattugle.ico'), titleBarStyle: 'hidden', titleBarOverlay: { height: 40 } });
+  win = new BaseWindow({ ...(seen ? { x: w[0], y: w[1], width: w[2] - w[0], height: w[3] - w[1] } : { width: 1280, height: 860 }), minWidth: 420, minHeight: 320, show: false, title: 'Nattugle', icon: path.join(__dirname, 'nattugle.ico'), titleBarStyle: 'hidden' });
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui-preload.js'), sandbox: true, contextIsolation: true, transparent: true } });
   ui.setBackgroundColor('#00000000');
   win.contentView.addChildView(ui);
@@ -679,7 +679,9 @@ function createWindow() {
   ui.webContents.on('context-menu', (_, p) => { if (p.isEditable) menus.field(p); });
   if (seen && w[4]) win.maximize();
   win.on('resize', () => { hideMenu(); layout(); });
-  win.on('blur', () => hideMenu());
+  win.on('blur', () => { hideMenu(); push(); });
+  for (const n of ['maximize', 'unmaximize', 'restore', 'focus']) win.on(n, push);
+  for (const n of ['minimize', 'restore']) win.on(n, () => ui.webContents.send('ui', { t: 'cool' }));
   for (const n of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(n, saveWindow);
   win.on('leave-full-screen', () => { if (full) { full = pageFull = false; showActive(); } });
   win.on('focus', () => { tellStandard(); if (!ui.webContents.isFocused()) current()?.wc?.focus(); });

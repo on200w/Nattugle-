@@ -315,6 +315,24 @@ $('#grip').onpointerdown = (e) => {
   g.onpointerup = g.onpointercancel = () => { g.onpointermove = null; send('width', { value: w }); };
 };
 
+// ---- vindusknapper ----
+
+const SIGNS = { min: '<path d="M0 5.5h10"/>', max: '<path d="M.5.5h9v9h-9Z"/>', restore: '<path d="M.5 2.5h7v7h-7ZM2.5 2.5v-2h7v7h-2"/>', shut: '<path d="m0 0 10 10M10 0 0 10"/>' };
+const wins = [...document.querySelectorAll('#wins button')], cool = () => wins.forEach((b) => b.classList.remove('hot'));
+function winSign(b, name) {
+  if (b.dataset.sign === name) return;
+  b.dataset.sign = name;
+  b.innerHTML = `<svg viewBox="0 0 10 10" aria-hidden="true">${SIGNS[name]}</svg>`;
+}
+for (const b of wins) {
+  winSign(b, b.id);
+  b.onpointerenter = b.onpointermove = () => { if (!b.classList.contains('hot')) { cool(); b.classList.add('hot'); } };
+  b.onpointerleave = cool;
+  b.onpointerdown = () => Menus.close(true);
+  b.onmousedown = (e) => e.preventDefault(); // skriver brukeren i adressefeltet, skal det beholde fokus
+  b.onclick = () => { cool(); send('win', { act: b.id, typing: document.activeElement !== document.body }); };
+}
+
 // ---- fra nettleseren ----
 
 window.app.on((m) => {
@@ -322,6 +340,7 @@ window.app.on((m) => {
   if (m.t === 'find') { $('#find').hidden = false; needle.focus(); needle.select(); }
   if (m.t === 'found') $('#hits').textContent = m.of ? `${m.at} av ${m.of}` : needle.value ? 'Ingen treff' : '';
   if (m.t === 'left') input.blur();
+  if (m.t === 'cool') cool();
   if (m.t === 'menu') { if (m.items) Menus.open(m); else Menus.close(); }
   if (m.t === 'menukey') Menus.key(m.key);
   if (m.t === 'switched') { if (!$('#find').hidden) closeFind(); input.blur(); }
@@ -329,7 +348,11 @@ window.app.on((m) => {
   S = m;
   const b = document.body;
   document.documentElement.style.cssText = m.css;
-  b.className = `d${m.set.density}${m.set.side ? ' side' : ''}${m.set.frame ? ' frame' : ''}${m.full ? ' full' : ''}`;
+  b.className = `d${m.set.density}${m.set.side ? ' side' : ''}${m.set.frame ? ' frame' : ''}${m.full ? ' full' : ''}${m.front ? '' : ' away'}`;
+  const big = $('#max');
+  winSign(big, m.max ? 'restore' : 'max');
+  big.title = m.max ? 'Gjenopprett' : 'Maksimer';
+  big.setAttribute('aria-label', big.title);
   b.style.setProperty('--side', m.set.side_width + 'px');
   b.style.setProperty('--tab', m.set.tab_width + 'px');
   $('#grip').hidden = !m.set.side;

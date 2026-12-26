@@ -168,6 +168,15 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 #auth button{padding:8px 16px;border-radius:9px;background:var(--field)}
 #auth button.go{background:var(--accent);color:var(--on)}
 
+/* Vindusknappene. `hot` settes av ui.js, for :hover blir hengende når vinduet minimeres. De ligger over menyene. */
+#wins{position:fixed;top:0;right:0;z-index:4;display:flex;height:var(--h);-webkit-app-region:no-drag}
+#wins button{display:grid;place-items:center;width:calc(var(--controls)/3);height:100%}
+#wins svg{width:10px;height:10px;stroke-width:1;stroke-linecap:butt;stroke-linejoin:miter;overflow:visible}
+#wins .hot{background:var(--line)}
+#wins .hot:active{opacity:.75}
+#wins #shut.hot{background:#c42b1c;color:#fff}
+.away #wins button:not(.hot){color:var(--dim)}
+
 /* Menyene ligger over hele vinduet, så et klikk utenfor lukker dem. */
 #menus{position:fixed;inset:0;z-index:3}
 .menuopen #strip,.menuopen #bar{-webkit-app-region:no-drag}
