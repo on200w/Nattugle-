@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  id-token: write # beviset på hvor filen er bygget
+  attestations: write
 concurrency: utgivelse
 jobs:
   utgivelse:
@@ -27,7 +29,12 @@ jobs:
           node tests/installert.mjs
           node tests/oppdatering.mjs
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: cd dist && sha256sum Nattugle-Chromium-installer.exe | tee SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v2
+        with: { subject-path: dist/Nattugle-Chromium-installer.exe }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           v=$(node -p "require('./app/package.json').version")
-          gh release create "v$v" dist/*installer.exe dist/*.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Nattugle $v" --notes "Installerte versjoner oppdaterer seg selv. Nye brukere laster ned Nattugle-Chromium-installer.exe."
+          sha=$(cut -d' ' -f1 dist/SHA256SUMS.txt)
+          printf 'Last ned `Nattugle-Chromium-installer.exe`. Installerte versjoner oppdaterer seg selv.\n\nSHA-256: `%s`\n\nFilen er ikke signert, så Windows advarer. Slik kontrollerer du den: https://on200w.github.io/Nattugle-/#kontroll\n' "$sha" > tekst.md
+          gh release create "v$v" dist/Nattugle-Chromium-installer.exe dist/Nattugle-Chromium-installer.exe.blockmap dist/latest.yml dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Nattugle $v" --notes-file tekst.md

@@ -1,9 +1,7 @@
-# Holder motoren fersk: ser hver dag etter en ny Electron, tester den på Windows og gir ut en ny Nattugle hvis alt består.
-# Kjører bare fra hovedgrenen.
+# Holder motoren fersk: ser etter en ny Electron, tester den på Windows og gir ut en ny Nattugle hvis alt består.
+# Starter bare når eieren trykker «Run workflow» på hovedgrenen.
 name: Oppdater motoren
 on:
-  schedule:
-    - cron: '20 4 * * *'
   workflow_dispatch:
 permissions:
   contents: write
