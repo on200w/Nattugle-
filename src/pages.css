@@ -144,6 +144,9 @@ input[type=checkbox]{appearance:none;flex:none;width:40px;height:22px;margin:0;b
 input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--dim);transition:left .12s}
 input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
 input[type=checkbox]:checked::after{left:21px;background:var(--on)}
+/* På velkomstsiden er det plass til flere i bredden, og Neste skal alltid synes. */
+.welcome .presets{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+.welcome .foot{position:sticky;bottom:0;margin-bottom:0;padding:14px 0;background:var(--bg)}
 input[type=checkbox]:disabled{opacity:.4;cursor:default}
 input[type=color]{width:46px;height:34px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer}
 .presets{display:grid;grid-template-columns:repeat(4,auto);gap:4px}
