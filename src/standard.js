@@ -1,0 +1,13 @@
+/** Viser om Nattugle er standardnettleseren, og knappen for å velge den. */
+function standard(state) {
+  const text = {
+    ja: ['Nattugle er standardnettleseren', 'Lenker fra andre programmer åpnes her.'],
+    nei: ['Gjør Nattugle til standardnettleser', 'Windows åpner innstillingene sine. Trykk på knappen for å angi Nattugle som standard øverst der. I Windows 10 velger du Nattugle under Nettleser.'],
+    ukjent: ['Gjør Nattugle til standardnettleser', 'Dette virker bare i den installerte utgaven.'],
+  }[state];
+  const row = el('div', { className: 'row' }, el('div', {}, el('b', { textContent: text[0] }), el('small', { textContent: text[1] })));
+  if (state === 'nei') row.append(el('button', { textContent: 'Velg som standard', onclick: () => send({ t: 'choose-standard' }) }));
+  const box = document.getElementById('standard');
+  box.setAttribute('role', 'status');
+  box.replaceChildren(row);
+}

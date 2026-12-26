@@ -65,6 +65,11 @@ const set = (key, value) => { S[key] = value; send({ t: 'set', key, value }); dr
 $$('[data-seg]').forEach((g) => $$('button', g).forEach((b) => (b.onclick = () => set(g.dataset.seg, typeof S[g.dataset.seg] === 'boolean' ? b.value === 'true' : b.value))));
 $('#presets').append(...presetButtons((base, accent) => { set('base', base); set('accent', accent); }));
 
+// Vern og søk
+$$('[data-bool]').forEach((i) => (i.onchange = () => set(i.dataset.bool, i.checked)));
+$('#search').append(...DATA.search.map((n, i) => el('option', { value: i, textContent: n })), ...(S.search === DATA.search.length ? [el('option', { value: S.search, textContent: 'Egen' })] : []));
+$('#search').onchange = (e) => set('search', +e.target.value);
+
 // Arbeidsområder
 const addRoom = (name) => send({ t: 'room-add', name, color: freeColor(S.rooms) });
 $('#add').onsubmit = (e) => { e.preventDefault(); const n = $('#fresh').value.trim(); if (n) addRoom(n); $('#fresh').value = ''; };
@@ -82,6 +87,8 @@ function tips() {
 }
 
 function draw() {
+  $$('[data-bool]').forEach((i) => (i.checked = S[i.dataset.bool]));
+  $('#search').value = S.search;
   $$('[data-seg]').forEach((g) => $$('button', g).forEach((b) => b.setAttribute('aria-pressed', String(S[g.dataset.seg]) === b.value)));
   $$('.preset').forEach((b) => b.setAttribute('aria-pressed', b.dataset.base === S.base && b.dataset.accent === S.accent));
   $('#rooms').replaceChildren(...S.rooms.map((r) => {
@@ -97,10 +104,12 @@ function draw() {
 }
 nattugle.on((m) => {
   if (m.t === 'state') { S = m.settings; draw(); }
+  if (m.t === 'standard') standard(m.state);
   if (m.t === 'sources') sources(m.list);
   if (m.t === 'imported') imported(m);
 });
 send({ t: 'sources' });
+send({ t: 'standard' });
 draw();
 const from = steps.findIndex((s) => '#' + s.dataset.step === location.hash);
 show(Math.max(0, from), false);

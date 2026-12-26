@@ -51,6 +51,7 @@ a.button.plain:hover{background:var(--line)}
 .welcome h1{font-size:32px;line-height:1.2;margin-bottom:12px;outline:0}
 .welcome section{padding:0}
 .welcome .logo svg{width:88px;height:88px;margin-bottom:26px}
+.welcome section>.row:last-child,.welcome #standard .row{border:0}
 .lead{font-size:17px;margin-bottom:26px;max-width:56ch}
 .welcome .acts button{padding:10px 22px}
 .foot{border-top:1px solid var(--line);padding-top:20px;justify-content:space-between}

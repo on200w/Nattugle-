@@ -42,6 +42,11 @@ bruker ikke minne før du åpner den igjen.
 Velkomstsiden henter bokmerker, med mapper, fra Chrome, Edge, Brave, Vivaldi, Opera, Firefox, Zen og LibreWolf, eller fra
 en HTML-fil. De leses rett fra PC-en, og ingenting sendes ut. Passord og historikk hentes ikke.
 
+## Standardnettleser
+
+Velkomstsiden og innstillingene har en knapp som åpner riktig sted i Windows, der du selv gjør valget. Da åpnes lenker fra
+andre programmer i Nattugle. HTML-filer på PC-en kan også åpnes, enten derfra eller ved å skrive plasseringen i adressefeltet.
+
 ## Slik holdes minnebruken nede
 
 - Filtermotoren er Rust i WebAssembly og bruker rundt 30 MB, uansett hvor mange faner som er åpne.

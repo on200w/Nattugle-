@@ -47,6 +47,7 @@ const PLAIN_ONLY = 'www.usikker.example';
 function serve(q, r) {
   const url = new URL(q.url, 'http://' + q.headers.host), key = url.hostname + url.pathname;
   seen.push({ key, search: url.search, headers: q.headers, method: q.method, tls: !!q.socket.encrypted });
+  if (/^laas/.test(url.hostname)) return q.headers.authorization === `Basic ${Buffer.from('ugle:natt').toString('base64')}` ? r.writeHead(200, { 'Content-Type': 'text/html' }).end('inne') : r.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Lager"', 'Content-Type': 'text/html' }).end('nektet');
   if (url.pathname === '/app.js') return r.writeHead(200, { 'Content-Type': 'text/javascript' }).end('window.ran=(window.ran||0)+1');
   if (key === 'ukjent.com/bilde') return r.writeHead(200, { 'Set-Cookie': 'spor=1; Secure; SameSite=None', 'Content-Type': 'image/gif' }).end();
   if (key.startsWith('sponsor.ajay.app/')) return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end('[]');
@@ -362,7 +363,21 @@ check('bokmerker hentes', await until(async () => (await page('[...document.quer
 await shot('velkommen-import');
 const got = await main((x) => x.op('marks').map((m) => `${m.folder || ''}:${m.title}`).join());
 check('mappene følger med', got === ':Avisen,:Butikk,Mat-drikke:Kake,Andre bokmerker:Gammel,Dyr:Rev', got);
-for (const [i, name] of ['utseende', 'omrader', 'ferdig'].entries()) { await page(`document.querySelector(".foot .next").click()`); await shot(`velkommen-${name}`); if (i === 1) { await page('document.querySelector("#ideas button").click()'); check('område fra velkomstsiden', await until(async () => (await main((x) => x.settings().rooms.length)) === 3)); } }
+for (const [i, name] of ['vern', 'utseende', 'omrader', 'standard', 'ferdig'].entries()) { await page(`document.querySelector(".foot .next").click()`); await shot(`velkommen-${name}`); if (name === 'vern') {
+  await page('document.querySelector("[data-bool=sponsorblock]").click(); document.querySelector("#search").value = 1; document.querySelector("#search").dispatchEvent(new Event("change"))');
+  check('vern og søk velges på velkomstsiden', await until(() => main((x) => x.settings().sponsorblock === false && x.settings().search === 1)));
+  await main((x) => { x.op('set', { key: 'sponsorblock', value: true }); x.op('set', { key: 'search', value: 0 }); });
+}
+if (name === 'standard') {
+  await main((_, __, e) => { globalThis.opened = []; globalThis.standard = '/annen'; e.app.getApplicationInfoForProtocol = async () => ({ path: globalThis.standard }); e.shell.openExternal = async (u) => { globalThis.opened.push(u); }; });
+  await page('send({ t: "standard" })');
+  await until(() => page('!!document.querySelector("#standard button")'));
+  await page('document.querySelector("#standard button").click()');
+  check('valget av standardnettleser åpner Windows', await until(async () => (await main(() => globalThis.opened.join())) === 'ms-settings:defaultapps?registeredAppUser=Nattugle'));
+  await main((x) => { globalThis.standard = process.execPath; x.state().win.emit('focus'); });
+  check('siden ser at Nattugle er valgt', await until(async () => (await page('document.querySelector("#standard").textContent')).startsWith('Nattugle er standardnettleseren')));
+}
+if (name === 'omrader') { await page('document.querySelector("#ideas button").click()'); check('område fra velkomstsiden', await until(async () => (await main((x) => x.settings().rooms.length)) === 3)); } }
 await page('document.querySelector("[data-step=ferdig] .done").click()');
 check('velkomsten avsluttes på startsiden', await until(async () => (await url()) === 'nattugle://app/start' && (await main((x) => x.settings().welcomed))));
 await shot('start-mapper');
@@ -422,6 +437,30 @@ await pickItem('Klipp ut');
 check('menyvalg virker i feltet på siden', await until(async () => (await page('felt.value')) === ''), await page('[felt.value, blurs]'));
 await main((x) => x.act('nextroom'));
 check('hurtigtasten bytter', (await main((x) => x.room())) === jobb);
+
+// Nettsteder som ber nettleseren om passord
+await main((x) => x.go('https://laas.test/'));
+check('innloggingsvinduet vises', await until(() => ui('!document.querySelector("#auth").hidden')) && (await ui('document.querySelector("#authtext").textContent')).startsWith('laas.test ber'));
+await shot('innlogging');
+await ui('document.querySelector("#authuser").value = "ugle"; document.querySelector("#authpass").value = "feil"; document.querySelector("#auth form").requestSubmit()');
+check('feil passord gir et nytt spørsmål', await until(() => ui('!document.querySelector("#auth").hidden && !document.querySelector("#authpass").value')));
+await ui('document.querySelector("#authuser").value = "ugle"; document.querySelector("#authpass").value = "natt"; document.querySelector("#auth form").requestSubmit()');
+check('riktig passord slipper inn', await until(async () => (await page('document.body.textContent')).includes('inne')) && (await ui('document.querySelector("#auth").hidden')));
+await visit('https://andre.test/');
+const quiet = page(`new Promise((r) => { const i = new Image(); i.onerror = () => r('stoppet'); i.src = 'https://laas2.test/'; })`);
+check('et bilde fra et annet nettsted får ikke be om passord', (await quiet) === 'stoppet' && (await ui('document.querySelector("#auth").hidden')));
+await main((x) => x.go('https://laas2.test/'));
+await until(() => ui('!document.querySelector("#auth").hidden'));
+await ui('document.querySelector("#authno").click()');
+check('innlogging kan avbrytes', await until(() => ui('document.querySelector("#auth").hidden')));
+
+// Filer på PC-en
+const local = path.join(dir, 'en side.html');
+writeFileSync(local, '<title>Lokal</title>lokal side');
+await main((x, f) => x.go(f), local);
+check('en HTML-fil på PC-en åpnes', await until(async () => (await url()).startsWith('file:///') && (await page('document.body.textContent')).includes('lokal side')), await url());
+await main((_, f, e) => { e.app.emit('second-instance', {}, ['nattugle', '--', f, 'https://andre.test/?fra=program', '//tjener/mappe/x.html', '--ondt'], '/'); }, local);
+check('lenker og filer fra andre programmer åpnes', await until(async () => { const t = (await state()).tabs.map((x) => x.url); return t.filter((u) => u.startsWith('file:')).length === 2 && t.includes('https://andre.test/?fra=program') && !t.some((u) => u.includes('tjener')); }), (await state()).tabs.map((t) => t.url));
 
 if (process.env.MEMORY) for (const m of await main((_, __, e) => e.app.getAppMetrics().map((p) => [p.type, p.name || '', Math.round(p.memory.workingSetSize / 1024)]))) console.log(...m, 'MB');
 

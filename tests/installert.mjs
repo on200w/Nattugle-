@@ -22,6 +22,11 @@ must('står i listen over installerte apper', apps.some((x) => x.startsWith(`${n
 const meta = JSON.parse(readFileSync('app/package.json', 'utf8'));
 const dir = [meta.name, name].map((d) => path.join(process.env.LOCALAPPDATA, 'Programs', d)).find(existsSync); // 0.2 ligger i «Nattugle»
 must('installert for brukeren alene', !!dir);
+const reg = (key, value) => { try { return execFileSync('reg', ['query', `HKCU\\Software\\${key}`, ...(value === undefined ? ['/ve'] : ['/v', value])], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().split('REG_SZ')[1]?.trim(); } catch { return undefined; } };
+const caps = reg('RegisteredApplications', 'Nattugle');
+must('meldt til Windows som nettleser', caps === 'Software\\Clients\\StartMenuInternet\\Nattugle\\Capabilities' && reg(`${caps.slice(9)}\\URLAssociations`, 'https') === 'NattugleURL' && reg(`${caps.slice(9)}\\FileAssociations`, '.html') === 'NattugleHTML');
+const command = reg('Classes\\NattugleURL\\shell\\open\\command');
+must(`lenker åpnes med programmet (${command})`, command === `"${path.join(dir, name + '.exe')}" -- "%1"`);
 const data = mkdtempSync(path.join(tmpdir(), 'nattugle-'));
 const p = spawn(path.join(dir, name + '.exe'), [], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore' });
 let code = null;
@@ -33,10 +38,14 @@ if (existsSync(path.join(data, 'feil.log'))) console.log(readFileSync(path.join(
 must('programmet kjører', code === null);
 must('filtrene er bygget', existsSync(built));
 if (process.env.SHOTS) screenshot(path.join(process.env.SHOTS, 'installert.png'));
+// Som når Windows åpner en lenke mens nettleseren kjører
+execFileSync(path.join(dir, name + '.exe'), ['--', 'https://example.com/?fra=windows'], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore', timeout: 30e3 });
+await sleep(4000);
 const fonster = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${p.pid}).MainWindowTitle; (Get-Process -Id ${p.pid}).CloseMainWindow()`]).toString();
 for (let i = 0; i < 40 && code === null; i++) await sleep(250);
 must(`lukkes pent (${fonster.trim().replace(/\s+/g, ' ')})`, code === 0);
 must('økten er lagret', existsSync(path.join(data, 'session.json')));
+must('lenken fra Windows ble åpnet', readFileSync(path.join(data, 'session.json'), 'utf8').includes('example.com/?fra=windows'));
 
 // 0.2 kan fjernes uten å røre den nye, og den nye kan fjernes og legges inn igjen.
 if (existsSync(path.join(old, 'avinstaller.exe'))) {
@@ -48,5 +57,6 @@ const un = readdirSync(dir).find((f) => /^Uninstall .*\.exe$/.test(f));
 execFileSync(path.join(dir, un), ['/currentuser', '/S']);
 for (let i = 0; i < 120 && (existsSync(path.join(dir, name + '.exe')) || listed().length); i++) await sleep(250);
 must('avinstalleres helt', !existsSync(path.join(dir, name + '.exe')) && !listed().length);
+must('ikke lenger meldt som nettleser', !reg('RegisteredApplications', 'Nattugle') && reg('Classes\\NattugleURL') === undefined && !reg('Classes\\.html\\OpenWithProgids', 'NattugleHTML'));
 execFileSync(setup, ['/S']);
 must('kan legges inn igjen', existsSync(path.join(dir, name + '.exe')));

@@ -12,6 +12,7 @@ const PATHS = {
   check: '<path d="m3.5 8.5 3 3 6-7"/>', right: '<path d="m6 4 4 4-4 4"/>', rooms: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="9" width="4.5" height="4.5" rx="1.2"/>',
   reopen: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.8 3.5 3 6.5l2.8 3"/>', print: '<path d="M4.5 6V2.5h7V6M4.5 11.5h-2V6h11v5.5h-2M4.5 9.5h7v4h-7Z"/>', zoom: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5M7 5.4v3.2M5.4 7h3.2"/>',
   filters: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z"/>', trash: '<path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.6 9h5.8l.6-9"/>', update: '<path d="M8 13V4M4.5 7.5 8 4l3.5 3.5M3 2h10"/>',
+  flag: '<path d="M4 14V2.5h7.5L10 5.5l1.5 3H4"/>',
   folder: '<path d="M2 4.5h4.5L8 6h6v7H2Z"/>', up: '<path d="m4 10 4-4 4 4"/>', down: '<path d="m4 6 4 4 4-4"/>', more: '<path d="m4 4 4 4-4 4M8.5 4l4 4-4 4"/>',
 };
 const icon = (n) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = PATHS[n]; return s; };
@@ -112,6 +113,25 @@ function drawRooms() {
 }
 let wheeled = 0;
 for (const id of ['#rooms', '#dots']) $(id).onwheel = (e) => { if (S.rooms.length > 1 && Date.now() - wheeled > 250) { wheeled = Date.now(); send('act', { act: e.deltaY > 0 ? 'nextroom' : 'prevroom' }); } };
+
+// ---- innlogging som nettstedet ber nettleseren om ----
+
+let authShown = 0;
+function drawAuth() {
+  const a = S.auth, box = $('#auth'), key = a ? `${a.id} ${a.n}` : 0;
+  if (key === authShown) return;
+  authShown = key;
+  box.hidden = !a;
+  $('#authpass').value = $('#authuser').value = '';
+  if (!a) return;
+  $('#authtext').textContent = `${a.proxy ? 'Mellomtjeneren ' : ''}${a.host} ber om brukernavn og passord.${a.realm ? ` Tjeneren kaller det «${a.realm}».` : ''}`;
+  $('#authplain').hidden = !a.plain;
+  box.classList.toggle('whole', a.whole); // siden som sto der før, skal ikke se ut som den som spør
+  $('#authuser').focus();
+}
+$('#auth form').onsubmit = (e) => { e.preventDefault(); send('auth', { id: S.auth.id, user: $('#authuser').value, password: $('#authpass').value }); };
+$('#authno').onclick = () => send('auth', { id: S.auth.id });
+$('#auth').onkeydown = (e) => { if (e.key === 'Escape') send('auth', { id: S.auth.id }); };
 
 const tight = () => { const t = [...$('#tabs').children].find((e) => !e.classList.contains('pinned')); $('#tabs').classList.toggle('tight', !!t && !S?.set.side && t.offsetWidth < 90); };
 
@@ -289,7 +309,7 @@ window.app.on((m) => {
   $('#note').hidden = !m.note;
   if (m.note) { $('#note span').textContent = m.note.text; $('#note .go').textContent = m.note.label; $('#note .go').hidden = !m.note.label; }
   $('#new').title = 'Ny fane' + (m.keys.newtab ? ` (${m.keys.newtab})` : '');
-  drawRooms(); drawTabs(); drawBar(); drawMarks();
+  drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth();
 });
 // Når siden får fokus, skal feltet vise hvor brukeren faktisk er.
 addEventListener('blur', () => input.blur());

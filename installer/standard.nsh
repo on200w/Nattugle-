@@ -1,0 +1,46 @@
+; Melder Nattugle til Windows som nettleser, så den kan velges som standard. Brukes av electron-builder.
+; Alt ligger under brukeren selv. Windows lar bare brukeren gjøre selve valget.
+!define NETTLESER "Software\Clients\StartMenuInternet\Nattugle"
+
+!macro nattugleType ID NAVN
+  WriteRegStr HKCU "Software\Classes\${ID}" "" "${NAVN}"
+  WriteRegStr HKCU "Software\Classes\${ID}\DefaultIcon" "" "$INSTDIR\Nattugle.exe,0"
+  WriteRegStr HKCU "Software\Classes\${ID}\Application" "ApplicationName" "Nattugle"
+  WriteRegStr HKCU "Software\Classes\${ID}\Application" "ApplicationIcon" "$INSTDIR\Nattugle.exe,0"
+  ; Etter «--» kan ikke en lenke tolkes som et valg til programmet.
+  WriteRegStr HKCU "Software\Classes\${ID}\shell\open\command" "" '"$INSTDIR\Nattugle.exe" -- "%1"'
+!macroend
+
+!macro customInstall
+  !insertmacro nattugleType "NattugleURL" "Nettadresse i Nattugle"
+  WriteRegStr HKCU "Software\Classes\NattugleURL" "URL Protocol" ""
+  !insertmacro nattugleType "NattugleHTML" "Nettside i Nattugle"
+  WriteRegStr HKCU "${NETTLESER}" "" "Nattugle"
+  WriteRegStr HKCU "${NETTLESER}\DefaultIcon" "" "$INSTDIR\Nattugle.exe,0"
+  WriteRegStr HKCU "${NETTLESER}\shell\open\command" "" '"$INSTDIR\Nattugle.exe"'
+  WriteRegStr HKCU "${NETTLESER}\Capabilities" "ApplicationName" "Nattugle"
+  WriteRegStr HKCU "${NETTLESER}\Capabilities" "ApplicationIcon" "$INSTDIR\Nattugle.exe,0"
+  WriteRegStr HKCU "${NETTLESER}\Capabilities" "ApplicationDescription" "Lett nettleser som stopper annonser, sporing og svindel"
+  WriteRegStr HKCU "${NETTLESER}\Capabilities\StartMenu" "StartMenuInternet" "Nattugle"
+  WriteRegStr HKCU "${NETTLESER}\Capabilities\URLAssociations" "http" "NattugleURL"
+  WriteRegStr HKCU "${NETTLESER}\Capabilities\URLAssociations" "https" "NattugleURL"
+  WriteRegStr HKCU "${NETTLESER}\Capabilities\FileAssociations" ".htm" "NattugleHTML"
+  WriteRegStr HKCU "${NETTLESER}\Capabilities\FileAssociations" ".html" "NattugleHTML"
+  WriteRegStr HKCU "Software\Classes\.htm\OpenWithProgids" "NattugleHTML" ""
+  WriteRegStr HKCU "Software\Classes\.html\OpenWithProgids" "NattugleHTML" ""
+  WriteRegStr HKCU "Software\RegisteredApplications" "Nattugle" "${NETTLESER}\Capabilities"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
+!macroend
+
+!macro customUnInstall
+  ; Ved en oppdatering legges den nye versjonen inn rett etterpå, og valget skal stå.
+  ${ifNot} ${isUpdated}
+    DeleteRegKey HKCU "${NETTLESER}"
+    DeleteRegValue HKCU "Software\RegisteredApplications" "Nattugle"
+    DeleteRegKey HKCU "Software\Classes\NattugleURL"
+    DeleteRegKey HKCU "Software\Classes\NattugleHTML"
+    DeleteRegValue HKCU "Software\Classes\.htm\OpenWithProgids" "NattugleHTML"
+    DeleteRegValue HKCU "Software\Classes\.html\OpenWithProgids" "NattugleHTML"
+    System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
+  ${endIf}
+!macroend

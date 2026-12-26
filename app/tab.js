@@ -18,14 +18,14 @@ const PREFS = {
   webviewTag: false, plugins: true /* PDF-viseren */, autoplayPolicy: 'document-user-activation-required',
 };
 
-let nextId = 1;
+let nextId = 1, asked = 0;
 
 class Tab {
   /** `ui` er vinduet: { attach, detach, changed, close, open, fullscreen, contextMenu, key, icon, theme } */
   constructor(ui, url, title = '', room = 0) {
     Object.assign(this, {
       ui, room, session: ui.session(room), id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, home: '', homeIcon: '', crashed: false,
-      dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0,
+      auth: null, dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0,
     });
     this.resetTraffic();
     this.track(url);
@@ -59,6 +59,19 @@ class Tab {
     this.icon = data;
     if (this.pinned && originOf(this.url) === originOf(this.home)) this.homeIcon = data;
     this.ui.changed();
+  }
+
+  /** Viser spørsmålet om brukernavn og passord. Er det alt ett åpent, får det forrige nei. */
+  ask(ask, done) { this.answer(); this.auth = { ask: { ...ask, n: ++asked }, done }; }
+
+  /** Svarer på spørsmålet. Uten passord blir det avbrutt. */
+  answer(user, password) {
+    const { auth } = this;
+    if (!auth) return;
+    this.auth = null;
+    if (typeof user === 'string') auth.done(user, String(password)); else auth.done();
+    this.ui.authEnd();
+    if (this.wc) this.wc.focus();
   }
 
   resetTraffic() { this.blocked = 0; this.hosts = new Map(); }
@@ -96,6 +109,7 @@ class Tab {
   sleep(keepHistory = true) {
     const wc = this.wc;
     if (!wc) return;
+    this.answer();
     const nav = wc.navigationHistory;
     this.history = keepHistory ? { entries: nav.getAllEntries(), index: nav.getActiveIndex() } : null;
     this.ui.detach(this);
@@ -126,6 +140,7 @@ class Tab {
     on('did-stop-loading', () => { this.loading = false; changed(); });
     on('did-start-navigation', (d) => {
       if (!d.isMainFrame || d.isSameDocument) return;
+      this.answer(); // siden spørsmålet gjaldt, er på vei bort
       this.resetTraffic();
       this.dirty = false;
       this.ui.navigated(this);

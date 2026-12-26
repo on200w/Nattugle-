@@ -2,10 +2,12 @@
 // Vinduet, fanene og handlingene. Vernet ligger i net.js, og alt som ikke er avhengig av Electron i src/ (Rust).
 const fs = require('node:fs');
 const path = require('node:path');
+const { fileURLToPath, pathToFileURL } = require('node:url');
 const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, protocol, screen, session, Menu } = require('electron');
 const store = require('./store');
 const { Tab, internal, isWeb, pageUrl } = require('./tab');
 const importer = require('./import');
+const standard = require('./standard');
 
 const { op } = store;
 const LOCAL = process.env.LOCALAPPDATA || app.getPath('appData');
@@ -85,7 +87,7 @@ function push() {
     if (!ui || ui.webContents.isDestroyed()) return;
     const s = store.settings, t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
     ui.webContents.send('ui', {
-      t: 'state', css: theme().css, full, active, note,
+      t: 'state', css: theme().css, full, active, note, auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
       // Et område uten egen farge bruker uthevingsfargen, ikke fargen til området som vises.
       rooms: s.rooms.map((r) => ({ ...r, color: r.color || op('theme', { dark: dark(), room: r.id }).accent })), room: store.room,
       tabs: tabsIn().map((x) => ({ id: x.id, label: x.label, icon: x.pinned ? x.homeIcon : x.icon, letter: x.letter, awake: !!x.wc, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
@@ -95,6 +97,14 @@ function push() {
       set: { density: s.density, side: s.side_tabs, side_width: s.side_width, frame: s.frame, tab_width: s.tab_width, toolbar: s.toolbar }, names: Object.fromEntries(op('buttons')), keys: op('keys'),
     });
   });
+}
+
+/** Forteller velkomst- og innstillingssiden om Nattugle er standardnettleseren. */
+async function tellStandard() {
+  const shown = () => tabs.filter((t) => t.wc && ['settings', 'welcome'].some((n) => t.url.startsWith(pageUrl(n))));
+  if (!shown().length) return;
+  const state = await standard.state();
+  for (const t of shown()) t.post({ t: 'standard', state });
 }
 
 /** Sender innstillinger og farger til åpne egne sider. */
@@ -119,7 +129,7 @@ function layout() {
 
 /** Legger grensesnittet øverst når forslagslisten skal ligge over siden, ellers siden øverst. */
 function stack() {
-  if ((raised || menu) && !full) win.contentView.addChildView(ui);
+  if ((raised || menu || current()?.auth) && !full) win.contentView.addChildView(ui);
   else if (current()?.view) win.contentView.addChildView(current().view);
 }
 
@@ -201,6 +211,7 @@ const tabUi = {
   session: (room) => net.room(room).session, visited: (t) => net.room(t.room).visited(t.url),
   contextMenu: (t, p) => menus.page(t, p, { x: p.x + inset.left, y: p.y + inset.top, flip: p.x + inset.left }),
   found: (r) => ui.webContents.send('ui', { t: 'found', at: r.activeMatchOrdinal, of: r.matches }),
+  authEnd: () => { stack(); push(); },
   leave: () => dialog.showMessageBoxSync(win, { type: 'question', title: 'Nattugle', message: 'Vil du forlate siden?', detail: 'Det du har skrevet, er kanskje ikke lagret.', buttons: ['Forlat siden', 'Bli'], defaultId: 1, cancelId: 1, noLink: true }) === 0,
   async icon(t, urls) {
     const page = t.url;
@@ -361,8 +372,17 @@ function openPage(name) {
   if (t?.url.startsWith(pageUrl('start'))) { ui.webContents.send('ui', { t: 'left' }); t.load(url); t.wc.focus(); } else open(url, { opener: t });
 }
 
+/** En nettside eller PDF på PC-en, som file-adresse. Aldri fra en nettverksmappe, for da ville Windows sendt påloggingen dit. */
+function localFile(text, from = '') {
+  let file = text.trim().replace(/^"(.*)"$/, '$1');
+  try { if (/^file:\/\/\//i.test(file)) file = fileURLToPath(file); } catch { return ''; }
+  if (from && !path.isAbsolute(file)) file = path.join(from, file);
+  if (!path.isAbsolute(file) || /^[\\/]{2}/.test(file) || !/\.(html?|xhtml|pdf|svg)$/i.test(file)) return '';
+  try { return fs.statSync(file).isFile() ? pathToFileURL(file).href : ''; } catch { return ''; }
+}
+
 function go(text) {
-  const url = op('resolve', { q: text }), t = current();
+  const url = localFile(text) || op('resolve', { q: text }), t = current();
   ui.webContents.send('ui', { t: 'left' });
   if (t) { t.load(url); t.wc.focus(); } else open(url);
   push();
@@ -463,6 +483,8 @@ ipcMain.on('page', (e, m) => {
   if (on('settings') || on('welcome')) {
     if (m.t === 'set') set(String(m.key), m.value);
     if (m.t === 'reset') { op('reset'); settingsChanged(); refilter(); }
+    if (m.t === 'standard') tellStandard();
+    if (m.t === 'choose-standard') standard.choose().catch(() => say('Åpne Innstillinger i Windows, og velg Apper og Standardapper.'));
     if (m.t === 'record') recording = !!m.on;
     if (m.t === 'image') {
       const b = /^data:image\/jpeg;base64,([\w+/=]+)$/.exec(m.data)?.[1];
@@ -510,6 +532,7 @@ ipcMain.on('ui', (e, m) => {
     mark: () => { const b = op('marks')[m.i]; if (b) { if (m.new) open(b.url, { background: true }); else go(b.url); } },
     find: () => { const wc = current()?.wc; if (!m.text) return wc?.stopFindInPage('clearSelection'); wc?.findInPage(m.text, { forward: !m.back, findNext: !m.next }); },
     note: () => { const a = note?.act; note = null; push(); if (m.go && a) (a === 'restart' ? (update.restart(), quit()) : act(a)); },
+    auth: () => t?.answer(m.user, m.password),
     'menu-pick': () => hideMenu(m.n), 'menu-close': () => hideMenu(),
     'menu-main': () => menus.main(at), 'menu-shield': () => { if (current()) menus.shield(current(), at); }, 'menu-tab': () => t && menus.tab(t, at), 'menu-bar': () => menus.bar(at),
     'menu-mark': () => menus.mark(m.i, at), 'menu-marks': () => menus.marks(m, at), 'menu-rooms': () => menus.rooms(at), room: () => goRoom(m.id), newroom: () => openPage('rooms#ny'),
@@ -558,7 +581,7 @@ function createWindow() {
   win.on('blur', () => hideMenu());
   for (const n of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(n, saveWindow);
   win.on('leave-full-screen', () => { if (full) { full = pageFull = false; showActive(); } });
-  win.on('focus', () => { if (!ui.webContents.isFocused()) current()?.wc?.focus(); });
+  win.on('focus', () => { tellStandard(); if (!ui.webContents.isFocused()) current()?.wc?.focus(); });
   win.on('app-command', (_, c) => { if (c === 'browser-backward') act('back'); if (c === 'browser-forward') act('forward'); });
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); quit(); } });
 }
@@ -593,17 +616,26 @@ async function savePage(t) {
   if (r.filePath) await t.wc?.savePage(r.filePath, 'HTMLComplete').catch(() => say('Siden kunne ikke lagres.'));
 }
 
-const argUrls = (argv) => argv.slice(1).filter((x) => isWeb(x)).slice(0, 10);
+const argUrls = (argv, from) => argv.slice(1).map((x) => (isWeb(x) ? x : /^-|^\.$/.test(x) ? '' : localFile(x, from))).filter(Boolean).slice(0, 10);
 
-app.on('second-instance', (_, argv) => {
+app.on('second-instance', (_, argv, from) => {
   if (win?.isMinimized()) win.restore();
   win?.show();
   win?.focus();
-  argUrls(argv).forEach((u) => open(u));
+  argUrls(argv, from).forEach((u) => open(u));
 });
 app.on('window-all-closed', () => {});
 app.on('before-quit', (e) => { if (!quitting && win) { e.preventDefault(); quit(); } });
-// Innlogging som nettstedet ber nettleseren selv om, støttes ikke ennå. Da vises nettstedets egen feilside.
+// Noen nettsteder og rutere ber nettleseren selv om brukernavn og passord.
+app.on('login', (e, wc, d, info, done) => {
+  const t = tabs.find((x) => x.wc === wc), host = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+  if (!t) return; // da avbryter motoren
+  e.preventDefault();
+  // Et bilde eller en ramme fra et annet nettsted får ikke be om passord, for det ser ut som om siden spør.
+  if (!info.isProxy && !d.isMainFrame && host(d.url) !== host(t.url)) return done();
+  t.ask({ host: `${info.host}${[80, 443].includes(info.port) ? '' : `:${info.port}`}`, realm: String(info.realm || '').slice(0, 120), proxy: info.isProxy, whole: d.isMainFrame, plain: !info.isProxy && d.url.startsWith('http:') }, done);
+  if (t.id === active) { stack(); push(); ui.webContents.focus(); }
+});
 
 app.whenReady().then(async () => {
   const s = store.open(DIR, [path.join(LOCAL, 'Nattugle'), path.join(LOCAL, 'Vern')]);
@@ -632,7 +664,7 @@ app.whenReady().then(async () => {
     net.room(id).forgetLater([...((id ? s.leftovers?.[id] : s.leftover) || []), ...closedNow]);
   }
   applyTheme();
-  const urls = argUrls(process.argv), mine = tabsIn(), was = tabs[keep.indexOf((s.tabs || [])[s.active])];
+  const urls = argUrls(process.argv, process.cwd()), mine = tabsIn(), was = tabs[keep.indexOf((s.tabs || [])[s.active])];
   if (urls.length) urls.forEach((u) => open(u));
   else if (!store.settings.welcomed) open(pageUrl('welcome'));
   else if (store.settings.restore && mine.length) activate((mine.includes(was) ? was : mine[0]).id);

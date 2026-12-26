@@ -104,7 +104,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                  const c=document.getElementById('clock');if(c){const u=()=>{const d=new Date;c.textContent=d.toLocaleTimeString('nb',{hour:'2-digit',minute:'2-digit'});setTimeout(u,60000-d%60000)};u()}",
             )
         }
-        "settings" => page("Innstillinger", "settings", theme, include_str!("settings.html"), &format!("{}{}{}", settings_data(st), include_str!("presets.js"), include_str!("settings.js"))),
+        "settings" => page("Innstillinger", "settings", theme, include_str!("settings.html"), &[&settings_data(st), include_str!("presets.js"), include_str!("standard.js"), include_str!("settings.js")].concat()),
         "history" => {
             let rows: String = st.seen().rev().take(1000).map(row).collect();
             let body = if rows.is_empty() { "<p class=dim>Ingen historikk.</p>".into() } else { format!("<button id=c>Slett historikken</button><nav class=list>{rows}</nav>") };
@@ -118,7 +118,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 "welcome",
                 theme,
                 &include_str!("welcome.html").replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
-                &[&data(serde_json::json!({"settings": st.settings, "keys": keys, "first": known})), include_str!("presets.js"), include_str!("rooms.js"), include_str!("welcome.js")].concat(),
+                &[&data(serde_json::json!({"settings": st.settings, "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), include_str!("standard.js"), include_str!("welcome.js")].concat(),
             )
         }
         "rooms" => page(

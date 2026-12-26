@@ -109,6 +109,7 @@ module.exports = (a) => {
       line,
       act('Innstillinger', 'settings', { sign: 'settings' }),
       act('Velkomstsiden', 'welcome', { sign: 'home' }),
+      { label: 'Meld fra om feil', sign: 'flag', click: () => a.open(`https://github.com/on200w/Nattugle-/issues/new?body=${encodeURIComponent(`Hva skjedde?\n\n\nHva ventet du?\n\n\nNattugle ${app.getVersion()}, Windows ${process.getSystemVersion()}`)}`) },
       line,
       { label: `Minnebruk nå: ${a.memory()} MB`, enabled: false },
       { label: `Nattugle ${app.getVersion()}, Chromium ${process.versions.chrome}`, enabled: false },

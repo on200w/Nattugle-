@@ -163,7 +163,9 @@ function draw() {
   chips('allow', 'Ingen. Blokkeringen er på overalt.');
   chips('keep', 'Ingen ennå.');
 }
+send({ t: 'standard' });
 nattugle.on((m) => {
+  if (m.t === 'standard') standard(m.state);
   if (m.t === 'theme') { document.documentElement.style.cssText = m.css; draw(); }
   if (m.t === 'state') { S = m.settings; draw(); }
   if (m.t === 'key') gotKey(m.key);
