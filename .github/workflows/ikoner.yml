@@ -1,0 +1,20 @@
+name: Ikoner
+on:
+  push:
+    branches: [ikoner]
+jobs:
+  ikoner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat > /tmp/i.js <<'X'
+          const crx = require(process.cwd() + '/app/crx.js');
+          (async () => { for (const id of ['mnjggcdmjocbbbhaepdhchncahnbgone','gebbhagfogifgggkldgodflihgfeippi','khncfooichmfjbepaaaebmommgaepoid','nffaoalbilbmmfgbnbgppjihopabppdk','eimadpbcbfnmbkopoojfekhnkhdbieeh','nngceckbapebfimnlniiiahkandclblb','clngdbkpkpeebahjckkjfobafhncgmne']) {
+            const r = await fetch(`https://clients2.google.com/service/update2/crx?response=redirect&acceptformat=crx3&prodversion=156.0.0.0&x=${encodeURIComponent(`id=${id}&uc`)}`);
+            const files = crx.unzip(crx.open(Buffer.from(await r.arrayBuffer()), id).zip), m = crx.manifest(files);
+            const e = Object.entries(m.icons).sort((a, b) => b[0] - a[0]).find(([n]) => n <= 128);
+            console.log(`IKON ${id} ${e} ${files.find(([n]) => n === e[1].replace(/^\//, ''))[1].toString('base64')}`);
+          } })();
+          X
+          node /tmp/i.js
