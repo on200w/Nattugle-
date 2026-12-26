@@ -57,6 +57,7 @@ jobs:
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
       - run: npm run core
       - run: node tests/nettmarked.mjs
+        env: { JAKT: 1 }
   vindu:
     runs-on: windows-latest
     timeout-minutes: 20

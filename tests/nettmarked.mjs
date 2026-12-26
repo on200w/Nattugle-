@@ -1,6 +1,7 @@
 // Installerer kjente utvidelser fra det ekte Chrome Nettmarked og skriver hva som virker. Trenger nett.
 // Resultatet avhenger av andres tjenester, så feil her stopper ikke byggingen. Kjør: node tests/nettmarked.mjs
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,11 +18,18 @@ writeFileSync(path.join(dir, 'data', 'settings.json'), JSON.stringify({ welcomed
 const app = await _electron.launch({ executablePath: require('electron'), args: [path.resolve(import.meta.dirname, '../app')], env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: path.join(dir, 'data'), LOCALAPPDATA: dir, APPDATA: dir, NATTUGLE_TEST: '1' } });
 app.process().stderr.on('data', (d) => { if (/Error/.test(d)) console.log('   |', String(d).trim().replace(/\s+/g, ' ').slice(0, 400)); });
 let where = 'start';
+/** Skriver hvor i motoren hovedprosessen står, med symbolene fra Electron. */
+function stack() {
+  const cdb = 'C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\cdb.exe';
+  if (!existsSync(cdb)) return console.log('uten cdb');
+  const r = spawnSync(cdb, ['-pv', '-p', String(app.process().pid), '-y', `srv*${path.join(dir, 'sym')}*https://symbols.electronjs.org*https://msdl.microsoft.com/download/symbols`, '-c', '.lines -d; .echo START; ~*kc 45; .echo SLUTT; q'], { encoding: 'utf8', timeout: 8 * 60e3, maxBuffer: 1e8 });
+  console.log(String(r.stdout).slice(-60000), r.stderr?.slice(-2000), r.error || '');
+}
 app.process().once('exit', (c) => { console.log(`FEIL nettleseren avsluttet med ${c} ved: ${where}`); process.exit(1); });
 const raw = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => { setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } }); }), [f.toString(), arg]);
 // Svarer den ikke, har motoren frosset eller krasjet. Da er det bedre å si hvor enn å vente.
 const main = async (f, arg) => {
-  const slow = setTimeout(() => { console.log(`FEIL nettleseren svarte ikke ved: ${where}`); process.exit(1); }, 60e3);
+  const slow = setTimeout(() => { console.log(`FEIL nettleseren svarte ikke ved: ${where}`); stack(); process.exit(1); }, 45e3);
   try { return await raw(f, arg); } catch (e) { await sleep(1500); throw e; } finally { clearTimeout(slow); }
 };
 const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c, true), code);
@@ -31,6 +39,27 @@ await main((n, _, e) => {
   e.dialog.showMessageBox = async (_, o) => { globalThis.asked.push(o); return { response: 0 }; };
   e.session.defaultSession.serviceWorkers.on('console-message', (_, d) => { if (d.level >= 2) globalThis.said.push(`${d.sourceUrl.split('/').slice(2, 3)}: ${d.message}`.slice(0, 300)); });
 });
+
+if (process.env.JAKT) {
+  for (let k = 1, end = Date.now() + 5 * 60e3; Date.now() < end; k++) for (const [name, id] of LIST.slice(8)) {
+    where = `${name} hentes, runde ${k}`;
+    const r = await main((n, i) => n.ext.install(i, 0), id);
+    console.log(where, r);
+    if (r !== 'ok') { await sleep(3000); continue; }
+    await sleep(name === '1Password' ? 3000 : 300);
+    where = `${name} klikkes, runde ${k}`;
+    await main((n) => { n.open('https://example.com/'); });
+    await sleep(1500);
+    await main((n, i) => { const t = n.state().tabs.find((y) => y.id === n.state().active); n.ext.click(i, t, { x: 900, y: 5, w: 32, h: 32 }); }, id).catch(() => {});
+    await sleep(name === '1Password' ? 5000 : 300);
+    await main((n, _, e) => e.BrowserWindow.getAllWindows().forEach((w) => w.destroy()));
+    where = `${name} slås av, runde ${k}`;
+    await main((n, i) => n.ext.toggle(i, false), id);
+    where = `${name} fjernes, runde ${k}`;
+    if (name !== '1Password') for (const [, i] of LIST.slice(8)) await main((n, y) => n.ext.remove(y), i);
+  }
+  process.exit(0);
+}
 
 console.log('== siden i nettmarkedet');
 await main((n, id) => n.go(`https://chromewebstore.google.com/detail/dark-reader/${id}`), LIST[0][1]);
