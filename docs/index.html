@@ -31,11 +31,11 @@ img{display:block;max-width:100%;height:auto}
 .knapp{display:inline-block;padding:15px 26px;border-radius:12px;background:var(--gul);color:var(--dyp);font-weight:700;font-size:18px;text-decoration:none}
 .knapp:hover{background:#ffd868}
 
-header{position:relative;overflow:hidden;background:linear-gradient(#0a241c,#14503a);min-height:min(760px,94vh);display:flex;flex-direction:column}
+header{position:relative;overflow:hidden;background:linear-gradient(#0a241c,#14503a);min-height:min(max(760px,50vw),94vh);display:flex;flex-direction:column}
 .scene{position:absolute;inset:0;width:100%;height:100%}
-nav{position:relative;display:flex;gap:6px 28px;flex-wrap:wrap;align-items:center;padding:20px max(5vw,20px,(100vw - 1160px)/2)}
-nav a{color:var(--lys);text-decoration:none;padding:10px 0}
-nav a:hover{text-decoration:underline}
+nav{position:relative;display:flex;gap:4px;align-items:center;margin:18px max(5vw - 22px,12px,(100vw - 1204px)/2) 0;padding:7px 8px 7px 22px;background:var(--dyp);border-radius:14px}
+nav a{color:var(--lys);text-decoration:none;padding:8px 14px;border-radius:9px}
+nav a:hover{background:var(--skog)}
 nav b{font:700 22px Bricolage,sans-serif;margin-right:auto}
 .helt{position:relative;flex:1;display:flex;align-items:center;padding:24px max(5vw,20px) 110px}
 .helt .i{width:100%}
@@ -74,13 +74,16 @@ code{font:15px/1.5 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
 .kode button{flex:none;font:600 16px "Segoe UI",system-ui,sans-serif;padding:10px 18px;border:0;border-radius:9px;background:var(--gul);color:var(--dyp);cursor:pointer}
 footer{background:var(--dyp);padding:40px max(5vw,20px)}
 footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;font-size:15px}
+@media(max-width:1150px){
+ .scene{top:auto;height:max(400px,56vw)}
+ .helt{align-items:flex-start;padding-top:32px;padding-bottom:max(400px,56vw)}
+}
 @media(max-width:820px){
  .kode{flex-direction:column;align-items:stretch}
  dl{grid-template-columns:minmax(0,1fr);gap:2px}dd+dt{margin-top:10px}
  .to,.snu,.steg,.liste,.grenser{grid-template-columns:minmax(0,1fr)}
  .snu .tekst{order:0}
- .scene{top:auto;height:max(400px,56vw)}
- .helt{align-items:flex-start;padding-top:12px;padding-bottom:max(400px,56vw)}
+ nav{margin:14px max(5vw,20px) 0;padding-left:16px}
  nav a:not(.last){display:none}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -115,7 +118,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <h1>Nettleseren som holder øye med annonser, sporing og svindel</h1>
     <p>Nattugle er en lett nettleser for Windows, bygget på Chromium. Vernet er innebygd, og nesten alt er på fra første start.</p>
     <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
-    <small>Gratis. Versjon <span data-v>VERSJON</span>, <span data-mb>STORRELSE</span> MB, for 64-biters Windows&nbsp;10 og&nbsp;11.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
+    <small>Gratis. Versjon <span data-v>0.6.0</span>, <span data-mb>118</span> MB, for 64-biters Windows&nbsp;10 og&nbsp;11.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
   </div></div></div>
 </header>
 <main>
@@ -174,13 +177,13 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 <section class="b vern" id="kontroll"><div class="i smal">
   <h2>Kontroller filen før du åpner den</h2>
   <p>Alle utgivelser har et fingeravtrykk, SHA-256. Stemmer det med filen du lastet ned, er den nøyaktig den som ble lagt ut, og ikke skadet eller byttet på veien.</p>
-  <dl><dt>Fil</dt><dd>Nattugle-Chromium-installer.exe, versjon <span data-v>VERSJON</span></dd><dt>SHA-256</dt><dd><code id="sha" data-sha>SHASUM</code></dd></dl>
+  <dl><dt>Fil</dt><dd>Nattugle-Chromium-installer.exe, versjon <span data-v>0.6.0</span></dd><dt>SHA-256</dt><dd><code id="sha" data-sha>7af9b781bf64950863c56771279ca88b7a3e403b3c8dbf6c0678731eb3b3cee6</code></dd></dl>
   <ol>
     <li>Åpne Start-menyen, skriv <b>PowerShell</b> og trykk Enter.</li>
     <li>Kopier linjen under, lim den inn og trykk Enter. Ligger filen et annet sted enn i Nedlastinger, må du endre plasseringen.</li>
     <li>Svarer den <b>True</b>, er filen riktig. Svarer den <b>False</b>, skal du ikke åpne den. Slett den og last ned på nytt.</li>
   </ol>
-  <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>SHASUM</span>"</code><button id="kopier" type="button">Kopier</button></div>
+  <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>7af9b781bf64950863c56771279ca88b7a3e403b3c8dbf6c0678731eb3b3cee6</span>"</code><button id="kopier" type="button">Kopier</button></div>
   <p class="dus">Fingeravtrykket viser at filen er uendret, ikke hvem som har laget den. Hver utgivelse bygges derfor åpent på GitHub, som også lager et signert bevis på hvilken kildekode filen kommer fra. Har du GitHub CLI, sjekker du det med <code>gh attestation verify Nattugle-Chromium-installer.exe --repo on200w/Nattugle-</code></p>
   <p><a href="https://github.com/on200w/Nattugle-/releases/latest">Se utgivelsen på GitHub</a></p>
 </div></section>
