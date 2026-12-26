@@ -40,7 +40,7 @@ async function round(scale, settings) {
   mkdirSync(data, { recursive: true });
   writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ welcomed: true, window: [40, 40, 940, 640, false], ...settings }));
   const app = await _electron.launch({ executablePath: require('electron'), args: [path.resolve(import.meta.dirname, '../app'), `--force-device-scale-factor=${scale}`], env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: data, LOCALAPPDATA: dir, APPDATA: dir, NATTUGLE_TEST: '1' } });
-  const win = (f) => app.evaluate((e, src) => (0, eval)(`(${src})`)(e.BaseWindow.getAllWindows()[0], globalThis), f.toString());
+  const win = (f) => app.evaluate((e, src) => (0, eval)(`(${src})`)(globalThis.nattugle.state().win, globalThis), f.toString());
   const menu = (on) => app.evaluate(async (_, x) => globalThis.nattugle.state().ui.webContents.executeJavaScript(x ? 'document.querySelector("#strip").dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,clientX:200,clientY:200})),1' : '1'), on);
   await sleep(3500);
   // Ligger øverst, så ingen andre vinduer på maskinen tar klikkene.
