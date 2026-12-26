@@ -118,7 +118,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <h1>Nettleseren som holder øye med annonser, sporing og svindel</h1>
     <p>Nattugle er en lett nettleser for Windows, bygget på Chromium. Vernet er innebygd, og nesten alt er på fra første start.</p>
     <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
-    <small>Gratis. Versjon <span data-v>0.6.0</span>, <span data-mb>118</span> MB, for 64-biters Windows&nbsp;10 og&nbsp;11.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
+    <small>Gratis. Versjon <span data-v>0.6.1</span>, <span data-mb>118</span> MB, for 64-biters Windows&nbsp;10 og&nbsp;11.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
   </div></div></div>
 </header>
 <main>
@@ -151,7 +151,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <p>Et arbeidsområde har sine egne faner, innlogginger, bokmerker og historikk. Du kan være logget inn med jobbkontoen i ett og din egen i et annet.</p>
     <p>Bytt med prikkene nederst, og legg nettstedene du bruker mest som favoritter øverst.</p>
   </div>
-  <figure><img src="bilder/arbeidsomrader.webp" width="2000" height="1343" loading="lazy" alt="Nattugle med favoritter og faner på siden, og en prikk for hvert arbeidsområde nederst."></figure>
+  <figure><img src="bilder/arbeidsomrader.webp" width="2000" height="1343" loading="lazy" alt="Nattugle med menyen for arbeidsområder åpen, favoritter og faner på siden, og en prikk for hvert arbeidsområde nederst."></figure>
 </div></section>
 
 <section class="b vern" id="tilpass"><div class="i to snu">
@@ -177,13 +177,13 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 <section class="b vern" id="kontroll"><div class="i smal">
   <h2>Kontroller filen før du åpner den</h2>
   <p>Alle utgivelser har et fingeravtrykk, SHA-256. Stemmer det med filen du lastet ned, er den nøyaktig den som ble lagt ut, og ikke skadet eller byttet på veien.</p>
-  <dl><dt>Fil</dt><dd>Nattugle-Chromium-installer.exe, versjon <span data-v>0.6.0</span></dd><dt>SHA-256</dt><dd><code id="sha" data-sha>7af9b781bf64950863c56771279ca88b7a3e403b3c8dbf6c0678731eb3b3cee6</code></dd></dl>
+  <dl><dt>Fil</dt><dd>Nattugle-Chromium-installer.exe, versjon <span data-v>0.6.1</span></dd><dt>SHA-256</dt><dd><code id="sha" data-sha>3ac3d0c3b89ec9303837237de5df1b0c12d0be4e4ac5db10efc5af603cf78f0e</code></dd></dl>
   <ol>
     <li>Åpne Start-menyen, skriv <b>PowerShell</b> og trykk Enter.</li>
     <li>Kopier linjen under, lim den inn og trykk Enter. Ligger filen et annet sted enn i Nedlastinger, må du endre plasseringen.</li>
     <li>Svarer den <b>True</b>, er filen riktig. Svarer den <b>False</b>, skal du ikke åpne den. Slett den og last ned på nytt.</li>
   </ol>
-  <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>7af9b781bf64950863c56771279ca88b7a3e403b3c8dbf6c0678731eb3b3cee6</span>"</code><button id="kopier" type="button">Kopier</button></div>
+  <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>3ac3d0c3b89ec9303837237de5df1b0c12d0be4e4ac5db10efc5af603cf78f0e</span>"</code><button id="kopier" type="button">Kopier</button></div>
   <p class="dus">Fingeravtrykket viser at filen er uendret, ikke hvem som har laget den. Hver utgivelse bygges derfor åpent på GitHub, som også lager et signert bevis på hvilken kildekode filen kommer fra. Har du GitHub CLI, sjekker du det med <code>gh attestation verify Nattugle-Chromium-installer.exe --repo on200w/Nattugle-</code></p>
   <p><a href="https://github.com/on200w/Nattugle-/releases/latest">Se utgivelsen på GitHub</a></p>
 </div></section>
