@@ -24,11 +24,20 @@ jobs:
           npm ci
           npm ci --prefix app
           npm run core
-          npm test
-          npm run dist
-          node tests/installert.mjs
-          node tests/oppdatering.mjs
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      # Hver prøve har sin egen grense, så en som henger, stopper utgivelsen med en gang og viser hvor.
+      - run: cargo test
+        timeout-minutes: 8
+      - run: node tests/app.mjs
+        timeout-minutes: 5
+      - run: node tests/passord-og-utvidelser.mjs
+        timeout-minutes: 5
+      - run: npm run dist
+        timeout-minutes: 8
+      - run: node tests/installert.mjs
+        timeout-minutes: 5
+      - run: node tests/oppdatering.mjs
+        timeout-minutes: 6
       - run: cd dist && sha256sum Nattugle-Chromium-installer.exe | tee SHA256SUMS.txt
       - uses: actions/attest-build-provenance@v2
         with: { subject-path: dist/Nattugle-Chromium-installer.exe }
