@@ -16,6 +16,8 @@ button.plain{background:var(--field);color:inherit}
 button.plain:hover{background:var(--line)}
 button:disabled{opacity:.35;cursor:default}
 a.button{display:inline-block;padding:7px 14px;border-radius:8px;background:var(--accent);color:var(--on);text-decoration:none}
+a.button.plain{background:var(--field);color:inherit}
+a.button.plain:hover{background:var(--line)}
 .warning h1::before{content:"";display:block;width:56px;height:6px;border-radius:3px;background:#d4382c;margin-bottom:18px}
 .warning .url{font-size:20px;color:var(--fg);font-weight:600}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
@@ -42,6 +44,41 @@ a.button{display:inline-block;padding:7px 14px;border-radius:8px;background:var(
 .tiles a{padding:12px 8px;text-align:center;font-size:13px}
 .tiles i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 8px;border-radius:12px;background:var(--field);color:var(--accent);font:600 18px/1 "Segoe UI",sans-serif;font-style:normal}
 
+/* Velkomst, arbeidsområder og bokmerker */
+.welcome main{max-width:640px;padding-top:9vh}
+.welcome h1{font-size:32px;line-height:1.2;margin-bottom:12px;outline:0}
+.welcome section{padding:0}
+.welcome .logo svg{width:88px;height:88px;margin-bottom:26px}
+.lead{font-size:17px;margin-bottom:26px;max-width:56ch}
+.welcome .acts button{padding:10px 22px}
+.foot{border-top:1px solid var(--line);padding-top:20px;justify-content:space-between}
+#dots{display:flex;gap:6px;list-style:none;margin:0 0 36px;padding:0}
+#dots li{width:22px;height:4px;border-radius:2px;background:var(--line)}
+#dots .on{background:var(--accent)}
+#result{min-height:24px;margin:14px 0 4px;font-weight:500}
+#tips{display:grid;grid-template-columns:max-content 1fr;gap:12px 20px;margin:0 0 8px}
+#tips dt{font-weight:600}
+#tips dd{margin:0;color:var(--dim)}
+.dotc{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+#rooms .chip{padding:7px 12px;gap:2px}
+#rooms{margin-bottom:22px}
+#ideas{margin-bottom:14px}
+.swatches{display:flex;gap:6px}
+.swatch{width:22px;height:22px;padding:0;border-radius:50%}
+.swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--fg)}
+.rooms #add,.bookmarks #list{margin-top:24px}
+.room input{width:180px}
+.bookmarks #find{flex:1;min-width:200px}
+.folder{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:36px}
+.folder h2{font-size:16px;margin:0}
+.bookmarks section{padding-bottom:26px}
+.line{display:flex;align-items:center;border-radius:8px;margin:0 -12px}
+.line:hover{background:var(--line)}
+.line a{flex:1;min-width:0;padding:7px 12px;color:inherit;text-decoration:none}
+.line b,.line span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.line span{color:var(--dim);font-size:13px}
+.line button{background:none;margin-right:6px}
+
 /* Innstillinger */
 .settings main{max-width:940px;padding-top:40px}
 .cols{display:grid;grid-template-columns:170px minmax(0,1fr);gap:40px;margin-top:24px}
@@ -57,6 +94,7 @@ label.row{cursor:pointer}
 .row>input[type=text]{width:260px;max-width:50%}
 .row>input[type=range]{width:240px;accent-color:var(--accent)}
 .stack{display:grid;gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}
+[data-step] .stack{border:0}
 .pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .seg{display:flex;background:var(--field);border-radius:9px;padding:3px}
 .seg button{background:none;color:var(--dim);padding:5px 12px;border-radius:7px}

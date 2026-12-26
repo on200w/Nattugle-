@@ -6,7 +6,7 @@ const { chromium } = createRequire(process.env.PW || import.meta.url)('playwrigh
 const dir = process.argv[2], browser = await chromium.launch();
 let bad = 0;
 const check = (name, ok, extra = '') => { console.log(ok ? 'ok  ' : 'FEIL', name, ok ? '' : extra); if (!ok) bad++; };
-await Promise.all(['start', 'settings', 'warning', 'listed', 'error', 'downloads'].map(async (name) => {
+await Promise.all(['start', 'settings', 'warning', 'listed', 'error', 'downloads', 'welcome', 'rooms', 'bookmarks'].map(async (name) => {
   const page = await browser.newPage({ viewport: { width: 1000, height: 760 } }), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => { window.sent = []; window.nattugle = { post: (m) => sent.push(m), on() {} }; });
@@ -22,6 +22,18 @@ await Promise.all(['start', 'settings', 'warning', 'listed', 'error', 'downloads
     await page.evaluate(() => { document.querySelector('[data-bool=forget_sites]').checked || document.querySelector('[data-bool=forget_sites]').click(); });
     await page.fill('#addkeep input', 'https://www.eksempel.no/side'); await page.click('#addkeep button');
     check('innstillinger: legge til nettsted', (await page.evaluate(() => JSON.stringify(sent.at(-1)))) === '{"t":"set","key":"keep","value":["eksempel.no"]}');
+  }
+  if (name === 'rooms') { await page.fill('#fresh', 'Jobb'); await page.click('#add button'); check('områder: lage nytt', (await page.evaluate(() => sent.at(-1)))?.name === 'Jobb'); }
+  if (name === 'welcome') {
+    await page.click('.next');
+    const html = '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Linje</H3><DL><p><DT><A HREF="https://a.no/">A</A><DT><H3>Mat</H3><DL><p><DT><A HREF="https://b.no/">B &amp; C</A></DL><p></DL><p><DT><H3>Annet</H3><DL><p><DT><A HREF="https://c.no/">C</A></DL></DL>';
+    await page.setInputFiles('#file', { name: 'b.html', mimeType: 'text/html', buffer: Buffer.from(html) });
+    await page.waitForFunction(() => sent.at(-1).t === 'import-pages');
+    const got = await page.evaluate(() => JSON.stringify(sent.at(-1).pages.map((p) => [p.title, p.folder])));
+    check('velkomst: bokmerkefil med mapper', got === '[["A",""],["B & C","Mat"],["C","Annet"]]', got);
+    for (let i = 0; i < 3; i++) await page.click('.foot .next');
+    await page.click('[data-step=ferdig] .done');
+    check('velkomst: kommer til slutten', (await page.evaluate(() => sent.at(-1).t)) === 'welcomed');
   }
   if (name === 'start') { await page.fill('#q', 'ugle'); await page.press('#q', 'Enter'); check('startside: søk', (await page.evaluate(() => sent.at(-1)?.q)) === 'ugle'); }
   if (name === 'warning') check('advarsel: lenke til ekte side', (await page.getAttribute('#o', 'href')) === 'https://vipps.no/');

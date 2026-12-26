@@ -17,10 +17,12 @@ function write(name, text) {
 }
 
 // Disse endrer ikke innstillingene.
-const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save']);
+const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save', 'bar']);
+let room = 0;
+/** Gjelder arbeidsområdet brukeren er i, hvis ikke `args.room` sier noe annet. */
 function op(name, args) {
   if (!PURE.has(name)) cached = null;
-  return core.op(name, args);
+  return core.op(name, { room, ...args });
 }
 
 /** Leser dataene. Første gang kopieres de fra en eldre Nattugle på samme PC, som blir stående urørt. */
@@ -45,5 +47,7 @@ function save(session) {
 module.exports = {
   op, open, save, core,
   file: (name) => path.join(dir, name),
+  get room() { return room; },
+  set room(id) { room = id; },
   get settings() { return (cached ??= core.op('settings')); },
 };

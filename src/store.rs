@@ -73,6 +73,10 @@ pub struct Settings {
     pub logins: BTreeSet<String>,
     pub not_keep: BTreeSet<String>,
     pub total_blocked: u64,
+    /// Arbeidsområdene, i rekkefølge. Det første heter «Privat» til brukeren gir det et annet navn.
+    pub rooms: Vec<Room>,
+    /// Brukeren har sett velkomstsiden.
+    pub welcomed: bool,
     /// venstre, topp, høyre, bunn, maksimert
     pub window: Option<(i32, i32, i32, i32, bool)>,
 }
@@ -123,6 +127,8 @@ impl Default for Settings {
             logins: BTreeSet::new(),
             not_keep: BTreeSet::new(),
             total_blocked: 0,
+            rooms: vec![Room::first()],
+            welcomed: false,
             window: None,
         }
     }
@@ -148,7 +154,7 @@ pub const BUTTONS: &[(&str, &str)] = &[
 impl Settings {
     /// Setter én verdi fra innstillingssiden. Returnerer false hvis nøkkelen eller verdien ikke er gyldig.
     pub fn set(&mut self, key: &str, value: serde_json::Value) -> bool {
-        if ["total_blocked", "window", "logins", "not_keep"].contains(&key) {
+        if ["total_blocked", "window", "logins", "not_keep", "rooms", "welcomed"].contains(&key) {
             return false;
         }
         let Ok(mut all) = serde_json::to_value(&*self) else { return false };
@@ -175,6 +181,12 @@ impl Settings {
                 self.toolbar.push(must.into());
             }
         }
+        let mut ids = BTreeSet::new();
+        self.rooms.retain(|r| ids.insert(r.id));
+        if self.rooms.is_empty() {
+            self.rooms.push(Room::first());
+        }
+        self.rooms.iter_mut().for_each(Room::tidy);
         self.density = self.density.min(2);
         self.fingerprint = self.fingerprint.min(2);
         // Informasjonskapsler gjelder hele domenet, så listene gjør det også.
@@ -205,7 +217,37 @@ pub const SEARCH: &[(&str, &str)] = &[
     ("Google", "https://www.google.com/search?q="),
 ];
 
-#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+/// Et arbeidsområde har egne faner, innlogginger, bokmerker og historikk. Innstillingene er felles.
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)]
+#[serde(default)]
+pub struct Room {
+    pub id: u32,
+    pub name: String,
+    /// Uthevingsfarge som #rrggbb. Tom = den vanlige.
+    pub color: String,
+}
+
+impl Room {
+    fn first() -> Room {
+        Room { id: 0, name: "Privat".into(), color: String::new() }
+    }
+
+    fn tidy(&mut self) {
+        self.name = self.name.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(30).collect();
+        if self.name.is_empty() {
+            self.name = "Uten navn".into();
+        }
+        if parse_color(&self.color).is_none() {
+            self.color.clear();
+        }
+    }
+}
+
+fn zero(n: &u32) -> bool {
+    *n == 0
+}
+
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)]
 pub struct Page {
     pub url: String,
     pub title: String,
@@ -213,6 +255,12 @@ pub struct Page {
     pub time: u64,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    /// Arbeidsområdet siden hører til.
+    #[serde(default, skip_serializing_if = "zero")]
+    pub room: u32,
+    /// Bokmerkemappen, med `/` mellom nivåene. Tom = rett på bokmerkelinjen.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub folder: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -222,12 +270,19 @@ pub struct Session {
     /// Nettsteder som er lukket, men ikke ryddet ennå.
     #[serde(default)]
     pub leftover: Vec<String>,
+    /// Det samme for hvert av de andre arbeidsområdene.
+    #[serde(default)]
+    pub leftovers: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    pub room: u32,
 }
 
 pub struct Store {
     pub settings: Settings,
     pub bookmarks: Vec<Page>,
     pub history: Vec<Page>,
+    /// Arbeidsområdet spørsmålet gjelder. Settes av `Core::op`.
+    pub room: u32,
     dirty: bool,
 }
 
@@ -254,7 +309,7 @@ impl Store {
     pub fn open(settings: &str, bookmarks: &str, history: &str) -> Store {
         let mut settings: Settings = read(settings);
         settings.tidy();
-        Store { settings, bookmarks: read(bookmarks), history: read(history), dirty: false }
+        Store { settings, bookmarks: read(bookmarks), history: read(history), room: 0, dirty: false }
     }
 
     pub fn touch(&mut self) {
@@ -280,36 +335,117 @@ impl Store {
         s.fingerprint_off = old.fingerprint_off;
         s.total_blocked = old.total_blocked;
         s.window = old.window;
+        s.rooms = old.rooms;
+        s.welcomed = old.welcomed;
         self.dirty = true;
     }
 
+    /// Historikken i dette arbeidsområdet, eldst først.
+    pub fn seen(&self) -> impl DoubleEndedIterator<Item = &Page> {
+        self.history.iter().filter(|p| p.room == self.room)
+    }
+
+    /// Bokmerkene i dette arbeidsområdet.
+    pub fn marks(&self) -> impl DoubleEndedIterator<Item = &Page> {
+        self.bookmarks.iter().filter(|p| p.room == self.room)
+    }
+
+    /// Plassen i hele listen til bokmerke nummer `i` i dette arbeidsområdet.
+    fn mark_at(&self, i: usize) -> Option<usize> {
+        self.bookmarks.iter().enumerate().filter(|(_, p)| p.room == self.room).nth(i).map(|x| x.0)
+    }
+
+    pub fn move_mark(&mut self, from: usize, to: usize) {
+        if let (Some(a), Some(b)) = (self.mark_at(from), self.mark_at(to)) {
+            let p = self.bookmarks.remove(a);
+            self.bookmarks.insert(b, p);
+            self.dirty = true;
+        }
+    }
+
+    pub fn delete_mark(&mut self, i: usize) {
+        if let Some(a) = self.mark_at(i) {
+            self.bookmarks.remove(a);
+            self.dirty = true;
+        }
+    }
+
+    /// Sletter en mappe med alt i, også undermappene.
+    pub fn delete_folder(&mut self, folder: &str) {
+        let (room, below) = (self.room, format!("{folder}/"));
+        self.bookmarks.retain(|p| p.room != room || folder.is_empty() || p.folder != folder && !p.folder.starts_with(&below));
+        self.dirty = true;
+    }
+
+    /// Legger til bokmerker fra en annen nettleser. Gir antallet som var nye.
+    pub fn import(&mut self, pages: Vec<Page>) -> usize {
+        let mut known: std::collections::HashSet<String> = self.marks().map(|p| p.url.clone()).collect();
+        let before = self.bookmarks.len();
+        for p in pages {
+            if (p.url.starts_with("https://") || p.url.starts_with("http://")) && p.url.len() < 4000 && known.insert(p.url.clone()) {
+                let title = p.title.chars().take(300).collect();
+                let folder = p.folder.split('/').map(str::trim).filter(|f| !f.is_empty()).collect::<Vec<_>>().join("/").chars().take(300).collect();
+                self.bookmarks.push(Page { url: p.url, title, folder, room: self.room, ..Default::default() });
+            }
+        }
+        self.dirty = true;
+        self.bookmarks.len() - before
+    }
+
+    /// Nytt arbeidsområde. Nummeret kan ikke være brukt før, for data på disken er merket med det.
+    pub fn add_room(&mut self, id: u32, name: &str, color: &str) -> bool {
+        if id == 0 || self.settings.rooms.len() >= 20 || self.settings.rooms.iter().any(|r| r.id == id) {
+            return false;
+        }
+        self.settings.rooms.push(Room { id, name: name.into(), color: color.into() });
+        self.settings.tidy();
+        self.dirty = true;
+        true
+    }
+
+    /// Fjerner arbeidsområdet med bokmerker og historikk. Det siste kan ikke fjernes.
+    pub fn remove_room(&mut self, id: u32) -> bool {
+        if self.settings.rooms.len() < 2 || !self.settings.rooms.iter().any(|r| r.id == id) {
+            return false;
+        }
+        self.settings.rooms.retain(|r| r.id != id);
+        self.bookmarks.retain(|p| p.room != id);
+        self.history.retain(|p| p.room != id);
+        self.dirty = true;
+        true
+    }
+
     pub fn visit(&mut self, url: &str, title: &str, time: u64) {
-        self.history.retain(|p| p.url != url);
-        self.history.push(Page { url: url.into(), title: title.into(), time, pinned: false });
-        if self.history.len() > MAX_HISTORY {
-            self.history.drain(..self.history.len() - MAX_HISTORY);
+        let room = self.room;
+        self.history.retain(|p| p.room != room || p.url != url);
+        self.history.push(Page { url: url.into(), title: title.into(), time, room, ..Default::default() });
+        if self.seen().count() > MAX_HISTORY {
+            if let Some(i) = self.history.iter().position(|p| p.room == room) {
+                self.history.remove(i);
+            }
         }
         self.dirty = true;
     }
 
     pub fn retitle(&mut self, url: &str, title: &str) {
-        if let Some(p) = self.history.iter_mut().rev().take(20).find(|p| p.url == url) {
+        let room = self.room;
+        if let Some(p) = self.history.iter_mut().rev().take(40).find(|p| p.room == room && p.url == url) {
             p.title = title.into();
             self.dirty = true;
         }
     }
 
     pub fn toggle_bookmark(&mut self, url: &str, title: &str) {
-        let n = self.bookmarks.len();
-        self.bookmarks.retain(|b| b.url != url);
+        let (n, room) = (self.bookmarks.len(), self.room);
+        self.bookmarks.retain(|b| b.room != room || b.url != url);
         if self.bookmarks.len() == n {
-            self.bookmarks.push(Page { url: url.into(), title: title.into(), time: 0, pinned: false });
+            self.bookmarks.push(Page { url: url.into(), title: title.into(), room, ..Default::default() });
         }
         self.dirty = true;
     }
 
     pub fn is_bookmarked(&self, url: &str) -> bool {
-        self.bookmarks.iter().any(|b| b.url == url)
+        self.marks().any(|b| b.url == url)
     }
 
     /// Fullfører det brukeren skriver i adressefeltet ut fra bokmerker og historikk.
@@ -318,7 +454,7 @@ impl Store {
             return None;
         }
         let low = typed.to_lowercase();
-        self.bookmarks.iter().chain(self.history.iter().rev()).find_map(|p| {
+        self.marks().chain(self.seen().rev()).find_map(|p| {
             let rest = p.url.split_once("://")?.1;
             let rest = if low.starts_with("www.") { rest } else { rest.strip_prefix("www.").unwrap_or(rest) };
             let host_end = rest.find('/').unwrap_or(rest.len());
@@ -336,9 +472,9 @@ impl Store {
             return vec![];
         }
         let mut seen = std::collections::HashSet::new();
-        let marks = self.bookmarks.iter().map(|p| (p, true));
+        let marks = self.marks().map(|p| (p, true));
         let mut out: Vec<(i32, Page, bool)> = marks
-            .chain(self.history.iter().rev().map(|p| (p, false)))
+            .chain(self.seen().rev().map(|p| (p, false)))
             .filter_map(|(p, mark)| {
                 let hay = format!("{} {}", p.title, p.url.split_once("://").map_or("", |x| x.1)).to_lowercase();
                 if !words.iter().all(|w| hay.contains(w)) || !seen.insert(&p.url) {
@@ -504,5 +640,27 @@ mod tests {
         assert!(s.is_bookmarked("https://a.no/") && s.history.len() == 1);
         s.toggle_bookmark("https://a.no/", "A");
         assert!(!s.is_bookmarked("https://a.no/"));
+    }
+
+    #[test]
+    fn rooms_are_separate() {
+        let mut s = Store::open("", "", "");
+        s.visit("https://hjemme.no/", "Hjemme", 1);
+        s.toggle_bookmark("https://hjemme.no/", "Hjemme");
+        assert!(s.add_room(7, "  Jobb   nå ", "rød") && !s.add_room(7, "x", "") && !s.add_room(0, "x", ""));
+        assert_eq!((s.settings.rooms[1].name.as_str(), s.settings.rooms[1].color.as_str()), ("Jobb nå", ""));
+        s.room = 7;
+        assert!(s.complete("hjem").is_none() && s.suggest("hjemme", 5).is_empty() && !s.is_bookmarked("https://hjemme.no/"));
+        s.toggle_bookmark("https://hjemme.no/", "Samme side her");
+        let new = |u: &str, f: &str| Page { url: u.into(), title: "T".into(), folder: f.into(), ..Default::default() };
+        assert_eq!(s.import(vec![new("https://a.no/", " Lister / Mat "), new("https://a.no/", ""), new("javascript:1", ""), new("https://hjemme.no/", "")]), 1);
+        assert_eq!(s.marks().nth(1).unwrap().folder, "Lister/Mat");
+        s.move_mark(1, 0);
+        assert_eq!(s.marks().next().unwrap().url, "https://a.no/");
+        s.delete_folder("Lister");
+        assert_eq!(s.marks().count(), 1);
+        assert!(s.remove_room(7) && !s.remove_room(0) && !s.settings.set("rooms", serde_json::json!([])));
+        s.room = 0;
+        assert!(s.bookmarks.len() == 1 && s.is_bookmarked("https://hjemme.no/") && s.complete("hjem").is_some());
     }
 }

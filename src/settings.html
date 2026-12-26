@@ -14,6 +14,7 @@
 <div class=row data-if=side_tabs><div><b>Bredde på sidefeltet</b><small>Helt til venstre viser bare ikoner. Du kan også dra i kanten av feltet.</small></div><input type=range min=56 max=400 step=4 data-range=side_width aria-label="Bredde på sidefeltet"></div>
 <div class=row data-unless=side_tabs><div><b>Største bredde på en fane</b></div><input type=range min=90 max=360 step=5 data-range=tab_width aria-label="Fanebredde"></div>
 <div class=row><div><b>Lukk ned ubrukte faner</b><small>Frigjør minne. Fanen blir stående og lastes på nytt når du åpner den.</small></div><select data-num=sleep_minutes><option value=5>Etter 5 minutter<option value=15>Etter 15 minutter<option value=30>Etter 30 minutter<option value=60>Etter en time<option value=0>Aldri</select></div>
+<div class=row><div><b>Arbeidsområder</b><small>Egne faner, innlogginger, bokmerker og historikk i hvert område.</small></div><a class="button plain" href="nattugle://app/rooms">Endre områdene</a></div>
 <label class=row><div><b>Åpne fanene fra sist når Nattugle starter</b></div><input type=checkbox data-bool=restore></label>
 </section>
 
@@ -31,6 +32,7 @@
 <label class=row><div><b>Antall blokkerte annonser</b></div><input type=checkbox data-bool=start_count></label>
 <label class=row><div><b>Bokmerker</b></div><input type=checkbox data-bool=start_marks></label>
 <div class=row><div><b>Bakgrunnsbilde</b><small>Bildet blir på denne PC-en.</small></div><div class=pick><input type=file id=img accept="image/*" hidden><button id=pickimg>Velg bilde …</button><button class=plain id=noimg>Fjern</button></div></div>
+<div class=row><div><b>Bokmerker fra en annen nettleser</b><small>Chrome, Edge, Firefox, Brave, Opera og flere, eller fra en fil.</small></div><a class="button plain" href="nattugle://app/welcome#import">Hent bokmerker</a></div>
 <div class=row><div><b>Søkemotor</b></div><select id=search></select></div>
 <div class=row id=customsearch><div><b>Adressen til egen søkemotor</b><small>Skriv %s der søkeordet skal stå.</small></div><input type=text data-text=search_custom placeholder="https://eksempel.no/søk?q=%s" aria-label="Egen søkemotor"></div>
 <label class=row><div><b>Forslag i adressefeltet</b><small>Kommer bare fra dine egne bokmerker og din historikk.</small></div><input type=checkbox data-bool=suggest></label>

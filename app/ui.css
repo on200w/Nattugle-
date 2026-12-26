@@ -12,8 +12,14 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 
 #strip{grid-area:strip;display:flex;align-items:flex-end;min-width:0;padding:0 var(--controls) 0 6px;background:var(--strip);-webkit-app-region:drag}
 .drag{flex:1 1 24px;align-self:stretch}
+#rooms{flex:none;align-self:center;display:flex;gap:4px;margin-right:6px}
+.room{display:flex;align-items:center;gap:7px;height:28px;max-width:150px;padding:0 9px 0 4px;border-radius:8px}
+.room:hover{background:color-mix(in srgb,var(--bg) 45%,transparent)}
+.room i{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--accent);color:#fff;font:600 11px/1 "Segoe UI",sans-serif;text-shadow:0 0 3px rgba(0,0,0,.45)}
+.room span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d0 .room{height:24px}
 #tabs{display:flex;min-width:0;height:calc(var(--h) - 6px)}
-.tab,.tool,#field,.mark{-webkit-app-region:no-drag}
+.tab,.tool,#field,.mark,.room{-webkit-app-region:no-drag}
 .tab{position:relative;display:flex;align-items:center;gap:8px;flex:0 1 auto;width:var(--tab);min-width:32px;height:100%;padding:0 8px 0 11px;border-radius:9px 9px 0 0;color:var(--dim);overflow:hidden}
 .tab:hover{background:color-mix(in srgb,var(--bg) 45%,transparent)}
 .tab[aria-selected=true]{background:var(--bg);color:var(--fg)}
@@ -58,6 +64,9 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 .mark{flex:0 1 auto;min-width:0;max-width:170px;padding:4px 9px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mark:hover{background:var(--line)}
 .mark.more{flex:none}
+.mark.folder{display:flex;align-items:center;gap:6px}
+.mark.folder svg{flex:none;width:14px;height:14px;color:var(--dim)}
+.mark.folder span{overflow:hidden;text-overflow:ellipsis}
 
 #find{grid-area:find;display:flex;align-items:center;gap:2px;margin:0;padding:0 12px 6px;background:var(--bg)}
 #needle{width:min(280px,50vw);height:30px;padding:0 10px;font:inherit;color:var(--fg);background:var(--field);border:1.5px solid var(--line);border-radius:8px;outline:0;user-select:text}
@@ -86,4 +95,8 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 .side .tab.pinned{justify-content:flex-start;padding:0 8px 0 11px}
 .side .tab.pinned .name{display:block}
 .side #strip .tool{align-self:stretch;margin:4px 0 0}
+.side #rooms{align-self:stretch;flex-wrap:wrap;margin:0 0 6px}
+.side .room{padding:0 4px;height:32px;border-radius:9px}
+.side .room[aria-current]{flex:1 1 100%;order:-1;background:var(--bg);padding:0 10px 0 6px;max-width:none}
+.side .room:not([aria-current]) span{display:none}
 #grip{position:fixed;z-index:1;width:6px;top:var(--h);bottom:0;left:calc(var(--side) - 5px);cursor:ew-resize}

@@ -1,0 +1,42 @@
+<ol id=dots aria-hidden=true></ol>
+
+<section data-step=hei>
+<div class=logo>LOGO</div>
+<h1>Takk for at du valgte Nattugle</h1>
+<p class=lead>Annonser, sporing og svindelsider stoppes allerede. Bruk et lite minutt på å gjøre nettleseren til din.</p>
+<p class=acts><button class=next>Kom i gang</button><button class="plain done">Hopp over</button></p>
+</section>
+
+<section data-step=import hidden>
+<h1>Ta med deg bokmerkene</h1>
+<p class=lead>Nattugle henter dem rett fra de andre nettleserne på PC-en. Ingenting sendes ut på nettet.</p>
+<div id=sources><p class=dim>Ser etter nettlesere …</p></div>
+<div class=row><div><b>Fra en fil</b><small>En HTML-fil med bokmerker, eksportert fra en nettleser.</small></div><input type=file id=file accept=".html,.htm" hidden><button class=plain id=pickfile>Velg fil …</button></div>
+<p id=result role=status></p>
+<p class=dim>Passord og innlogginger følger ikke med, så du må logge inn på nytt.</p>
+</section>
+
+<section data-step=utseende hidden>
+<h1>Velg hvordan den skal se ut</h1>
+<p class=lead>Du ser endringen med en gang. Alt kan endres igjen i innstillingene.</p>
+<div class=row><div><b>Tema</b></div><div class=seg data-seg=mode><button value=auto>Følg Windows</button><button value=light>Lyst</button><button value=dark>Mørkt</button></div></div>
+<div class=row><div><b>Faner</b></div><div class=seg data-seg=side_tabs><button value=false>Øverst</button><button value=true>På siden</button></div></div>
+<div class=stack><b>Farger</b><div id=presets class=presets></div></div>
+</section>
+
+<section data-step=omrader hidden>
+<h1>Hold ting fra hverandre</h1>
+<p class=lead>Et arbeidsområde har sine egne faner, innlogginger, bokmerker og historikk. Du kan være logget inn med jobbkontoen i ett og din egen i et annet.</p>
+<div id=rooms></div>
+<p class=dim id=ideaslabel>Forslag</p>
+<div id=ideas class=pick></div>
+<form id=add class=pick><input type=text id=fresh maxlength=30 placeholder="Eget navn" aria-label="Navn på nytt arbeidsområde"><button class=plain>Legg til</button></form>
+</section>
+
+<section data-step=ferdig hidden>
+<h1>Alt er klart</h1>
+<dl id=tips></dl>
+<p class=acts><button class=done>Begynn å surfe</button></p>
+</section>
+
+<p class="acts foot" hidden><button class="plain back">Tilbake</button><button class=next>Neste</button></p>

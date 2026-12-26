@@ -6,108 +6,20 @@ const { app, session, shell } = require('electron');
 const store = require('./store');
 const { originOf, isWeb, pageUrl } = require('./tab');
 
-const { op } = store;
 const KINDS = { subFrame: 'subdocument', stylesheet: 'stylesheet', script: 'script', image: 'image', font: 'font', object: 'object', xhr: 'xmlhttprequest', ping: 'ping', cspReport: 'csp_report', media: 'media', webSocket: 'websocket' };
 const URLS = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
-/** `ui`: { tabOf(webContentsId), tabs(), ask(title, text, opts), changed(), downloads() } */
+/** `ui`: { tabOf(webContentsId), tabs(room), ask(title, text, opts), changed(), downloads(), started(x), settingsChanged(), dark() } */
 function setup(ui) {
-  const ses = session.defaultSession;
-
-  // ---- blokkering ----
-
   /** Motoren følger ikke omdirigeringer til data-adresser, så erstatningene får egne, tilfeldige adresser. */
   const standIns = new Map();
   const standIn = (data) => {
     if (!standIns.has(data)) standIns.set(data, `nattugle-erstatning://${crypto.randomUUID()}/`);
     return standIns.get(data);
   };
-  ses.protocol.handle('nattugle-erstatning', (req) => {
-    const data = [...standIns].find(([, u]) => u === req.url)?.[0];
-    if (!data) return new Response('', { status: 404 });
-    const [, type, body] = /^data:([^;,]*)[^,]*,(.*)$/s.exec(data);
-    return new Response(Buffer.from(body, 'base64'), { headers: { 'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
-  });
 
-  /** Siden forespørselen hører til. Service workers har ingen fane, så der brukes avsenderen. */
-  const topOf = (d) => { try { const u = d.frame?.top?.url; if (u && isWeb(u)) return u; } catch {} return d.referrer || ''; };
-
-  ses.webRequest.onBeforeRequest(URLS, (d, done) => {
-    try {
-      const tab = d.webContentsId ? ui.tabOf(d.webContentsId) : null;
-      if (d.resourceType === 'mainFrame') {
-        if (!tab) return done({});
-        if (tab.request !== d.id) { tab.request = d.id; tab.upgraded = ''; }
-        const r = op('nav', { url: d.url, form: !!d.uploadData?.length, upgraded: d.url.startsWith('http:') ? tab.upgraded : '' });
-        if (r.page) { setImmediate(() => tab.load(r.page)); return done({ cancel: true }); }
-        if (r.to) { if (r.upgraded) tab.upgraded = r.upgraded; return done({ redirectURL: r.to }); }
-        return done({});
-      }
-      const top = topOf(d);
-      let source = top;
-      if (d.resourceType !== 'subFrame') { try { if (isWeb(d.frame?.url || '')) source = d.frame.url; } catch {} }
-      const r = op('check', { url: d.url, top, source, kind: KINDS[d.resourceType] || 'other', method: d.method });
-      if (r === null) return done({});
-      tab?.count(hostOf(d.url));
-      if (typeof r === 'string') return done({ redirectURL: standIn(r) });
-      if (d.resourceType === 'subFrame' || d.resourceType === 'image') tab?.post({ t: 'gone', url: d.url });
-      return done({ cancel: true });
-    } catch (e) { console.error(e); return done({}); }
-  });
-
-  // ---- informasjonskapsler fra nettsteder brukeren aldri har åpnet ----
-
-  let known = new Map();
-  const foreign = (d) => {
-    if (d.resourceType === 'mainFrame') return false;
-    const top = topOf(d);
-    if (!top) return false;
-    const key = hostOf(d.url) + ' ' + hostOf(top);
-    if (!known.has(key)) known.set(key, op('foreign', { url: d.url, top }));
-    return known.get(key);
-  };
-  const drop = (headers, name) => { for (const k of Object.keys(headers)) if (k.toLowerCase() === name) delete headers[k]; };
-
-  ses.webRequest.onBeforeSendHeaders(URLS, (d, done) => {
-    const h = d.requestHeaders;
-    if (store.settings.gpc) { h['Sec-GPC'] = '1'; h.DNT = '1'; }
-    if (foreign(d)) drop(h, 'cookie');
-    done({ requestHeaders: h });
-  });
-  ses.webRequest.onHeadersReceived(URLS, (d, done) => {
-    const h = d.responseHeaders;
-    if (!h || !Object.keys(h).some((k) => k.toLowerCase() === 'set-cookie') || !foreign(d)) return done({});
-    drop(h, 'set-cookie');
-    done({ responseHeaders: h });
-  });
-
-  // ---- tillatelser ----
-
-  const FREE = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'keyboardLock', 'speaker-selection']);
-  const NAMES = { media: 'kameraet eller mikrofonen', geolocation: 'posisjonen din', 'clipboard-read': 'det du har kopiert', midi: 'musikkutstyr (MIDI)', midiSysex: 'musikkutstyr (MIDI)', notifications: 'varsler' };
-  const answers = new Map(); // til Nattugle lukkes
-  const media = (d) => { const t = d?.mediaTypes || []; return t.length === 1 ? (t[0] === 'video' ? 'kameraet' : 'mikrofonen') : t.length ? 'kameraet og mikrofonen' : NAMES.media; };
-
-  ses.setPermissionRequestHandler(async (wc, kind, done, d) => {
-    try {
-      if (FREE.has(kind)) return done(true);
-      const from = hostOf(d.requestingUrl || wc?.getURL() || '');
-      if (kind === 'openExternal') {
-        const scheme = (d.externalURL || '').split(':')[0];
-        // Disse har vært brukt til å kjøre kommandoer på Windows.
-        if (!/^[a-z][a-z0-9+.-]*$/i.test(scheme) || /^(ms-msdt|search-ms|search|ms-officecmd|file|shell|ms-appinstaller|javascript|vbscript|data)$/i.test(scheme)) return done(false);
-        return done(await ui.ask('Åpne et annet program?', `${from} vil åpne et program på PC-en som håndterer «${scheme}:»-lenker.`, { yes: 'Åpne', no: 'Avbryt' }));
-      }
-      if (!NAMES[kind] || (kind === 'notifications' && !store.settings.notifications)) return done(false);
-      const what = kind === 'media' ? media(d) : NAMES[kind], key = `${from} ${kind} ${what}`;
-      if (!answers.has(key)) answers.set(key, await ui.ask(`Tillate ${what}?`, kind === 'notifications' ? `${from} vil sende deg varsler.` : `${from} vil bruke ${what}. Svaret gjelder til du lukker Nattugle.`, { yes: 'Tillat', no: 'Ikke tillat' }));
-      done(answers.get(key));
-    } catch { done(false); }
-  });
-  ses.setPermissionCheckHandler((_, kind, origin) => FREE.has(kind) || [...answers].some(([k, v]) => v && k.startsWith(`${hostOf(origin)} ${kind} `)));
-
-  // ---- nedlastinger ----
+  // ---- nedlastinger, felles liste ----
 
   const list = [];
   let nextId = 1;
@@ -121,38 +33,11 @@ function setup(ui) {
   // Vis navnet uten tegn som kan snu leseretningen, og uten tegn Windows ikke tillater.
   const clean = (n) => n.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[<>:"/\\|?*]/g, '_').replace(/[. ]+$/, '') || 'nedlasting';
 
-  ses.on('will-download', async (_, item, wc) => {
-    const raw = item.getFilename(), name = clean(raw), url = item.getURL();
-    const from = hostOf(url) || hostOf(wc && !wc.isDestroyed() ? wc.getURL() : '');
-    const x = { id: nextId++, item, name, from, file: free(app.getPath('downloads'), name) };
-    item.setSavePath(x.file);
-    list.unshift(x);
-    const tell = () => ui.downloads();
-    item.on('updated', tell);
-    item.once('done', (_, state) => {
-      Object.assign(x, { state, got: item.getReceivedBytes(), item: null });
-      // Merker filen som hentet fra nettet, så Windows er forsiktig når den åpnes.
-      if (state === 'completed' && process.platform === 'win32') fs.writeFile(`${x.file}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${isWeb(url) ? url.replace(/[\r\n]/g, '') : 'about:internet'}\r\n`, () => {});
-      tell();
-    });
-    const scam = op('is_scam', { url }) || (wc && !wc.isDestroyed() && op('is_scam', { url: wc.getURL() })), risk = op('file_risk', { name: raw });
-    if (scam || (risk !== 'none' && store.settings.check_downloads)) {
-      item.pause();
-      const why = scam ? 'Siden den kommer fra, står på en liste over svindel og skadelig programvare.'
-        : risk === 'disguised' ? 'Navnet får filen til å se ut som noe annet enn et program. Det er et vanlig triks for å lure folk.'
-          : 'Dette er en programfil. Den kan gjøre endringer på PC-en når du åpner den. Last den bare ned hvis du kjenner avsenderen.';
-      if (await ui.ask('Vil du laste ned filen?', `${name}\nfra ${from}\n\n${why}`, { yes: 'Last ned likevel', no: 'Avbryt' })) item.resume();
-      else item.cancel();
-    }
-    ui.started(x);
-    tell();
-  });
-
   const downloads = {
-    list: () => list.map((x) => (x.item ? { id: x.id, name: x.name, from: x.from, state: 'progressing', paused: x.item.isPaused(), got: x.item.getReceivedBytes(), total: x.item.getTotalBytes() } : { id: x.id, name: x.name, from: x.from, state: x.state, got: x.got })),
-    active: () => list.filter((x) => x.item).length,
-    act(id, what) {
-      const x = list.find((y) => y.id === id);
+    list: (room) => list.filter((x) => x.room === room).map((x) => (x.item ? { id: x.id, name: x.name, from: x.from, state: 'progressing', paused: x.item.isPaused(), got: x.item.getReceivedBytes(), total: x.item.getTotalBytes() } : { id: x.id, name: x.name, from: x.from, state: x.state, got: x.got })),
+    active: (room) => list.filter((x) => x.item && (room === undefined || x.room === room)).length,
+    act(room, id, what) {
+      const x = list.find((y) => y.id === id && y.room === room);
       if (!x) return;
       if (what === 'cancel') x.item?.cancel();
       else if (x.state === 'completed' && what === 'show') shell.showItemInFolder(x.file);
@@ -160,72 +45,202 @@ function setup(ui) {
     },
   };
 
-  // ---- glemme nettsteder ----
-
-  const root = (url) => op('site', { url }).root;
-  let leftover = [], timer = null;
-
-  function forgetLater(origins) {
-    if (!store.settings.forget_sites || !origins.length) return;
-    leftover.push(...origins);
-    clearTimeout(timer);
-    timer = setTimeout(forgetNow, 1500);
-  }
-
-  /** Sletter det lukkede nettsteder har lagret, og kapsler fra nettsteder brukeren aldri har åpnet. */
-  async function forgetNow() {
-    const openSites = () => new Set(ui.tabs().flatMap((t) => [...t.origins, t.url]).map(root));
-    let open = openSites();
-    let gone = leftover.map((o) => [root(o), o]).filter(([site]) => site && !open.has(site) && !store.settings.keep.includes(site));
-    leftover = [];
-    for (const site of new Set(gone.map((g) => g[0]))) {
-      if (!store.settings.logins.includes(site) || store.settings.not_keep.includes(site)) continue;
-      const keep = await ui.ask('Husk innloggingen?', `Du har logget inn på ${site}. Vil du fortsatt være innlogget neste gang?\n\nSvarer du nei, glemmer Nattugle nettstedet hver gang du lukker det.`, { yes: 'Husk meg', no: 'Glem' });
-      op('remember', { list: keep ? 'keep' : 'not_keep', site });
-      ui.settingsChanged();
-    }
-    // Brukeren kan ha åpnet nettstedet igjen mens spørsmålet sto der.
-    open = openSites();
-    gone = gone.filter(([site]) => !store.settings.keep.includes(site) && !open.has(site));
-    if (!gone.length) return;
-    const s = store.settings, sites = new Set(gone.map((g) => g[0]));
-    const stay = new Set([...open, ...s.keep, ...s.logins.filter((x) => !s.not_keep.includes(x))]);
-    const visited = new Set(op('visited_sites'));
-    for (const c of await ses.cookies.get({})) {
-      const host = c.domain.replace(/^\./, ''), url = `${c.secure ? 'https' : 'http'}://${host}${c.path}`, site = root(url);
-      if (sites.has(site) || (!stay.has(site) && !visited.has(site))) await ses.cookies.remove(url, c.name).catch(() => {});
-    }
-    // Dette kan ta noen sekunder. Kapslene er tatt først, så et nettsted som åpnes igjen imens, beholder de nye.
-    await ses.clearData({ dataTypes: ['cache', 'fileSystems', 'indexedDB', 'localStorage', 'serviceWorkers', 'webSQL', 'backgroundFetch'], origins: [...new Set(gone.map((g) => g[1]))] });
-  }
-
-  async function clearAll() {
-    op('clear_history');
-    known.clear();
-    await ses.clearStorageData();
-    await ses.clearData();
-    await ses.clearCache();
-    await ses.clearAuthCache();
-  }
-
-  // ---- nettleserens egne sider ----
-
   const CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; form-action 'none'; frame-ancestors 'none'";
-  ses.protocol.handle('nattugle', (req) => {
-    if (req.url === pageUrl('background')) {
-      try { return new Response(fs.readFileSync(store.file('background.jpg')), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' } }); } catch { return new Response('', { status: 404 }); }
-    }
-    const html = op('page', { url: req.url, dark: ui.dark() });
-    return new Response(html ?? '', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP } });
-  });
 
-  return {
-    downloads, forgetLater, clearAll,
-    leftover: () => leftover,
-    /** Et nytt nettsted er besøkt, så svarene om fremmede kapsler kan være utdatert. */
-    visited: (url) => { const h = hostOf(url); if (!known.seen?.has(h)) { const seen = known.seen || new Set(); seen.add(h); known = new Map(); known.seen = seen; } },
-    settingsChanged: () => { known = new Map(); },
+  /** Et arbeidsområde har sin egen økt, så innlogginger og lagrede data aldri deles med de andre. */
+  function prepare(ses, room) {
+    const op = (name, args) => store.op(name, { room, ...args });
+    ses.setSpellCheckerLanguages(['nb-NO', 'en-US']);
+
+    // ---- blokkering ----
+
+    ses.protocol.handle('nattugle-erstatning', (req) => {
+      const data = [...standIns].find(([, u]) => u === req.url)?.[0];
+      if (!data) return new Response('', { status: 404 });
+      const [, type, body] = /^data:([^;,]*)[^,]*,(.*)$/s.exec(data);
+      return new Response(Buffer.from(body, 'base64'), { headers: { 'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+    });
+
+    /** Siden forespørselen hører til. Service workers har ingen fane, så der brukes avsenderen. */
+    const topOf = (d) => { try { const u = d.frame?.top?.url; if (u && isWeb(u)) return u; } catch {} return d.referrer || ''; };
+
+    ses.webRequest.onBeforeRequest(URLS, (d, done) => {
+      try {
+        const tab = d.webContentsId ? ui.tabOf(d.webContentsId) : null;
+        if (d.resourceType === 'mainFrame') {
+          if (!tab) return done({});
+          if (tab.request !== d.id) { tab.request = d.id; tab.upgraded = ''; }
+          const r = op('nav', { url: d.url, form: !!d.uploadData?.length, upgraded: d.url.startsWith('http:') ? tab.upgraded : '' });
+          if (r.page) { setImmediate(() => tab.load(r.page)); return done({ cancel: true }); }
+          if (r.to) { if (r.upgraded) tab.upgraded = r.upgraded; return done({ redirectURL: r.to }); }
+          return done({});
+        }
+        const top = topOf(d);
+        let source = top;
+        if (d.resourceType !== 'subFrame') { try { if (isWeb(d.frame?.url || '')) source = d.frame.url; } catch {} }
+        const r = op('check', { url: d.url, top, source, kind: KINDS[d.resourceType] || 'other', method: d.method });
+        if (r === null) return done({});
+        tab?.count(hostOf(d.url));
+        if (typeof r === 'string') return done({ redirectURL: standIn(r) });
+        if (d.resourceType === 'subFrame' || d.resourceType === 'image') tab?.post({ t: 'gone', url: d.url });
+        return done({ cancel: true });
+      } catch (e) { console.error(e); return done({}); }
+    });
+
+    // ---- informasjonskapsler fra nettsteder brukeren aldri har åpnet ----
+
+    let known = new Map();
+    const foreign = (d) => {
+      if (d.resourceType === 'mainFrame') return false;
+      const top = topOf(d);
+      if (!top) return false;
+      const key = hostOf(d.url) + ' ' + hostOf(top);
+      if (!known.has(key)) known.set(key, op('foreign', { url: d.url, top }));
+      return known.get(key);
+    };
+    const drop = (headers, name) => { for (const k of Object.keys(headers)) if (k.toLowerCase() === name) delete headers[k]; };
+
+    ses.webRequest.onBeforeSendHeaders(URLS, (d, done) => {
+      const h = d.requestHeaders;
+      if (store.settings.gpc) { h['Sec-GPC'] = '1'; h.DNT = '1'; }
+      if (foreign(d)) drop(h, 'cookie');
+      done({ requestHeaders: h });
+    });
+    ses.webRequest.onHeadersReceived(URLS, (d, done) => {
+      const h = d.responseHeaders;
+      if (!h || !Object.keys(h).some((k) => k.toLowerCase() === 'set-cookie') || !foreign(d)) return done({});
+      drop(h, 'set-cookie');
+      done({ responseHeaders: h });
+    });
+
+    // ---- tillatelser ----
+
+    const FREE = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'keyboardLock', 'speaker-selection']);
+    const NAMES = { media: 'kameraet eller mikrofonen', geolocation: 'posisjonen din', 'clipboard-read': 'det du har kopiert', midi: 'musikkutstyr (MIDI)', midiSysex: 'musikkutstyr (MIDI)', notifications: 'varsler' };
+    const answers = new Map(); // til Nattugle lukkes
+    const media = (d) => { const t = d?.mediaTypes || []; return t.length === 1 ? (t[0] === 'video' ? 'kameraet' : 'mikrofonen') : t.length ? 'kameraet og mikrofonen' : NAMES.media; };
+
+    ses.setPermissionRequestHandler(async (wc, kind, done, d) => {
+      try {
+        if (FREE.has(kind)) return done(true);
+        const from = hostOf(d.requestingUrl || wc?.getURL() || '');
+        if (kind === 'openExternal') {
+          const scheme = (d.externalURL || '').split(':')[0];
+          // Disse har vært brukt til å kjøre kommandoer på Windows.
+          if (!/^[a-z][a-z0-9+.-]*$/i.test(scheme) || /^(ms-msdt|search-ms|search|ms-officecmd|file|shell|ms-appinstaller|javascript|vbscript|data)$/i.test(scheme)) return done(false);
+          return done(await ui.ask('Åpne et annet program?', `${from} vil åpne et program på PC-en som håndterer «${scheme}:»-lenker.`, { yes: 'Åpne', no: 'Avbryt' }));
+        }
+        if (!NAMES[kind] || (kind === 'notifications' && !store.settings.notifications)) return done(false);
+        const what = kind === 'media' ? media(d) : NAMES[kind], key = `${from} ${kind} ${what}`;
+        if (!answers.has(key)) answers.set(key, await ui.ask(`Tillate ${what}?`, kind === 'notifications' ? `${from} vil sende deg varsler.` : `${from} vil bruke ${what}. Svaret gjelder til du lukker Nattugle.`, { yes: 'Tillat', no: 'Ikke tillat' }));
+        done(answers.get(key));
+      } catch { done(false); }
+    });
+    ses.setPermissionCheckHandler((_, kind, origin) => FREE.has(kind) || [...answers].some(([k, v]) => v && k.startsWith(`${hostOf(origin)} ${kind} `)));
+
+    // ---- nedlastinger ----
+
+    ses.on('will-download', async (_, item, wc) => {
+      const raw = item.getFilename(), name = clean(raw), url = item.getURL();
+      const from = hostOf(url) || hostOf(wc && !wc.isDestroyed() ? wc.getURL() : '');
+      const x = { id: nextId++, room, item, name, from, file: free(app.getPath('downloads'), name) };
+      item.setSavePath(x.file);
+      list.unshift(x);
+      const tell = () => ui.downloads();
+      item.on('updated', tell);
+      item.once('done', (_, state) => {
+        Object.assign(x, { state, got: item.getReceivedBytes(), item: null });
+        // Merker filen som hentet fra nettet, så Windows er forsiktig når den åpnes.
+        if (state === 'completed' && process.platform === 'win32') fs.writeFile(`${x.file}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${isWeb(url) ? url.replace(/[\r\n]/g, '') : 'about:internet'}\r\n`, () => {});
+        tell();
+      });
+      const scam = op('is_scam', { url }) || (wc && !wc.isDestroyed() && op('is_scam', { url: wc.getURL() })), risk = op('file_risk', { name: raw });
+      if (scam || (risk !== 'none' && store.settings.check_downloads)) {
+        item.pause();
+        const why = scam ? 'Siden den kommer fra, står på en liste over svindel og skadelig programvare.'
+          : risk === 'disguised' ? 'Navnet får filen til å se ut som noe annet enn et program. Det er et vanlig triks for å lure folk.'
+            : 'Dette er en programfil. Den kan gjøre endringer på PC-en når du åpner den. Last den bare ned hvis du kjenner avsenderen.';
+        if (await ui.ask('Vil du laste ned filen?', `${name}\nfra ${from}\n\n${why}`, { yes: 'Last ned likevel', no: 'Avbryt' })) item.resume();
+        else item.cancel();
+      }
+      ui.started(x);
+      tell();
+    });
+
+    // ---- glemme nettsteder ----
+
+    const root = (url) => op('site', { url }).root;
+    let leftover = [], timer = null;
+
+    function forgetLater(origins) {
+      if (!store.settings.forget_sites || !origins.length) return;
+      leftover.push(...origins);
+      clearTimeout(timer);
+      timer = setTimeout(forgetNow, 1500);
+    }
+
+    /** Sletter det lukkede nettsteder har lagret, og kapsler fra nettsteder brukeren aldri har åpnet. */
+    async function forgetNow() {
+      const openSites = () => new Set(ui.tabs(room).flatMap((t) => [...t.origins, t.url]).map(root));
+      let open = openSites();
+      let gone = leftover.map((o) => [root(o), o]).filter(([site]) => site && !open.has(site) && !store.settings.keep.includes(site));
+      leftover = [];
+      for (const site of new Set(gone.map((g) => g[0]))) {
+        if (!store.settings.logins.includes(site) || store.settings.not_keep.includes(site)) continue;
+        const keep = await ui.ask('Husk innloggingen?', `Du har logget inn på ${site}. Vil du fortsatt være innlogget neste gang?\n\nSvarer du nei, glemmer Nattugle nettstedet hver gang du lukker det.`, { yes: 'Husk meg', no: 'Glem' });
+        op('remember', { list: keep ? 'keep' : 'not_keep', site });
+        ui.settingsChanged();
+      }
+      // Brukeren kan ha åpnet nettstedet igjen mens spørsmålet sto der.
+      open = openSites();
+      gone = gone.filter(([site]) => !store.settings.keep.includes(site) && !open.has(site));
+      if (!gone.length) return;
+      const s = store.settings, sites = new Set(gone.map((g) => g[0]));
+      const stay = new Set([...open, ...s.keep, ...s.logins.filter((x) => !s.not_keep.includes(x))]);
+      const visited = new Set(op('visited_sites'));
+      for (const c of await ses.cookies.get({})) {
+        const host = c.domain.replace(/^\./, ''), url = `${c.secure ? 'https' : 'http'}://${host}${c.path}`, site = root(url);
+        if (sites.has(site) || (!stay.has(site) && !visited.has(site))) await ses.cookies.remove(url, c.name).catch(() => {});
+      }
+      // Dette kan ta noen sekunder. Kapslene er tatt først, så et nettsted som åpnes igjen imens, beholder de nye.
+      await ses.clearData({ dataTypes: ['cache', 'fileSystems', 'indexedDB', 'localStorage', 'serviceWorkers', 'webSQL', 'backgroundFetch'], origins: [...new Set(gone.map((g) => g[1]))] });
+    }
+
+    async function clearAll() {
+      op('clear_history');
+      known.clear();
+      await ses.clearStorageData();
+      await ses.clearData();
+      await ses.clearCache();
+      await ses.clearAuthCache();
+    }
+
+    // ---- nettleserens egne sider ----
+
+    ses.protocol.handle('nattugle', (req) => {
+      if (req.url === pageUrl('background')) {
+        try { return new Response(fs.readFileSync(store.file('background.jpg')), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' } }); } catch { return new Response('', { status: 404 }); }
+      }
+      const html = op('page', { url: req.url, dark: ui.dark() });
+      return new Response(html ?? '', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP } });
+    });
+
+    return {
+      session: ses, forgetLater, clearAll,
+      leftover: () => leftover,
+      /** Et nytt nettsted er besøkt, så svarene om fremmede kapsler kan være utdatert. */
+      visited: (url) => { const h = hostOf(url); if (!known.seen?.has(h)) { const seen = known.seen || new Set(); seen.add(h); known = new Map(); known.seen = seen; } },
+      settingsChanged: () => { known = new Map(); },
+    };
+  }
+
+  const rooms = new Map();
+  /** Trafikken i et arbeidsområde: { session, forgetLater, clearAll, leftover, visited, settingsChanged } */
+  const room = (id) => {
+    if (!rooms.has(id)) rooms.set(id, prepare(id ? session.fromPartition(`persist:rom-${id}`) : session.defaultSession, id));
+    return rooms.get(id);
   };
+  return { downloads, room, settingsChanged: () => { for (const r of rooms.values()) r.settingsChanged(); } };
 }
 
 module.exports = { setup, hostOf };

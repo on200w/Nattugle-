@@ -42,17 +42,20 @@ fn page(title: &str, class: &str, theme: &str, body: &str, js: &str) -> String {
     )
 }
 
-/// Innstillingene slik siden trenger dem. `<` skrives om så innholdet ikke kan lukke script-elementet.
+/// Data til et skript i siden. `<` skrives om så innholdet ikke kan lukke script-elementet.
+fn data(v: serde_json::Value) -> String {
+    format!("const DATA={};", v.to_string().replace('<', "\\u003c"))
+}
+
+/// Innstillingene slik siden trenger dem.
 fn settings_data(st: &Store) -> String {
-    serde_json::json!({
+    data(serde_json::json!({
         "settings": st.settings,
         "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>(),
         "buttons": BUTTONS,
         "lists": block::LISTS.iter().filter(|l| !l.name.is_empty()).map(|l| (l.file, l.name)).collect::<Vec<_>>(),
         "actions": keys::ACTIONS,
-    })
-    .to_string()
-    .replace('<', "\\u003c")
+    }))
 }
 
 fn thousands(n: u64) -> String {
@@ -81,8 +84,9 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             }
             if set.start_marks {
                 let tiles: String = st
-                    .bookmarks
-                    .iter()
+                    .marks()
+                    .filter(|p| p.folder.is_empty())
+                    .take(60)
                     .map(|p| {
                         let first = site(&p.url).chars().next().unwrap_or('?').to_uppercase().to_string();
                         let name = if p.title.is_empty() { site(&p.url) } else { &p.title };
@@ -100,12 +104,38 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                  const c=document.getElementById('clock');if(c){const u=()=>{const d=new Date;c.textContent=d.toLocaleTimeString('nb',{hour:'2-digit',minute:'2-digit'});setTimeout(u,60000-d%60000)};u()}",
             )
         }
-        "settings" => page("Innstillinger", "settings", theme, include_str!("settings.html"), &format!("const DATA={};{}", settings_data(st), include_str!("settings.js"))),
+        "settings" => page("Innstillinger", "settings", theme, include_str!("settings.html"), &format!("{}{}{}", settings_data(st), include_str!("presets.js"), include_str!("settings.js"))),
         "history" => {
-            let rows: String = st.history.iter().rev().take(1000).map(row).collect();
+            let rows: String = st.seen().rev().take(1000).map(row).collect();
             let body = if rows.is_empty() { "<p class=dim>Ingen historikk.</p>".into() } else { format!("<button id=c>Slett historikken</button><nav class=list>{rows}</nav>") };
             page("Historikk", "", theme, &format!("<h1>Historikk</h1>{body}"), "const c=document.getElementById('c');if(c)c.onclick=()=>send({t:'clear-history'})")
         }
+        "welcome" => {
+            let keys: serde_json::Map<_, _> = keys::ACTIONS.iter().map(|a| (a.0.to_string(), keys::shown(keys::current(a.0, &st.settings.keys)).into())).collect();
+            let known: Vec<u32> = st.settings.rooms.iter().map(|r| r.id).collect();
+            page(
+                "Velkommen",
+                "welcome",
+                theme,
+                &include_str!("welcome.html").replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
+                &[&data(serde_json::json!({"settings": st.settings, "keys": keys, "first": known})), include_str!("presets.js"), include_str!("rooms.js"), include_str!("welcome.js")].concat(),
+            )
+        }
+        "rooms" => page(
+            "Arbeidsområder",
+            "rooms",
+            theme,
+            "<h1>Arbeidsområder</h1><p class=dim>Hvert område har egne faner, innlogginger, bokmerker og historikk. Innstillingene er felles.</p><div id=list></div>\
+             <form id=add class=pick><input type=text id=fresh maxlength=30 placeholder=\"Navn på nytt område\" aria-label=\"Navn på nytt område\"><button>Lag nytt</button></form>",
+            &[&data(serde_json::json!({"rooms": st.settings.rooms, "room": st.room})), include_str!("rooms.js"), include_str!("rooms-page.js")].concat(),
+        ),
+        "bookmarks" => page(
+            "Bokmerker",
+            "bookmarks",
+            theme,
+            "<h1>Bokmerker</h1><div class=pick><input type=text id=find placeholder=\"Søk i bokmerkene\" aria-label=\"Søk i bokmerkene\" autocomplete=off><a class=\"button plain\" href=\"nattugle://app/welcome#import\">Hent fra en annen nettleser</a></div><div id=list></div><p id=none class=dim></p>",
+            &[&data(serde_json::json!({"marks": st.marks().collect::<Vec<_>>()})), include_str!("bookmarks.js")].concat(),
+        ),
         "warning" => {
             let target = decode(query);
             let h = host(&target);
@@ -172,7 +202,9 @@ mod tests {
         s.visit("https://x.no/\"><script>1</script>", "<img onerror=1>", 0);
         s.toggle_bookmark("https://x.no/\"><script>1</script>", "<img onerror=1>");
         s.settings.my_filters = "</script><script>1".into();
-        for u in [START.to_string(), SETTINGS.to_string(), warning_url("https://x.no/\"><script>1</script>"), HISTORY.to_string(), blocked_url("https://x.no/\"><script>1</script>"), error_url("ERR_<script>1", "https://x.no/\"><script>1</script>")] {
+        s.bookmarks[0].folder = "<script>1".into();
+        s.settings.rooms[0].name = "</script><script>1".into();
+        for u in [format!("{ORIGIN}welcome"), format!("{ORIGIN}rooms"), format!("{ORIGIN}bookmarks"), START.to_string(), SETTINGS.to_string(), warning_url("https://x.no/\"><script>1</script>"), HISTORY.to_string(), blocked_url("https://x.no/\"><script>1</script>"), error_url("ERR_<script>1", "https://x.no/\"><script>1</script>")] {
             let h = render(&u, &s, "").unwrap();
             assert!(!h.contains("<script>1") && !h.contains("<img"), "{u}");
         }
@@ -180,7 +212,7 @@ mod tests {
         if let Ok(dir) = std::env::var("NATTUGLE_PAGES") {
             let st = Store::open("", "", "");
             let css = crate::theme::theme(false, None, None).css();
-            for (name, u) in [("start", START.to_string()), ("settings", SETTINGS.to_string()), ("warning", warning_url("https://vipps-betaling.com/x")), ("listed", warning_url("https://falsk.example/")), ("error", error_url("ERR_NAME_NOT_RESOLVED", "https://finnesikke.no/")), ("downloads", DOWNLOADS.to_string())] {
+            for (name, u) in [("start", START.to_string()), ("settings", SETTINGS.to_string()), ("warning", warning_url("https://vipps-betaling.com/x")), ("listed", warning_url("https://falsk.example/")), ("error", error_url("ERR_NAME_NOT_RESOLVED", "https://finnesikke.no/")), ("downloads", DOWNLOADS.to_string()), ("welcome", format!("{ORIGIN}welcome")), ("rooms", format!("{ORIGIN}rooms")), ("bookmarks", format!("{ORIGIN}bookmarks"))] {
                 std::fs::write(format!("{dir}/{name}.html"), render(&u, &st, &css).unwrap()).unwrap();
             }
         }

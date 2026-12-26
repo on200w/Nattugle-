@@ -11,7 +11,7 @@ use block::{Blocker, Builder, Extras, Verdict, LISTS};
 use scam::ScamList;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
-use store::{host, Page, Store};
+use store::{host, Store};
 
 pub struct Core {
     store: Store,
@@ -45,7 +45,9 @@ fn flip(set: &mut BTreeSet<String>, v: String) {
 impl Core {
     fn theme(&self, dark: bool) -> theme::Theme {
         let s = &self.store.settings;
-        theme::theme(dark, store::parse_color(&s.base), store::parse_color(&s.accent))
+        // Arbeidsområdets egen farge går foran, så det er lett å se hvor man er.
+        let own = s.rooms.iter().find(|r| r.id == self.store.room).and_then(|r| store::parse_color(&r.color));
+        theme::theme(dark, store::parse_color(&s.base), own.or(store::parse_color(&s.accent)))
     }
 
     fn is_scam(&self, host: &str) -> bool {
@@ -113,7 +115,7 @@ impl Core {
             && !self.store.is_allowed(top)
             && !scam::is_official(r)
             && !self.store.settings.keep.contains(r)
-            && !self.store.history.iter().any(|p| scam::root(host(&p.url)) == r)
+            && !self.store.seen().any(|p| scam::root(host(&p.url)) == r)
     }
 
     pub fn op(&mut self, name: &str, m: &Value) -> Value {
@@ -122,6 +124,7 @@ impl Core {
         let n = |k: &str| m[k].as_u64().unwrap_or(0);
         let strings = |k: &str| -> Vec<String> { m[k].as_array().map(|v| v.iter().take(3000).filter_map(|s| s.as_str().map(String::from)).collect()).unwrap_or_default() };
         let st = &mut self.store;
+        st.room = n("room") as u32;
         match name {
             "open" => {
                 *st = Store::open(s("settings"), s("bookmarks"), s("history"));
@@ -139,6 +142,11 @@ impl Core {
             }
             "reset" => {
                 st.reset();
+                Value::Null
+            }
+            "welcomed" => {
+                st.settings.welcomed = true;
+                st.touch();
                 Value::Null
             }
             "window" => {
@@ -213,32 +221,55 @@ impl Core {
                 st.retitle(s("url"), s("title"));
                 Value::Null
             }
-            "visited_sites" => json!(st.history.iter().map(|p| scam::root(host(&p.url))).collect::<BTreeSet<_>>()),
+            "visited_sites" => json!(st.seen().map(|p| scam::root(host(&p.url))).collect::<BTreeSet<_>>()),
             "clear_history" => {
-                st.history.clear();
+                let room = st.room;
+                st.history.retain(|p| p.room != room);
                 st.touch();
                 Value::Null
             }
-            "marks" => json!(st.bookmarks),
+            "marks" => json!(st.marks().collect::<Vec<_>>()),
+            // Det bokmerkelinjen viser: løse bokmerker med plassen i listen, og mappene på øverste nivå.
+            "bar" => {
+                let loose: Vec<Value> = st.marks().enumerate().filter(|(_, p)| p.folder.is_empty()).map(|(i, p)| json!({"i": i, "name": if p.title.is_empty() { store::site(&p.url) } else { &p.title }})).collect();
+                let mut folders: Vec<&str> = vec![];
+                for f in st.marks().filter_map(|p| p.folder.split('/').next()).filter(|f| !f.is_empty()) {
+                    if !folders.contains(&f) {
+                        folders.push(f);
+                    }
+                }
+                loose.into_iter().chain(folders.into_iter().map(|f| json!({"folder": f, "name": f}))).collect()
+            }
+            "import" => st.import(serde_json::from_value(m["pages"].clone()).unwrap_or_default()).into(),
+            "delete_folder" => {
+                st.delete_folder(s("folder"));
+                Value::Null
+            }
+            "room_add" => st.add_room(n("id") as u32, s("name"), s("color")).into(),
+            "room_set" => {
+                if let Some(r) = st.settings.rooms.iter_mut().find(|r| r.id as u64 == n("id")) {
+                    if let Some(name) = m["name"].as_str() {
+                        r.name = name.into();
+                    }
+                    if let Some(color) = m["color"].as_str() {
+                        r.color = color.into();
+                    }
+                }
+                st.settings.tidy();
+                st.touch();
+                Value::Null
+            }
+            "room_remove" => st.remove_room(n("id") as u32).into(),
             "mark" => {
                 st.toggle_bookmark(s("url"), s("title"));
                 Value::Null
             }
             "move_mark" => {
-                let (i, to) = (n("from") as usize, n("to") as usize);
-                if i < st.bookmarks.len() && to < st.bookmarks.len() {
-                    let b: Page = st.bookmarks.remove(i);
-                    st.bookmarks.insert(to, b);
-                    st.touch();
-                }
+                st.move_mark(n("from") as usize, n("to") as usize);
                 Value::Null
             }
             "delete_mark" => {
-                let i = n("i") as usize;
-                if i < st.bookmarks.len() {
-                    st.bookmarks.remove(i);
-                    st.touch();
-                }
+                st.delete_mark(n("i") as usize);
                 Value::Null
             }
             "resolve" => st.resolve(s("q")).into(),
@@ -283,7 +314,7 @@ impl Core {
                 let Some(b) = self.blocker.as_ref().filter(|_| is_web(url) && !self.store.is_allowed(top)) else { return Value::Null };
                 let set = &self.store.settings;
                 let known = set.fingerprint_off.contains(scam::root(host(top)));
-                let x = Extras { gpc: set.gpc, reject_cookies: set.reject_cookies, fingerprint: if known { 0 } else { set.fingerprint }, sponsor: set.sponsorblock, seed: self.seed };
+                let x = Extras { gpc: set.gpc, reject_cookies: set.reject_cookies, fingerprint: if known { 0 } else { set.fingerprint }, sponsor: set.sponsorblock, seed: self.seed ^ self.store.room.wrapping_mul(0x9e37_79b9) };
                 b.page_script(url, host(url), x).into()
             }
             "css" => self.blocker.as_ref().map(|b| b.generic_css(s("url"), &strings("classes"), &strings("ids"))).unwrap_or_default().into(),

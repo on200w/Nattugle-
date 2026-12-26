@@ -4,12 +4,13 @@ const path = require('node:path');
 const { WebContentsView } = require('electron');
 const store = require('./store');
 
-const { op } = store;
 const ORIGIN = 'nattugle://app/';
 const internal = (u) => u.startsWith(ORIGIN);
 const isWeb = (u) => /^https?:\/\//.test(u);
 const originOf = (u) => { try { return new URL(u).origin; } catch { return ''; } };
 const pageUrl = (name) => ORIGIN + name;
+
+const NAMES = { settings: 'Innstillinger', welcome: 'Velkommen', rooms: 'Arbeidsområder', bookmarks: 'Bokmerker', history: 'Historikk', downloads: 'Nedlastinger' };
 
 const PREFS = {
   preload: path.join(__dirname, 'preload.js'),
@@ -21,21 +22,24 @@ let nextId = 1;
 
 class Tab {
   /** `ui` er vinduet: { attach, detach, changed, close, open, fullscreen, contextMenu, key, icon, theme } */
-  constructor(ui, url, title = '') {
+  constructor(ui, url, title = '', room = 0) {
     Object.assign(this, {
-      ui, id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, crashed: false,
+      ui, room, session: ui.session(room), id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, crashed: false,
       dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0,
     });
     this.resetTraffic();
     this.track(url);
   }
 
+  /** Spør kjernen på vegne av fanens arbeidsområde. */
+  op(name, args) { return store.op(name, { room: this.room, ...args }); }
+
   get wc() { return this.view && !this.view.webContents.isDestroyed() ? this.view.webContents : null; }
 
   get label() {
     if (this.crashed) return `${this.title || this.url} (krasjet)`;
     if (this.title) return this.title;
-    return internal(this.url) ? (this.url.startsWith(pageUrl('settings')) ? 'Innstillinger' : 'Ny fane') : op('site', { url: this.url }).site || this.url;
+    return internal(this.url) ? (NAMES[this.url.slice(ORIGIN.length).split(/[?#]/)[0]] || 'Ny fane') : this.op('site', { url: this.url }).site || this.url;
   }
 
   resetTraffic() { this.blocked = 0; this.hosts = new Map(); }
@@ -87,7 +91,7 @@ class Tab {
   /** `given` er et vindu en side har åpnet, som må beholde forbindelsen til den. */
   create(given) {
     if (this.wc) return this.wc;
-    const view = given ? new WebContentsView({ webContents: given }) : new WebContentsView({ webPreferences: PREFS });
+    const view = given ? new WebContentsView({ webContents: given }) : new WebContentsView({ webPreferences: { ...PREFS, session: this.session } });
     this.view = view;
     this.paint();
     const wc = view.webContents;
@@ -132,16 +136,16 @@ class Tab {
     });
     on('page-title-updated', (_, title) => {
       this.title = title;
-      if (isWeb(this.url) && !this.failed) op('retitle', { url: this.url, title });
+      if (isWeb(this.url) && !this.failed) this.op('retitle', { url: this.url, title });
       changed();
     });
     on('page-favicon-updated', (_, urls) => this.ui.icon(this, urls));
     on('did-fail-load', (_, code, name, url, main) => {
       if (!main || code === -3 || code === -20) return; // avbrutt, eller stoppet av Nattugle selv
-      const host = op('site', { url }).host;
+      const host = this.op('site', { url }).host;
       if (url.startsWith('https:') && host === this.upgraded) {
         // Ikke noe svar over https: prøv den opprinnelige http-adressen.
-        op('http_ok', { host });
+        this.op('http_ok', { host });
         this.upgraded = '';
         return this.load(url.replace('https:', 'http:'));
       }
@@ -172,7 +176,7 @@ class Tab {
       const background = d.disposition === 'background-tab';
       return {
         action: 'allow',
-        overrideBrowserWindowOptions: { webPreferences: PREFS },
+        overrideBrowserWindowOptions: { webPreferences: { ...PREFS, session: this.session } },
         createWindow: (o) => this.ui.open(d.url || 'about:blank', { opener: this, background, webContents: o.webContents }),
       };
     });
@@ -182,8 +186,8 @@ class Tab {
   visited() {
     if (!isWeb(this.url)) return;
     this.track(this.url);
-    this.ui.visited(this.url);
-    op('visit', { url: this.url, title: '', time: Math.floor(Date.now() / 1000) });
+    this.ui.visited(this);
+    this.op('visit', { url: this.url, title: '', time: Math.floor(Date.now() / 1000) });
   }
 
   zoom(step) {

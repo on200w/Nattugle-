@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFil
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { screenshot } from './skjermbilde.mjs';
 
 const require = createRequire(import.meta.url);
@@ -70,12 +71,25 @@ await sleep(100);
 const data = path.join(dir, 'data'), old = path.join(dir, 'lokal/Nattugle'), downloads = path.join(dir, 'nedlastinger');
 for (const d of [old, downloads]) mkdirSync(d, { recursive: true });
 writeFileSync(path.join(old, 'bookmarks.json'), JSON.stringify([{ url: 'https://www.avis.test/', title: 'Avisen' }]));
-writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ smartscreen: true, my_filters: 'egen.test##.boks', sponsorblock: true }));
+writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ smartscreen: true, my_filters: 'egen.test##.boks', sponsorblock: true, welcomed: true }));
 writeFileSync(path.join(old, 'session.json'), JSON.stringify({ tabs: [{ url: 'https://nattugle.localhost/start', title: '' }], active: 0 }));
-const start = () => _electron.launch({
+// Andre nettlesere å hente bokmerker fra
+const chrome = path.join(dir, 'lokal', 'Google', 'Chrome', 'User Data', 'Default'), fox = path.join(dir, 'roaming', 'Mozilla', 'Firefox', 'Profiles', 'x1.default');
+mkdirSync(chrome, { recursive: true });
+mkdirSync(fox, { recursive: true });
+const link = (name, url) => ({ type: 'url', name, url });
+writeFileSync(path.join(chrome, 'Bookmarks'), JSON.stringify({ roots: { bookmark_bar: { type: 'folder', name: 'Linje', children: [link('Butikk', 'https://butikk.test/'), link('Skript', 'javascript:1'), { type: 'folder', name: 'Mat/drikke', children: [link('Kake', 'https://kake.test/')] }] }, other: { type: 'folder', name: 'Andre', children: [link('Gammel', 'https://gammel.test/')] } } }));
+{
+  const db = new DatabaseSync(path.join(fox, 'places.sqlite'));
+  db.exec(`CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url TEXT); CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER, position INTEGER, title TEXT, guid TEXT);
+    INSERT INTO moz_places VALUES(1,'https://rev.test/'),(2,'https://butikk.test/');
+    INSERT INTO moz_bookmarks VALUES(1,2,NULL,0,0,'','root________'),(2,2,NULL,1,0,'menu','menu________'),(3,2,NULL,1,1,'toolbar','toolbar_____'),(4,2,NULL,1,2,'tags','tags________'),(5,2,NULL,3,0,'Dyr','aaaaaaaaaaaa'),(6,1,1,5,0,'Rev','bbbbbbbbbbbb'),(7,1,2,3,1,'Butikk','cccccccccccc'),(8,2,NULL,4,0,'etikett','dddddddddddd'),(9,1,1,8,0,'','eeeeeeeeeeee');`);
+  db.close();
+}
+const start = (at = data) => _electron.launch({
   executablePath: process.env.NATTUGLE_EXE || require('electron'),
   args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--no-proxy-server', `--host-resolver-rules=MAP *:443 127.0.0.1:${tls.address().port}, MAP *:80 127.0.0.1:${web.address().port}`, `--ignore-certificate-errors-spki-list=${pin}`, ...(process.env.NATTUGLE_EXE ? [] : [path.join(root, 'app')])],
-  env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: data, LOCALAPPDATA: path.join(dir, 'lokal'), NATTUGLE_TEST: '1' },
+  env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: at, LOCALAPPDATA: path.join(dir, at === data ? 'lokal' : 'tom'), APPDATA: path.join(dir, 'roaming'), NATTUGLE_TEST: '1' },
 });
 let app = await start();
 app.process().stderr.on('data', (d) => { if (/Error:|at .*app\//.test(d)) console.log(String(d)); });
@@ -97,7 +111,8 @@ check('starter og viser startsiden', await until(async () => (await url()) === '
 await main((n, d, e) => {
   e.app.setPath('downloads', d);
   globalThis.asked = []; globalThis.answer = 1;
-  e.Menu.prototype.popup = () => {};
+  globalThis.menu = null;
+  e.Menu.prototype.popup = function () { globalThis.menu = this; };
   e.dialog.showMessageBox = async (_, o) => { globalThis.asked.push(o.message); return { response: globalThis.answer }; };
 }, downloads);
 const asked = () => main(() => globalThis.asked.splice(0));
@@ -267,6 +282,74 @@ await until(() => page('document.querySelectorAll(".row").length >= 3'));
 check('nedlastingssiden viser filene', (await page('document.body.textContent')).includes('oppsett.exe') && (await page('document.body.textContent')).includes('Avbrutt'));
 await shot('nedlastinger');
 
+// Arbeidsområder
+await visit('www.avis.test', 'https://www.avis.test/');
+await page('localStorage.setItem("hemmelig", "1")');
+const fp = await page('window.pic'), homeTabs = (await state()).tabs.length;
+const jobb = await main((x) => x.addRoom('Jobb', '#5b8def'));
+await main((x, id) => x.goRoom(id), jobb);
+check('nytt område starter tomt', await until(async () => (await url()) === 'nattugle://app/start' && !(await page('document.body.textContent')).includes('Avisen')), await url());
+check('området har egne faner og egen farge', (await ui('document.querySelectorAll(".tab").length')) === 1 && (await ui('document.querySelector(".room[aria-current] span").textContent')) === 'Jobb' && (await ui('document.documentElement.style.cssText')).toLowerCase().includes('#5b8def'), await ui('document.documentElement.style.cssText'));
+const before2 = seen.length;
+await visit('www.avis.test', 'https://www.avis.test/');
+check('områdene deler ikke kapsler eller lagring', !seen.slice(before2).find((x) => x.key === 'www.avis.test/').headers.cookie && (await page('localStorage.getItem("hemmelig")')) === null);
+check('nettsteder ser ikke at det er samme PC', (await page('window.pic')) !== fp);
+check('vernet virker også i nye områder', (await page('window.standin === 1 && window.ws')) === 'stoppet' && !(await shown('ad')) && !hit('www.google-analytics.com'));
+await click('#link');
+check('nytt vindu blir i samme område', await until(async () => { const r = await main((x) => { const s = x.state(), t = s.tabs.find((y) => y.id === s.active); return [t.room, t.url, t.wc.session === t.session]; }); return r[0] === jobb && r[1] === 'https://andre.test/' && r[2]; }));
+await shot('omrade');
+await main((x) => x.act('bookmark'));
+await main((x) => x.goRoom(0));
+check('historikk og bokmerker er adskilt', !(await main((x) => x.op('site', { url: 'https://andre.test/' }).marked)) && (await main((x, id) => x.op('site', { url: 'https://andre.test/', room: id }).marked, jobb)));
+check('fanene står urørt i det første området', (await url()) === 'https://www.avis.test/' && (await ui('document.querySelectorAll(".tab").length')) === homeTabs, [await url(), await ui('document.querySelectorAll(".tab").length'), homeTabs]);
+await main((x, id) => { const s = x.state(); x.open('https://butikk.test/'); x.sendToRoom(s.tabs.find((t) => t.url === 'https://butikk.test/' || t.id === x.state().active), id); }, jobb);
+check('fane kan flyttes til et annet område', await until(() => main((x, id) => x.state().tabs.filter((t) => t.room === id).length === 3, jobb)), (await state()).tabs);
+await main((x) => x.op('set', { key: 'side_tabs', value: true }) && x.settingsChanged());
+await shot('omrader-side');
+await main((x) => x.op('set', { key: 'side_tabs', value: false }) && x.settingsChanged());
+
+// Velkomst og import
+await main((x) => { x.act('newtab'); x.act('welcome'); });
+check('velkomstsiden finner nettleserne', await until(async () => (await page('[...document.querySelectorAll("#sources b")].map((b) => b.textContent).join()')) === 'Chrome,Firefox'), await page('document.querySelector("#sources").textContent'));
+await shot('velkommen');
+await page('document.querySelector(".next").click()');
+await page('document.querySelectorAll("#sources button").forEach((b) => b.click())');
+check('bokmerker hentes', await until(async () => (await page('[...document.querySelectorAll("#sources small")].map((b) => b.textContent).join()')) === '3 bokmerker hentet.,1 bokmerke hentet.'), await page('document.querySelector("#sources").textContent'));
+await shot('velkommen-import');
+const got = await main((x) => x.op('marks').map((m) => `${m.folder || ''}:${m.title}`).join());
+check('mappene følger med', got === ':Avisen,:Butikk,Mat-drikke:Kake,Andre bokmerker:Gammel,Dyr:Rev', got);
+for (const [i, name] of ['utseende', 'omrader', 'ferdig'].entries()) { await page(`document.querySelector(".foot .next").click()`); await shot(`velkommen-${name}`); if (i === 1) { await page('document.querySelector("#ideas button").click()'); check('område fra velkomstsiden', await until(async () => (await main((x) => x.settings().rooms.length)) === 3)); } }
+await page('document.querySelector("[data-step=ferdig] .done").click()');
+check('velkomsten avsluttes på startsiden', await until(async () => (await url()) === 'nattugle://app/start' && (await main((x) => x.settings().welcomed))));
+await shot('start-mapper');
+await main((x) => x.act('bookmarks'));
+await until(() => page('document.querySelectorAll(".line").length === 5'));
+await shot('bokmerker');
+await page('[...document.querySelectorAll(".folder button")].at(-1).click()');
+await page('[...document.querySelectorAll(".folder button")].at(-1).click()');
+check('bokmerkemappe kan slettes', await until(() => page('document.querySelectorAll(".line").length === 4')));
+await main((x) => x.act('rooms'));
+await until(() => page('document.querySelectorAll(".room").length === 3'));
+await shot('omrader');
+const skole = await main((x) => x.settings().rooms[2].id);
+await main((x, id) => x.removeRoom(id), skole);
+check('område kan slettes', await until(() => page('document.querySelectorAll(".room").length === 2')));
+// Menyene
+const openMenu = async (name, m) => { await main(() => { globalThis.menu = null; }); await ui(`window.app.send('${name}', ${JSON.stringify({ x: 5, y: 5, ...m })})`); await until(() => main(() => !!globalThis.menu)); return main(() => { const f = (m) => m.items.filter((i) => i.type !== 'separator').map((i) => (i.submenu ? { [i.label]: f(i.submenu) } : i.label.split('\t')[0])); return f(globalThis.menu); }); };
+const pickItem = (...names) => main((_, l) => { let m = globalThis.menu, i; for (const n of l) { i = m.items.find((x) => x.label.split('\t')[0] === n); m = i.submenu; } i.click(); }, names);
+const all = JSON.stringify(await openMenu('menu-main'));
+check('hovedmenyen har områder, mapper og velkomst', all.includes('{"Arbeidsområder":["Privat","Jobb","Nytt eller endre …"]}') && all.includes('{"Andre bokmerker":["Gammel"]}') && all.includes('Velkomstsiden'), all);
+const folder = await openMenu('menu-marks', { folder: 'Dyr' });
+check('mappe på bokmerkelinjen', folder.join() === 'Rev,Alle bokmerker' || folder.join() === 'Ingen bokmerker ennå,Alle bokmerker', folder);
+await openMenu('menu-mark', { i: 1 });
+await pickItem('Åpne i arbeidsområde', 'Jobb');
+check('bokmerke åpnes i et annet område', await until(async () => (await main((x) => x.room())) === jobb && (await url()) === 'https://butikk.test/'));
+await openMenu('menu-rooms');
+await pickItem('Privat');
+check('områdemenyen bytter', await until(async () => (await main((x) => x.room())) === 0));
+await main((x) => x.act('nextroom'));
+check('hurtigtasten bytter', (await main((x) => x.room())) === jobb);
+
 if (process.env.MEMORY) for (const m of await main((_, __, e) => e.app.getAppMetrics().map((p) => [p.type, p.name || '', Math.round(p.memory.workingSetSize / 1024)]))) console.log(...m, 'MB');
 
 // Omstart
@@ -275,8 +358,23 @@ const gone = new Promise((r) => app.process().once('exit', r));
 await main((x) => { setTimeout(() => x.state().win.close(), 50); });
 await Promise.race([gone, sleep(6000)]);
 app = await start();
+check('samme område etter omstart', await until(async () => (await main((x) => x.room())) === jobb));
 check('fanene er tilbake etter omstart', await until(async () => JSON.stringify((await state()).tabs.map((t) => t.url)) === JSON.stringify(before), 15000), [before, await state()]);
 check('bare den aktive fanen bruker minne', (await state()).tabs.filter((t) => t.awake).length === 1);
+await main((x) => x.removeRoom(x.room()));
+check('sletting av område fjerner alt', (await main((x) => x.room())) === 0 && (await until(() => main(async (x, id, e) => !(await e.session.fromPartition(`persist:rom-${id}`).cookies.get({})).length, jobb))) && (await main((x, id) => x.op('marks', { room: id }).length + x.state().tabs.filter((t) => t.room === id).length, jobb)) === 0);
+await app.close().catch(() => {});
+
+// Helt ny installasjon
+app = await start(path.join(dir, 'ny'));
+check('første start viser velkomsten', await until(async () => (await url()) === 'nattugle://app/welcome' && (await page('document.querySelector("h1").textContent')).startsWith('Takk'), 20000), await state());
+await shot('forste-start');
+await page('document.querySelector(".done").click()');
+check('hopp over går til startsiden', await until(async () => (await url()) === 'nattugle://app/start'));
+await main((x) => { setTimeout(() => x.state().win.close(), 50); });
+await sleep(3000);
+app = await start(path.join(dir, 'ny'));
+check('velkomsten vises bare én gang', await until(async () => (await url()) === 'nattugle://app/start') && (await state()).tabs.length === 1);
 await app.close().catch(() => {});
 web.close(); tls.close();
 console.log(bad ? `${bad} feil` : 'Alt bestått');

@@ -3,18 +3,7 @@ let S = DATA.settings;
 const set = (key, value) => { S[key] = value; send({ t: 'set', key, value }); draw(); };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-const PRESETS = [
-  ['Standard', '', ''], ['Midnatt', '#12172b', '#8ea2ff'], ['Skog', '#16241d', '#7fd1a0'], ['Hav', '#0e2a36', '#5cc8e8'],
-  ['Plomme', '#2a1830', '#e59be8'], ['Glo', '#2b1a16', '#ff9d6c'], ['Kull', '#101010', '#d8d8d8'],
-  ['Papir', '#e6e0d4', '#8a4b20'], ['Himmel', '#cfe2f3', '#1d5fa8'], ['Rose', '#f3d3da', '#a82850'], ['Mynte', '#cfeadd', '#16704a'],
-];
-for (const [name, base, accent] of PRESETS) {
-  const b = el('button', { className: 'preset' }, el('i'), name);
-  b.firstChild.style.background = base ? `linear-gradient(135deg, ${base} 55%, ${accent} 55%)` : 'linear-gradient(135deg, #1b1e23 50%, #dfe3e8 50%)';
-  b.onclick = () => { S.base = base; send({ t: 'set', key: 'base', value: base }); set('accent', accent); };
-  b.dataset.base = base; b.dataset.accent = accent;
-  $('#presets').append(b);
-}
+$('#presets').append(...presetButtons((base, accent) => { S.base = base; send({ t: 'set', key: 'base', value: base }); set('accent', accent); }));
 for (const s of $$('section')) $('#nav').append(el('a', { href: '#' + s.id, textContent: $('h2', s).textContent }));
 
 const parse = (k, v) => (typeof S[k] === 'boolean' ? v === 'true' : typeof S[k] === 'number' ? +v : v);

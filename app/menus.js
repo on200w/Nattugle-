@@ -13,21 +13,42 @@ module.exports = (a) => {
   /** Et menyvalg med hurtigtasten brukeren har valgt. */
   const act = (label, id, extra = {}) => ({ label: short(label) + (op('keys')[id] ? `\t${op('keys')[id]}` : ''), click: () => a.act(id), ...extra });
   const check = (label, checked, click) => ({ label, type: 'checkbox', checked, click });
-  const marks = (from = 0) => {
-    const all = op('marks').slice(from, from + 100);
-    return all.length ? all.map((b) => ({ label: short(b.title || b.url), click: () => a.go(b.url) })) : [{ label: 'Ingen bokmerker ennå', enabled: false }];
+  /** Bokmerkene i en mappe, med mappene under som undermenyer. `from` hopper over de første løse. */
+  const marks = (folder = '', from = 0, all = op('marks')) => {
+    const inside = all.filter((b) => !folder || b.folder === folder || (b.folder || '').startsWith(folder + '/'));
+    const names = [...new Set(inside.map((b) => b.folder || '').filter((f) => f !== folder).map((f) => f.slice(folder ? folder.length + 1 : 0).split('/')[0]))];
+    const items = [
+      ...names.map((n) => ({ label: short(n), submenu: marks(folder ? `${folder}/${n}` : n, 0, inside) })),
+      ...inside.filter((b) => (b.folder || '') === folder).slice(from, from + 200).map((b) => ({ label: short(b.title || b.url), click: () => a.go(b.url) })),
+    ];
+    return items.length ? items : [{ label: 'Ingen bokmerker ennå', enabled: false }];
+  };
+  const others = (label, click) => {
+    const list = store.settings.rooms.filter((r) => r.id !== store.room);
+    return list.length ? [{ label, submenu: list.map((r) => ({ label: short(r.name), click: () => click(r.id) })) }] : [];
   };
 
   return {
-    marks: (from, at) => show(marks(from), at),
+    /** `folder` åpner én mappe, `from` alt som ikke fikk plass på linjen. */
+    marks: ({ folder = '', from = 0 }, at) => show([...marks(folder, from), line, act('Alle bokmerker', 'bookmarks')], at),
 
-    mark: (i, at) => show([
-      { label: 'Åpne i ny fane', click: () => a.open(op('marks')[i].url) },
-      { label: 'Flytt til venstre', enabled: i > 0, click: () => a.marks('move_mark', { from: i, to: i - 1 }) },
-      { label: 'Flytt til høyre', enabled: i + 1 < op('marks').length, click: () => a.marks('move_mark', { from: i, to: i + 1 }) },
+    rooms: (at) => show([
+      ...store.settings.rooms.map((r, i) => ({ label: short(r.name) + (i < 9 ? `\tAlt+${i + 1}` : ''), type: 'radio', checked: r.id === store.room, click: () => a.goRoom(r.id) })),
+      line,
+      act('Nytt eller endre arbeidsområder …', 'rooms'),
+    ], at),
+
+    mark: (i, at) => {
+      const all = op('marks'), near = all.flatMap((b, n) => (b.folder ? [] : [n])), n = near.indexOf(i);
+      show([
+      { label: 'Åpne i ny fane', click: () => a.open(all[i].url) },
+      ...others('Åpne i arbeidsområde', (room) => a.open(all[i].url, { room })),
+      { label: 'Flytt til venstre', enabled: n > 0, click: () => a.marks('move_mark', { from: i, to: near[n - 1] }) },
+      { label: 'Flytt til høyre', enabled: n + 1 < near.length, click: () => a.marks('move_mark', { from: i, to: near[n + 1] }) },
       line,
       { label: 'Slett bokmerket', click: () => a.marks('delete_mark', { i }) },
-    ], at),
+      ], at);
+    },
 
     tab: (t, at) => {
       const side = store.settings.side_tabs;
@@ -37,6 +58,7 @@ module.exports = (a) => {
         { label: 'Dupliser', click: () => a.open(t.url, { opener: t }) },
         { label: t.pinned ? 'Løsne fanen' : 'Fest fanen', click: () => a.pin(t) },
         { label: t.muted ? 'Slå på lyden' : 'Demp lyden', click: () => t.mute(!t.muted) },
+        ...(isWeb(t.url) ? others('Flytt til arbeidsområde', (room) => a.sendToRoom(t, room)) : []),
         line,
         { label: 'Lukk', click: () => a.close(t.id) },
         { label: 'Lukk alle andre', click: () => { a.activate(t.id); close((x) => x !== t); } },
@@ -68,7 +90,8 @@ module.exports = (a) => {
       act('Ny fane', 'newtab'),
       act('Åpne lukket fane igjen', 'reopen'),
       line,
-      { label: 'Bokmerker', submenu: marks() },
+      { label: 'Arbeidsområder', submenu: [...store.settings.rooms.map((r) => ({ label: short(r.name), type: 'radio', checked: r.id === store.room, click: () => a.goRoom(r.id) })), line, act('Nytt eller endre …', 'rooms')] },
+      { label: 'Bokmerker', submenu: [...marks(), line, act('Alle bokmerker', 'bookmarks')] },
       act('Historikk', 'history'),
       act('Nedlastinger', 'downloads'),
       line,
@@ -81,6 +104,7 @@ module.exports = (a) => {
       { label: 'Slett nettleserdata …', click: () => a.clearData() },
       line,
       act('Innstillinger', 'settings'),
+      act('Velkomstsiden', 'welcome'),
       line,
       { label: `Minnebruk nå: ${a.memory()} MB`, enabled: false },
       { label: `Nattugle ${app.getVersion()}, Chromium ${process.versions.chrome}`, enabled: false },
@@ -107,7 +131,7 @@ module.exports = (a) => {
       const wc = t.wc, items = [], can = p.editFlags, nav = wc.navigationHistory;
       const group = (...x) => { if (x.length) items.push(...(items.length ? [line] : []), ...x); };
       if (p.linkURL && !internal(p.linkURL)) {
-        group(...(isWeb(p.linkURL) ? [{ label: 'Åpne lenken i ny fane', click: () => a.open(p.linkURL, { opener: t, background: true }) }] : []),
+        group(...(isWeb(p.linkURL) ? [{ label: 'Åpne lenken i ny fane', click: () => a.open(p.linkURL, { opener: t, background: true }) }, ...others('Åpne lenken i arbeidsområde', (room) => a.open(p.linkURL, { room }))] : []),
           { label: 'Kopier lenken', click: () => clipboard.writeText(p.linkURL) },
           ...(isWeb(p.linkURL) ? [{ label: 'Last ned det lenken peker til', click: () => wc.downloadURL(p.linkURL) }] : []));
       }

@@ -19,11 +19,24 @@ blokkeringen på et nettsted som ikke virker.
 | Ctrl+T / Ctrl+W / Ctrl+Skift+T | Ny fane / lukk fane / åpne lukket fane |
 | Ctrl+Tab, Ctrl+1–9 | Bytt fane |
 | Ctrl+L | Gå til adressefeltet |
-| Ctrl+D / Ctrl+H / Ctrl+J | Bokmerke / historikk / nedlastinger |
+| Alt+PageDown / Alt+PageUp, Alt+1–9 | Bytt arbeidsområde |
+| Ctrl+D / Ctrl+Skift+O | Lagre bokmerke / alle bokmerker |
+| Ctrl+H / Ctrl+J | Historikk / nedlastinger |
 | Ctrl+F, Ctrl+P, F11, F12 | Søk på siden, skriv ut, fullskjerm, utviklerverktøy |
 
 Tastene kan endres. I innstillingene (Ctrl+komma) kan du også velge farger, faner øverst eller på siden, knapper og
 rekkefølge i verktøylinjen, bokmerkelinje og innholdet på startsiden.
+
+## Arbeidsområder
+
+Et arbeidsområde har sine egne faner, innlogginger, bokmerker, nedlastinger og historikk, så du kan være logget inn med
+jobbkontoen i ett og din egen i et annet. Innstillingene er felles. Klikk på navnet ved fanene for å bytte eller lage et
+nytt. Faner og lenker kan flyttes mellom områdene med høyreklikk, men innloggingen følger ikke med.
+
+## Bokmerker fra andre nettlesere
+
+Velkomstsiden henter bokmerker, med mapper, fra Chrome, Edge, Brave, Vivaldi, Opera, Firefox, Zen og LibreWolf, eller fra
+en HTML-fil. De leses rett fra PC-en, og ingenting sendes ut. Passord og historikk hentes ikke.
 
 ## Slik holdes minnebruken nede
 

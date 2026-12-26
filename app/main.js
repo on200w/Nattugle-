@@ -5,6 +5,7 @@ const path = require('node:path');
 const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, protocol, screen, session, Menu } = require('electron');
 const store = require('./store');
 const { Tab, internal, isWeb, pageUrl } = require('./tab');
+const importer = require('./import');
 
 const { op } = store;
 const TRIAL = app.getName() !== 'Nattugle'; // prøveversjon ved siden av den installerte Nattugle
@@ -44,11 +45,15 @@ for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, (x) =
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
 let win, ui, net, menus, filters, update;
-let tabs = [], active = 0, prev = 0;
+let tabs = [], active = 0; // fanene i alle arbeidsområdene
+const lastIn = new Map(); // arbeidsområde → de to siste fanene som var fremme: [nå, før]
 const closed = [];
-let inset = { left: 0, top: 84 }, raised = false, full = false, pageFull = false, recording = false, picking = 0, quitting = false, pushing = false, leftover = [];
+let inset = { left: 0, top: 84 }, raised = false, full = false, pageFull = false, recording = false, picking = 0, quitting = false, pushing = false;
 let note = null;
 
+/** Fanene i arbeidsområdet som vises, eller i et annet. */
+const tabsIn = (room = store.room) => tabs.filter((t) => t.room === room);
+const roomNow = () => store.settings.rooms.find((r) => r.id === store.room);
 const current = () => tabs.find((t) => t.id === active);
 const dark = () => nativeTheme.shouldUseDarkColors;
 const theme = () => op('theme', { dark: dark() });
@@ -77,10 +82,11 @@ function push() {
     const s = store.settings, t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
     ui.webContents.send('ui', {
       t: 'state', css: theme().css, full, active, note,
-      tabs: tabs.map((x) => ({ id: x.id, label: x.label, icon: x.icon, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
+      rooms: s.rooms, room: store.room,
+      tabs: tabsIn().map((x) => ({ id: x.id, label: x.label, icon: x.icon, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
       url: shownUrl(t), whole: t && !internal(t.url) ? t.url : '', web: !!site, plain: !!t?.url.startsWith('http://'), marked: !!site?.marked, off: !!site?.off, blocked: t?.blocked || 0, loading: !!t?.loading,
-      back: !!nav?.canGoBack(), forward: !!nav?.canGoForward(), downloads: net.downloads.active(),
-      marks: s.marks_bar === 'always' || (s.marks_bar === 'start' && t?.url.startsWith(pageUrl('start'))) ? op('marks').map((b) => b.title || op('site', { url: b.url }).site) : null,
+      back: !!nav?.canGoBack(), forward: !!nav?.canGoForward(), downloads: net.downloads.active(store.room),
+      marks: s.marks_bar === 'always' || (s.marks_bar === 'start' && t?.url.startsWith(pageUrl('start'))) ? op('bar') : null,
       set: { density: s.density, side: s.side_tabs, side_width: s.side_width, tab_width: s.tab_width, toolbar: s.toolbar }, names: Object.fromEntries(op('buttons')), keys: op('keys'),
     });
   });
@@ -88,8 +94,11 @@ function push() {
 
 /** Sender innstillinger og farger til åpne egne sider. */
 function tellPages() {
-  for (const t of tabs) if (internal(t.url)) t.post({ t: 'theme', css: theme().css });
-  for (const t of tabs) if (t.url.startsWith(pageUrl('settings'))) t.post({ t: 'state', settings: store.settings });
+  for (const t of tabs) if (internal(t.url)) t.post({ t: 'theme', css: t.op('theme', { dark: dark() }).css });
+  for (const t of tabs) {
+    if (['settings', 'welcome'].some((n) => t.url.startsWith(pageUrl(n)))) t.post({ t: 'state', settings: store.settings });
+    if (t.url.startsWith(pageUrl('rooms'))) t.post({ t: 'rooms', rooms: store.settings.rooms, room: store.room });
+  }
 }
 
 function layout() {
@@ -154,7 +163,7 @@ const tabUi = {
   attach: (t) => { t.view.setVisible(t.id === active); win.contentView.addChildView(t.view, 0); if (t.id === active) showActive(); },
   detach: (t) => { if (!win.isDestroyed()) win.contentView.removeChildView(t.view); },
   navigated: (t) => { if (t.id === active) recording = false; },
-  visited: (url) => net.visited(url),
+  session: (room) => net.room(room).session, visited: (t) => net.room(t.room).visited(t.url),
   contextMenu: (t, p) => menus.page(t, p),
   found: (r) => ui.webContents.send('ui', { t: 'found', at: r.activeMatchOrdinal, of: r.matches }),
   leave: () => dialog.showMessageBoxSync(win, { type: 'question', title: 'Nattugle', message: 'Vil du forlate siden?', detail: 'Det du har skrevet, er kanskje ikke lagret.', buttons: ['Forlat siden', 'Bli'], defaultId: 1, cancelId: 1, noLink: true }) === 0,
@@ -163,7 +172,7 @@ const tabUi = {
     for (const u of urls.slice(0, 3)) {
       try {
         if (!/^(https?|data):/.test(u)) continue;
-        const r = await session.defaultSession.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
+        const r = await t.session.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
         const type = r.headers.get('content-type')?.split(';')[0] || 'image/x-icon', b = Buffer.from(await r.arrayBuffer());
         if (!r.ok || !b.length || b.length > 200e3 || !type.startsWith('image/')) continue;
         if (t.url === page || new URL(t.url).origin === new URL(page).origin) { t.icon = `data:${type};base64,${b.toString('base64')}`; push(); }
@@ -176,11 +185,11 @@ const tabUi = {
 const home = () => (store.settings.home ? op('resolve', { q: store.settings.home }) : pageUrl('start'));
 
 /** Åpner en ny fane. Med `webContents` har en side åpnet vinduet selv, og motoren laster adressen. */
-function open(url, { opener = null, background = false, webContents = null, pinned = false, title = '' } = {}) {
-  const t = new Tab(tabUi, url, title);
+function open(url, { opener = null, background = false, webContents = null, pinned = false, title = '', room = opener?.room ?? store.room } = {}) {
+  const t = new Tab(tabUi, url, title, room);
   t.pinned = pinned;
   const at = opener ? tabs.indexOf(opener) + 1 : tabs.length;
-  tabs.splice(Math.max(at, tabs.filter((x) => x.pinned).length), 0, t);
+  tabs.splice(Math.max(at, tabs.findLastIndex((x) => x.room === room && x.pinned) + 1), 0, t);
   if (webContents) t.create(webContents);
   if (background) { if (!webContents) t.load(url); push(); } else activate(t.id);
   return t.wc;
@@ -190,12 +199,16 @@ function activate(id) {
   const t = tabs.find((x) => x.id === id);
   if (!t) return;
   const old = current();
-  if (old && old !== t) { old.lastActive = Date.now(); prev = old.id; old.wc?.stopFindInPage('clearSelection'); }
+  if (old && old !== t) { old.lastActive = Date.now(); old.wc?.stopFindInPage('clearSelection'); }
+  const moved = t.room !== store.room, seen = lastIn.get(t.room) || [];
+  store.room = t.room;
+  if (seen[0] !== id) lastIn.set(t.room, [id, seen[0]]);
   active = id;
   recording = false;
   t.lastActive = Date.now();
   t.wake();
   showActive();
+  if (moved) applyTheme(); // området kan ha sin egen farge
   ui.webContents.send('ui', { t: 'switched' });
   if (t.url.startsWith(pageUrl('start'))) focusField(); else t.wc?.focus();
 }
@@ -204,18 +217,66 @@ function closeTab(id) {
   if (quitting) return; // vinduet rives ned, og fanene med det
   const i = tabs.findIndex((t) => t.id === id);
   if (i < 0) return;
-  const [t] = tabs.splice(i, 1);
-  if (isWeb(t.url)) { closed.push({ url: t.url, title: t.title }); if (closed.length > 25) closed.shift(); }
+  const t = tabs[i], beside = tabsIn(t.room).indexOf(t);
+  tabs.splice(i, 1);
+  if (isWeb(t.url)) { closed.push({ url: t.url, room: t.room }); if (closed.length > 50) closed.shift(); }
   t.sleep(false);
-  net.forgetLater([...t.origins]);
-  if (!tabs.length) return win.close();
-  if (active === id) activate((tabs.find((x) => x.id === prev) || tabs[Math.min(i, tabs.length - 1)]).id);
+  net.room(t.room).forgetLater([...t.origins]);
+  const left = tabsIn(t.room);
+  if (active === id) {
+    if (left.length) activate((left.find((x) => x.id === lastIn.get(t.room)?.[1]) || left[Math.min(beside, left.length - 1)]).id);
+    // Er det flere områder, blir et tomt område stående. Å lukke startsiden der lukker vinduet, som ellers.
+    else if (store.settings.rooms.length > 1 && !t.url.startsWith(pageUrl('start'))) open(pageUrl('start'));
+    else return win.close();
+  }
   push();
 }
 
+// ---- arbeidsområder ----
+
+function goRoom(id) {
+  if (id === store.room || !store.settings.rooms.some((r) => r.id === id)) return;
+  const mine = tabsIn(id), t = mine.find((x) => x.id === lastIn.get(id)?.[0]) || mine[0];
+  if (t) activate(t.id); else open(home(), { room: id });
+}
+
+function stepRoom(d) {
+  const all = store.settings.rooms, i = all.findIndex((r) => r.id === store.room);
+  goRoom(all[(i + d + all.length) % all.length].id);
+}
+
+/** Tallet brukes i navn på disken og må aldri gå igjen, så klokken teller. */
+function addRoom(name, color = '') {
+  let id = Math.floor(Date.now() / 1000);
+  while (store.settings.rooms.some((r) => r.id === id)) id++;
+  const ok = op('room_add', { id, name, color });
+  settingsChanged();
+  return ok ? id : null;
+}
+
+/** Fjerner området med faner, bokmerker, historikk og alt nettstedene har lagret der. */
+async function removeRoom(id) {
+  const all = store.settings.rooms;
+  if (all.length < 2 || !all.some((r) => r.id === id)) return;
+  if (id === store.room) goRoom(all.find((r) => r.id !== id).id);
+  for (const t of tabsIn(id)) { tabs.splice(tabs.indexOf(t), 1); t.sleep(false); }
+  lastIn.delete(id);
+  for (let i = closed.length; i--;) if (closed[i].room === id) closed.splice(i, 1);
+  op('room_remove', { id });
+  settingsChanged();
+  await net.room(id).clearAll();
+}
+
+/** Åpner siden på nytt i et annet område. Innloggingen følger ikke med. */
+function sendToRoom(t, room) {
+  open(t.url, { room, background: true });
+  closeTab(t.id);
+  say(`Fanen er flyttet til ${store.settings.rooms.find((r) => r.id === room).name}.`);
+}
+
 function step(d) {
-  const i = tabs.findIndex((t) => t.id === active);
-  activate(tabs[(i + d + tabs.length) % tabs.length].id);
+  const mine = tabsIn(), i = mine.findIndex((t) => t.id === active);
+  activate(mine[(i + d + mine.length) % mine.length].id);
 }
 
 function pin(t) {
@@ -225,16 +286,17 @@ function pin(t) {
 }
 
 function moveTab(id, to) {
-  const i = tabs.findIndex((t) => t.id === id);
-  if (i < 0) return;
-  const [t] = tabs.splice(i, 1), pins = tabs.filter((x) => x.pinned).length;
-  tabs.splice(t.pinned ? Math.min(to, pins) : Math.max(to, pins), 0, t);
+  const t = tabs.find((x) => x.id === id);
+  if (!t) return;
+  const mine = tabsIn(t.room).filter((x) => x !== t), pins = mine.filter((x) => x.pinned).length;
+  mine.splice(t.pinned ? Math.min(to, pins) : Math.max(to, pins), 0, t);
+  tabs = [...tabs.filter((x) => x.room !== t.room), ...mine];
   push();
 }
 
 /** Går til en egen side, i en fane som alt viser den hvis det finnes en. */
 function openPage(name) {
-  const url = pageUrl(name), there = tabs.find((t) => t.url.split('#')[0] === url), t = current();
+  const url = pageUrl(name), there = tabsIn().find((t) => t.url.split('#')[0] === url), t = current();
   if (there) return activate(there.id);
   if (t?.url.startsWith(pageUrl('start'))) { ui.webContents.send('ui', { t: 'left' }); t.load(url); t.wc.focus(); } else open(url, { opener: t });
 }
@@ -267,7 +329,8 @@ function reload(hard) {
 function act(id) {
   const t = current(), wc = t?.wc, s = store.settings;
   const actions = {
-    newtab: () => open(s.newtab_home ? home() : pageUrl('start')), close: () => closeTab(active), reopen: () => { const p = closed.pop(); if (p) open(p.url); },
+    newtab: () => open(s.newtab_home ? home() : pageUrl('start')), close: () => closeTab(active), reopen: () => { const i = closed.findLastIndex((p) => p.room === store.room); if (i >= 0) open(closed.splice(i, 1)[0].url); },
+    nextroom: () => stepRoom(1), prevroom: () => stepRoom(-1), rooms: () => openPage('rooms'), welcome: () => openPage('welcome'), bookmarks: () => openPage('bookmarks'),
     next: () => step(1), prev: () => step(-1), pin: () => t && pin(t), mute: () => t?.mute(!t.muted), address: focusField,
     back: () => wc?.navigationHistory.goBack(), forward: () => wc?.navigationHistory.goForward(), reload: () => reload(false), hardreload: () => reload(true), home: () => t?.load(home()),
     bookmark: () => { if (t && isWeb(t.url)) { op('mark', { url: t.url, title: t.title }); push(); } },
@@ -300,15 +363,18 @@ function key(e, i, t) {
   const id = op('action', { combo: c }) || FIXED[c];
   if (id) { e.preventDefault(); return act(id); }
   const n = /^Ctrl\+([1-9])$/.exec(c)?.[1];
-  if (n) { e.preventDefault(); const x = n === '9' ? tabs.at(-1) : tabs[n - 1]; if (x) activate(x.id); }
+  if (n) { e.preventDefault(); const mine = tabsIn(), x = n === '9' ? mine.at(-1) : mine[n - 1]; if (x) return activate(x.id); }
+  const r = store.settings.rooms[/^Alt\+([1-9])$/.exec(c)?.[1] - 1];
+  if (r) { e.preventDefault(); goRoom(r.id); }
 }
 
 // ---- meldinger fra sidene og grensesnittet ----
 
 ipcMain.on('script', (e, url) => {
   let code = '';
+  const room = tabs.find((x) => x.wc === e.sender)?.room;
   // Rammen har ikke fått den nye adressen ennå, så den kommer fra preload.js, som siden ikke når.
-  try { code = op('script', { url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; } catch (x) { console.error(x); }
+  try { code = op('script', { room, url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; } catch (x) { console.error(x); }
   e.returnValue = code; // sendes med en gang, så den kan bare settes én gang
 });
 
@@ -319,7 +385,7 @@ ipcMain.on('page', (e, m) => {
   if (isWeb(url)) {
     if (m.t === 'css') { const css = op('css', { url, classes: m.classes, ids: m.ids }); if (css) t.post({ t: 'css', css }); }
     if (m.t === 'dirty') t.dirty = true;
-    if (m.t === 'login') op('remember', { list: 'logins', site: op('site', { url }).root });
+    if (m.t === 'login') op('remember', { list: 'logins', site: t.op('site', { url }).root });
     if (m.t === 'pick') {
       const mine = picking === t.id;
       picking = 0;
@@ -329,7 +395,8 @@ ipcMain.on('page', (e, m) => {
     return;
   }
   if (!internal(url)) return;
-  if (url.startsWith(pageUrl('settings'))) {
+  const on = (name) => url.split(/[?#]/)[0] === pageUrl(name);
+  if (on('settings') || on('welcome')) {
     if (m.t === 'set') set(String(m.key), m.value);
     if (m.t === 'reset') { op('reset'); settingsChanged(); refilter(); }
     if (m.t === 'record') recording = !!m.on;
@@ -338,14 +405,33 @@ ipcMain.on('page', (e, m) => {
       if (b) { fs.writeFileSync(store.file('background.jpg'), Buffer.from(b, 'base64')); set('start_image', true); }
     }
   }
+  if (on('rooms') || on('welcome')) {
+    if (m.t === 'room-add') { const id = addRoom(String(m.name || ''), String(m.color || '')); if (id && m.go) goRoom(id); }
+    if (m.t === 'room-remove') removeRoom(m.id);
+    if (m.t === 'room-go') goRoom(m.id);
+    if (m.t === 'room-set') { op('room_set', { id: m.id, name: m.name, color: m.color }); settingsChanged(); }
+  }
+  if (on('welcome')) {
+    const added = (id, pages) => { const n = t.op('import', { pages }); push(); t.post({ t: 'imported', id, found: pages.length, added: n }); };
+    if (m.t === 'sources') t.post({ t: 'sources', list: importer.sources().map(({ id, name, profile }) => ({ id, name, profile })) });
+    if (m.t === 'import') { try { added(m.id, importer.read(m.id)); } catch (x) { console.error(x); t.post({ t: 'imported', id: m.id, error: true }); } }
+    if (m.t === 'import-pages') added(undefined, m.pages);
+    if (m.t === 'welcomed') { op('welcomed'); t.load(home()); focusField(); }
+  }
+  if (on('bookmarks')) {
+    if (m.t === 'mark-delete' && t.op('marks')[m.i]?.url === m.url) t.op('delete_mark', { i: m.i });
+    if (m.t === 'folder-delete' && m.folder) t.op('delete_folder', { folder: m.folder });
+    t.post({ t: 'marks', list: t.op('marks') });
+    push();
+  }
   if (m.t === 'go') go(String(m.q || ''));
   if (m.t === 'home') t.load(pageUrl('start'));
   if (m.t === 'proceed') t.load(op('proceed', { page: url }));
   if (m.t === 'retry') t.load(t.url);
-  if (m.t === 'clear-history') { op('clear_history'); t.load(pageUrl('history')); }
+  if (m.t === 'clear-history') { t.op('clear_history'); t.load(pageUrl('history')); }
   if (url.startsWith(pageUrl('downloads'))) {
-    if (m.t === 'downloads') t.post({ t: 'downloads', list: net.downloads.list() });
-    if (m.t === 'download') net.downloads.act(m.id, m.act);
+    if (m.t === 'downloads') t.post({ t: 'downloads', list: net.downloads.list(t.room) });
+    if (m.t === 'download') net.downloads.act(t.room, m.id, m.act);
   }
 });
 
@@ -361,13 +447,16 @@ ipcMain.on('ui', (e, m) => {
     find: () => { const wc = current()?.wc; if (!m.text) return wc?.stopFindInPage('clearSelection'); wc?.findInPage(m.text, { forward: !m.back, findNext: !m.next }); },
     note: () => { const a = note?.act; note = null; push(); if (m.go && a) (a === 'restart' ? (update.restart(), quit()) : act(a)); },
     'menu-main': () => menus.main(at), 'menu-shield': () => { if (current()) menus.shield(current(), at); }, 'menu-tab': () => t && menus.tab(t, at), 'menu-bar': () => menus.bar(at),
-    'menu-mark': () => menus.mark(m.i, at), 'menu-marks': () => menus.marks(m.from || 0, at),
+    'menu-mark': () => menus.mark(m.i, at), 'menu-marks': () => menus.marks(m, at), 'menu-rooms': () => menus.rooms(at), room: () => goRoom(m.id),
   })[m.t]?.();
 });
 
 // ---- oppstart og avslutning ----
 
-const sessionNow = () => ({ tabs: tabs.map((t) => ({ url: t.url, title: t.title, pinned: t.pinned })), active: Math.max(0, tabs.findIndex((t) => t.id === active)), leftover: net.leftover() });
+const sessionNow = () => ({
+  tabs: tabs.map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, room: t.room })), active: Math.max(0, tabs.findIndex((t) => t.id === active)), room: store.room,
+  leftover: net.room(0).leftover(), leftovers: Object.fromEntries(store.settings.rooms.filter((r) => r.id).map((r) => [r.id, net.room(r.id).leftover()])),
+});
 
 function saveWindow() {
   if (!win.isMinimized() && !win.isFullScreen()) { const b = win.getNormalBounds(); op('window', { value: [b.x, b.y, b.x + b.width, b.y + b.height, win.isMaximized()] }); }
@@ -403,14 +492,14 @@ function createWindow() {
 
 async function quit() {
   if (quitting) return;
-  if (net.downloads.active() && !(await ask('Vil du lukke Nattugle?', 'En nedlasting er ikke ferdig, og vil bli avbrutt.', { yes: 'Lukk', no: 'Avbryt' }))) { if (!tabs.length) open(pageUrl('start')); return; }
+  if (net.downloads.active() && !(await ask('Vil du lukke Nattugle?', 'En nedlasting er ikke ferdig, og vil bli avbrutt.', { yes: 'Lukk', no: 'Avbryt' }))) { if (!tabsIn().length) open(pageUrl('start')); return; }
   quitting = true;
   saveWindow();
   const last = sessionNow();
   win.hide();
-  if (store.settings.clear_on_exit) { await net.clearAll().catch(console.error); last.leftover = []; }
+  if (store.settings.clear_on_exit) { for (const r of store.settings.rooms) await net.room(r.id).clearAll().catch(console.error); last.leftover = []; last.leftovers = {}; }
   store.save(last);
-  await session.defaultSession.cookies.flushStore().catch(() => {});
+  for (const r of store.settings.rooms) await net.room(r.id).session.cookies.flushStore().catch(() => {});
   if (!update.finish()) app.exit(0);
 }
 
@@ -421,7 +510,8 @@ async function updateFilters() {
 }
 
 async function clearData() {
-  if (await ask('Slett nettleserdata?', 'Dette sletter historikk, informasjonskapsler og hurtiglager. Du blir logget ut av alle nettsteder. Bokmerkene beholdes.', { yes: 'Slett', no: 'Avbryt' })) { await net.clearAll(); say('Nettleserdataene er slettet.'); }
+  const id = store.room, where = store.settings.rooms.length > 1 ? ` i arbeidsområdet ${roomNow().name}` : '';
+  if (await ask('Slett nettleserdata?', `Dette sletter historikk, informasjonskapsler og hurtiglager${where}. Du blir logget ut av alle nettsteder${where && ' der'}. Bokmerkene beholdes.`, { yes: 'Slett', no: 'Avbryt' })) { await net.room(id).clearAll(); say('Nettleserdataene er slettet.'); }
 }
 
 async function savePage(t) {
@@ -447,12 +537,11 @@ app.whenReady().then(async () => {
   filters = require('./filters');
   update = require('./update')({ say });
   net = require('./net').setup({
-    tabOf: (id) => tabs.find((t) => t.wc?.id === id), tabs: () => tabs, ask, dark, settingsChanged,
-    changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list() }); },
-    started: (x) => { if (x.item) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
+    tabOf: (id) => tabs.find((t) => t.wc?.id === id), tabs: tabsIn, ask, dark, settingsChanged,
+    changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
+    started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ win: () => win, ui: () => ui.webContents, tabs: () => tabs, current, act, open, go, close: closeTab, activate, pin, set, memory, settingsChanged, updateFilters, clearData, savePage, marks: (name, args) => { op(name, args); push(); } });
-  session.defaultSession.setSpellCheckerLanguages(['nb-NO', 'en-US']);
+  menus = require('./menus')({ win: () => win, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, set, memory, settingsChanged, updateFilters, clearData, savePage, marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   applyTheme();
   layout();
@@ -461,13 +550,19 @@ app.whenReady().then(async () => {
   // Filtrene må være på plass før den første nettsiden åpnes.
   if (!(await filters.start())) say('Filtrene kunne ikke lastes. Annonser blokkeres ikke nå.', null, '', 0);
 
-  const old = s.tabs || [];
+  const known = new Set(store.settings.rooms.map((r) => r.id)), old = (s.tabs || []).filter((p) => known.has(p.room || 0));
+  if (known.has(s.room)) store.room = s.room; else store.room = store.settings.rooms[0].id;
   const keep = store.settings.restore ? old : old.filter((p) => p.pinned);
-  for (const p of keep) { const t = new Tab(tabUi, p.url, p.title); t.pinned = !!p.pinned; tabs.push(t); }
-  net.forgetLater([...(s.leftover || []), ...old.filter((p) => !keep.includes(p) && isWeb(p.url)).map((p) => new URL(p.url).origin)]);
-  const urls = argUrls(process.argv);
+  for (const p of keep) { const t = new Tab(tabUi, p.url, p.title, p.room || 0); t.pinned = !!p.pinned; tabs.push(t); }
+  for (const id of known) {
+    const closedNow = old.filter((p) => (p.room || 0) === id && !keep.includes(p) && isWeb(p.url)).map((p) => new URL(p.url).origin);
+    net.room(id).forgetLater([...((id ? s.leftovers?.[id] : s.leftover) || []), ...closedNow]);
+  }
+  applyTheme();
+  const urls = argUrls(process.argv), mine = tabsIn(), was = tabs[keep.indexOf((s.tabs || [])[s.active])];
   if (urls.length) urls.forEach((u) => open(u));
-  else if (store.settings.restore && tabs.length) activate((tabs[s.active] || tabs[0]).id);
+  else if (!store.settings.welcomed) open(pageUrl('welcome'));
+  else if (store.settings.restore && mine.length) activate((mine.includes(was) ? was : mine[0]).id);
   else open(home());
   setInterval(tick, 10e3);
   setTimeout(() => filters.update(false).catch(console.error), 20e3);
@@ -475,4 +570,4 @@ app.whenReady().then(async () => {
   update.start();
 });
 
-if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };
+if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

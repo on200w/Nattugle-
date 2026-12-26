@@ -9,7 +9,7 @@ const PATHS = {
   downloads: '<path d="M8 2.5v7.5M4.8 7 8 10l3.2-3M3 13.5h10"/>', newtab: '<path d="M8 3v10M3 8h10"/>', settings: '<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>',
   menu: '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>', star: '<path d="m8 2 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5Z"/>', page: '<path d="M4 2h5l3 3v9H4ZM9 2v3h3"/>',
   search: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/>', clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>', sound: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 5.5a3.5 3.5 0 0 1 0 5"/>', muted: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 6.2l3.5 3.6M14 6.2l-3.5 3.6"/>',
-  up: '<path d="m4 10 4-4 4 4"/>', down: '<path d="m4 6 4 4 4-4"/>', more: '<path d="m4 4 4 4-4 4M8.5 4l4 4-4 4"/>',
+  folder: '<path d="M2 4.5h4.5L8 6h6v7H2Z"/>', up: '<path d="m4 10 4-4 4 4"/>', down: '<path d="m4 6 4 4 4-4"/>', more: '<path d="m4 4 4 4-4 4M8.5 4l4 4-4 4"/>',
 };
 const icon = (n) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = PATHS[n]; return s; };
 const below = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.bottom + 4 }; };
@@ -70,6 +70,28 @@ function drawTabs() {
   tight();
   if (S.set.side) tabs.get(S.active)?.e.scrollIntoView({ block: 'nearest' });
 }
+// ---- arbeidsområder ----
+
+let roomsShown = '';
+function drawRooms() {
+  const key = JSON.stringify([S.rooms, S.room, S.set.side]);
+  if (key === roomsShown) return;
+  roomsShown = key;
+  // Øverst vises bare området man er i, og resten ligger i menyen. På siden er det plass til alle.
+  $('#rooms').replaceChildren(...S.rooms.filter((r) => S.set.side || r.id === S.room).map((r) => {
+    const here = r.id === S.room, dot = el('i', { textContent: [...r.name][0].toUpperCase() });
+    if (r.color) dot.style.background = r.color;
+    const b = el('button', { className: 'room', title: here ? `${r.name}. Klikk for å bytte arbeidsområde.` : r.name }, dot, el('span', { textContent: r.name }));
+    b.setAttribute('aria-label', here ? `Arbeidsområde: ${r.name}` : `Bytt til ${r.name}`);
+    if (here) b.setAttribute('aria-current', 'true');
+    b.onclick = () => (here ? send('menu-rooms', below(b)) : send('room', { id: r.id }));
+    b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); send('menu-rooms', { x: e.clientX, y: e.clientY }); };
+    return b;
+  }));
+}
+$('#rooms').onwheel = (e) => { if (S.rooms.length > 1 && Date.now() - wheeled > 250) { wheeled = Date.now(); send('act', { act: e.deltaY > 0 ? 'nextroom' : 'prevroom' }); } };
+let wheeled = 0;
+
 const tight = () => { const t = [...$('#tabs').children].find((e) => !e.classList.contains('pinned')); $('#tabs').classList.toggle('tight', !!t && !S?.set.side && t.offsetWidth < 90); };
 
 // ---- verktøylinjen ----
@@ -135,17 +157,20 @@ function drawMarks() {
   if (key === marksShown && !box.hidden) return;
   marksShown = key;
   if (box.hidden) return;
-  const all = S.marks.map((name, i) => el('button', {
+  const all = S.marks.map(({ i, name, folder }) => (folder ? (() => {
+    const b = el('button', { className: 'mark folder', title: name, onclick: () => send('menu-marks', { folder, ...below(b) }) }, icon('folder'), el('span', { textContent: name }));
+    return b;
+  })() : el('button', {
     className: 'mark', textContent: name, title: name, onclick: (e) => send('mark', { i, new: e.ctrlKey }), onauxclick: (e) => { if (e.button === 1) send('mark', { i, new: true }); },
     oncontextmenu: (e) => { e.preventDefault(); e.stopPropagation(); send('menu-mark', { i, x: e.clientX, y: e.clientY }); },
-  }));
+  })));
   box.replaceChildren(...all);
   // Det som ikke får plass, legges i en meny.
   const room = box.clientWidth - 48;
   const from = all.findIndex((e) => e.offsetLeft + Math.min(e.scrollWidth, 170) - box.offsetLeft > room);
   if (from > 0) {
     all.slice(from).forEach((e) => e.remove());
-    const more = el('button', { className: 'mark more', title: 'Flere bokmerker', onclick: () => send('menu-marks', { from, ...below(more) }) }, icon('more'));
+    const more = el('button', { className: 'mark more', title: 'Flere bokmerker', onclick: () => send('menu-marks', { from: S.marks.slice(0, from).filter((m) => !m.folder).length, ...below(more) }) }, icon('more'));
     more.setAttribute('aria-label', more.title);
     box.append(more);
   }
@@ -241,7 +266,7 @@ window.app.on((m) => {
   $('#note').hidden = !m.note;
   if (m.note) { $('#note span').textContent = m.note.text; $('#note .go').textContent = m.note.label; $('#note .go').hidden = !m.note.label; }
   $('#new').title = 'Ny fane' + (m.keys.newtab ? ` (${m.keys.newtab})` : '');
-  drawTabs(); drawBar(); drawMarks();
+  drawRooms(); drawTabs(); drawBar(); drawMarks();
 });
 // Når siden får fokus, skal feltet vise hvor brukeren faktisk er.
 addEventListener('blur', () => input.blur());
