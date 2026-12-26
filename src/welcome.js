@@ -70,7 +70,7 @@ $$('[data-bool]').forEach((i) => (i.onchange = () => set(i.dataset.bool, i.check
 $('#search').append(...DATA.search.map((n, i) => el('option', { value: i, textContent: n })), ...(S.search === DATA.search.length ? [el('option', { value: S.search, textContent: 'Egen' })] : []));
 $('#search').onchange = (e) => set('search', +e.target.value);
 
-popular($('#exts'), []);
+popular($('#exts'), [], 6);
 
 // Arbeidsområder
 const addRoom = (name) => send({ t: 'room-add', name, color: freeColor(S.rooms) });
@@ -107,7 +107,7 @@ function draw() {
 nattugle.on((m) => {
   if (m.t === 'state') { S = m.settings; draw(); }
   if (m.t === 'standard') standard(m.state);
-  if (m.t === 'extensions') popular($('#exts'), m.have);
+  if (m.t === 'extensions') popular($('#exts'), m.have, 6);
   if (m.t === 'sources') sources(m.list);
   if (m.t === 'imported') imported(m);
 });

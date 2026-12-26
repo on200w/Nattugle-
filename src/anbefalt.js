@@ -8,9 +8,9 @@ const POPULAR = [
   ['nngceckbapebfimnlniiiahkandclblb', 'Bitwarden', 'Passordene dine på både mobil og PC. Krever en konto hos Bitwarden.'],
   ['clngdbkpkpeebahjckkjfobafhncgmne', 'Stylus', 'Gir nettsteder et nytt utseende, laget av deg eller andre.'],
 ];
-/** `have` er id-ene til de som er installert. */
-function popular(box, have) {
-  box.replaceChildren(...POPULAR.map(([id, name, about]) => {
+/** `have` er id-ene til de som er installert. Velkomstsiden viser bare de første. */
+function popular(box, have, count = POPULAR.length) {
+  box.replaceChildren(...POPULAR.slice(0, count).map(([id, name, about]) => {
     const done = have.includes(id), b = document.createElement('button'), row = document.createElement('div'), text = document.createElement('div'), title = document.createElement('b'), small = document.createElement('small');
     b.textContent = done ? 'Installert' : 'Installer';
     b.disabled = done;
