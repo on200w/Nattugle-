@@ -106,6 +106,8 @@ function setup(ui) {
       const h = d.requestHeaders;
       if (store.settings.gpc) { h['Sec-GPC'] = '1'; h.DNT = '1'; }
       if (foreign(d)) drop(h, 'cookie');
+      const own = ui.ownName(d.url);
+      if (own) { drop(h, 'user-agent'); h['User-Agent'] = own; }
       done({ requestHeaders: h });
     });
     ses.webRequest.onHeadersReceived(URLS, (d, done) => {

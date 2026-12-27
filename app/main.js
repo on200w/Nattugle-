@@ -30,6 +30,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'nattugle', privileges: { standard: true, secure: true } }, // nettleserens egne sider
   { scheme: 'nattugle-erstatning', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: true } }, // ufarlige erstatninger for blokkerte skript
 ]);
+const { ownName, tellGoogle } = require('./google')(app.userAgentFallback);
 // Samme navn som andre Chromium-nettlesere, både for nettsteder som avviser ukjente og for ikke å skille seg ut.
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|nattugle[^/ ]*)\/\S+/gi, '').replace(/Chrome\/(\d+)[\d.]+/, 'Chrome/$1.0.0.0');
 Menu.setApplicationMenu(null);
@@ -499,7 +500,7 @@ ipcMain.on('script', (e, url) => {
   let code = '';
   const room = tabs.find((x) => x.wc === e.sender)?.room;
   // Rammen har ikke fått den nye adressen ennå, så den kommer fra preload.js, som siden ikke når.
-  try { code = op('script', { room, url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; } catch (x) { console.error(x); }
+  try { code = op('script', { room, url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; code = tellGoogle(url) + code; } catch (x) { console.error(x); }
   e.returnValue = code; // sendes med en gang, så den kan bare settes én gang
 });
 
@@ -801,7 +802,7 @@ app.whenReady().then(async () => {
     current, open, activate, close: closeTab, ask, say: (text, ms) => say(text, null, '', ms), changed: push,
   });
   net = require('./net').setup({
-    visitStore: ext.visitStore, extensionOrigins: ext.origins,
+    ownName, visitStore: ext.visitStore, extensionOrigins: ext.origins,
     tabOf: (id) => tabs.find((t) => t.wc?.id === id), tabs: tabsIn, ask, dark, settingsChanged,
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },

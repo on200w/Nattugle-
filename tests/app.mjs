@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { screenshot } from './skjermbilde.mjs';
@@ -39,6 +39,7 @@ const PAGES = {
   'sprett.test/': doc(`<button id=b onclick="window.open('https://andre.test/')">åpne</button><script>window.auto=window.open('https://andre.test/')</script>`),
   'slem.test/': doc(`<iframe src="nattugle://app/settings"></iframe><script>setTimeout(()=>{location.href='nattugle://app/settings'},100)</script>`),
   'bar.test/': doc('<p>svart tekst</p>'), 'mork.test/': doc('<meta name=color-scheme content="dark"><p>lys tekst</p>'),
+  'accounts.google.com/v3/signin': doc('<script>window.sett={ua:navigator.userAgent,app:navigator.appVersion,kjerner:navigator.hardwareConcurrency,merker:navigator.userAgentData?.brands.map((b)=>b.brand)}</script>'),
   'consent.google.com/m': doc('<p id=main>Vi bruker informasjonskapsler</p><img src="https://securepubads.g.doubleclick.net/i.png" onerror="window.stoppet=1"><button onclick="window.nei=(window.nei||0)+1">Avvis alle</button><button>Godta alle</button>'),
   'to-steg.test/': doc('<div id=sp_message_container_1><iframe src="https://cmp.to-steg.test/1"></iframe></div><script>onmessage=(e)=>{window[e.data]=1;if(e.data==="tilpass")document.querySelector("iframe").src="https://cmp.to-steg.test/2"}</script>'),
   'cmp.to-steg.test/1': doc('<p>Vi bruker cookies</p><button class="message-button sp_choice_type_12" onclick="parent.postMessage(\'tilpass\',\'*\')">Tilpass eller avvis</button><button class="message-button sp_choice_type_11" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button>'),
@@ -292,6 +293,15 @@ await visit('mork.test', 'https://mork.test/');
 check('side som ber om mørkt, er mørk', (await pixel())[0] < 60, await pixel());
 await main((x) => { x.go('https://consent.youtube.com/m'); });
 check('YouTubes egen samtykkeside: avslår', await until(async () => (await url()) === 'https://consent.youtube.com/save?v=nei'), await url());
+// Googles innlogging avviser nettlesere som skjuler hva de er
+await visit('https://accounts.google.com/v3/signin');
+{
+  const x = await page('window.sett'), sent = seen.find((r) => r.key === 'accounts.google.com/v3/signin').headers['user-agent'];
+  check('Googles innlogging får vite hva nettleseren er', /Electron\/\d/.test(sent) && x.ua === sent && 'Mozilla/' + x.app === sent, [sent, x]);
+  check('og de ekte tallene om PC-en', x.kjerner === cpus().length, x.kjerner);
+}
+await visit('https://www.avis.test/');
+check('andre nettsteder får fortsatt det vanlige navnet', !/electron|nattugle/i.test(await page('navigator.userAgent')) && !/electron|nattugle/i.test(seen.findLast((r) => r.key === 'www.avis.test/').headers['user-agent']));
 await visit('https://consent.google.com/m');
 const asksOn = async (url, source) => main((n, [u, top]) => n.op('check', { url: u, top, source: top, kind: 'image', method: 'GET' }), [url, source]);
 check('Googles samtykkeside: ingenting blokkeres der, men ellers', (await asksOn('https://securepubads.g.doubleclick.net/i.png', 'https://consent.google.com/m')) === null && (await asksOn('https://securepubads.g.doubleclick.net/i.png', 'https://www.avis.test/')) !== null);

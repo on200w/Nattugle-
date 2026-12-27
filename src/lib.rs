@@ -42,6 +42,11 @@ fn flip(set: &mut BTreeSet<String>, v: String) {
     }
 }
 
+/// Googles innlogging avviser nettlesere som skjuler hva de er. Der oppgir Nattugle seg som seg selv, se app/google.js.
+fn google_login(url: &str) -> bool {
+    url.starts_with("https://") && matches!(host(url), "accounts.google.com" | "accounts.youtube.com")
+}
+
 /// Egne sider der Google spør om informasjonskapsler før de slipper brukeren videre.
 fn asks_consent(url: &str) -> bool {
     url.starts_with("https://") && matches!(host(url), "consent.google.com" | "consent.youtube.com")
@@ -335,7 +340,7 @@ impl Core {
                 }
                 let Some(b) = self.blocker.as_ref().filter(|_| is_web(url) && !self.store.is_allowed(top)) else { return Value::Null };
                 let set = &self.store.settings;
-                let known = set.fingerprint_off.contains(scam::root(host(top)));
+                let known = google_login(url) || set.fingerprint_off.contains(scam::root(host(top)));
                 let x = Extras { gpc: set.gpc, reject_cookies: set.reject_cookies, fingerprint: if known { 0 } else { set.fingerprint }, seed: self.seed ^ self.store.room.wrapping_mul(0x9e37_79b9) };
                 b.page_script(url, host(url), x).into()
             }
