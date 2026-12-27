@@ -21,6 +21,7 @@ jobs:
       - uses: ./.github/actions/klargjor
       - run: cargo test
       - run: node tests/filer.mjs
+      - run: node tests/motor.mjs
       - run: mkdir -p bilder && node tests/app.mjs
         env: { SHOTS: bilder, MEMORY: 1 }
       - run: node tests/passord-og-utvidelser.mjs

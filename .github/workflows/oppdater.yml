@@ -1,52 +1,65 @@
-# Holder motoren fersk. Hver mandag ser den etter en ny Electron og oppretter en sak hvis det finnes en.
-# Når eieren trykker «Run workflow» på hovedgrenen, tas den nye motoren inn og prøves på Windows. Selve utgivelsen
-# gjøres alltid med «Gi ut», så hver versjon får SHA-256 og bevis på hvor den er bygget.
+# Holder motoren fersk uten at noen må gjøre noe. Hver natt ser den etter en rettelse til Electron, som har Chromium i seg.
+# Finnes det en, prøves den på Windows. Består alt, heves versjonen, og «Gi ut» startes. Den kjører prøvene en gang til.
+#   - Bare rettelser innen samme hovedversjon tas inn slik. En ny hovedversjon gir en sak, og eieren bestemmer.
+#   - Er det noe på main som ikke er gitt ut, stopper den og lager en sak. Uferdig arbeid skal ikke følge med.
+#   - Feiler en prøve, blir ingenting gitt ut, og den lager en sak.
+# Skru den av under Actions → Oppdater motoren → ⋯ → Disable workflow.
 name: Oppdater motoren
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 6 * * 1'
+    - cron: '17 3 * * *'
 permissions: {}
 concurrency: oppdater-motoren
 jobs:
   se-etter:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     outputs:
-      versjon: ${{ steps.ny.outputs.versjon }}
+      ny: ${{ steps.klar.outputs.ny }}
     steps:
       - uses: actions/checkout@v4
-      - id: ny
+        with: { fetch-depth: 0 }
+      - id: valg
+        run: node tools/motor.mjs
+      - if: steps.valg.outputs.stor
+        env: { STOR: '${{ steps.valg.outputs.stor }}' }
         run: |
-          now=$(node -p "require('./package.json').devDependencies.electron")
-          new=$(npm view electron dist-tags.latest)
-          [[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Uventet svar: $new"; exit 1; }
-          echo "Har $now, nyeste er $new"
-          [ "$now" = "$new" ] || echo "versjon=$new" >> "$GITHUB_OUTPUT"
-      - if: github.event_name == 'schedule' && steps.ny.outputs.versjon
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          NY: ${{ steps.ny.outputs.versjon }}
-        run: |
-          title="Ny motor: Electron $NY"
+          title="Ny hovedversjon av motoren: Electron ${STOR%%.*}"
           if gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -qxF "$title"; then echo "Saken finnes fra før"; exit 0; fi
-          printf 'Electron %s er ute, og kan ha sikkerhetsrettelser. Hva som er nytt: https://github.com/electron/electron/releases/tag/v%s\n\n1. Kjør [Oppdater motoren](https://github.com/%s/actions/workflows/oppdater.yml). Den prøver motoren på Windows og hever versjonen.\n2. Kjør [Gi ut](https://github.com/%s/actions/workflows/gi-ut.yml) når den er ferdig.\n' "$NY" "$NY" "$GH_REPO" "$GH_REPO" > sak.md
+          printf 'Electron %s er ute. Hovedversjonen Nattugle bruker nå, får sikkerhetsrettelser i omtrent et halvt år fra den kom, så denne må tas inn i god tid. Den kan endre hvordan ting virker, og tas derfor ikke inn av seg selv.\n\nHva som er nytt: https://github.com/electron/electron/releases/tag/v%s\n' "$STOR" "$STOR" > sak.md
+          gh issue create --title "$title" --body-file sak.md
+      - id: klar
+        if: steps.valg.outputs.ny
+        env: { NY: '${{ steps.valg.outputs.ny }}' }
+        run: |
+          ute=$(gh release view --json tagName --jq .tagName)
+          if git diff --quiet "$ute" HEAD -- . ':!docs' ':!*.md' ':!.github' ':!tests' ':!tools/motor.mjs'; then echo "ny=$NY" >> "$GITHUB_OUTPUT"; exit 0; fi
+          title="Electron $NY venter på arbeid som ikke er gitt ut"
+          if gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -qxF "$title"; then echo "Saken finnes fra før"; exit 0; fi
+          printf 'Electron %s kan ha sikkerhetsrettelser, men main har endringer som ikke var med i %s. Gi ut dem først, så tas motoren inn neste natt.\n' "$NY" "$ute" > sak.md
           gh issue create --title "$title" --body-file sak.md
   motor:
     needs: se-etter
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.se-etter.outputs.versjon
+    if: needs.se-etter.outputs.ny
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
       contents: write
+      actions: write # starter «Gi ut»
+      issues: write
     defaults: { run: { shell: bash } }
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      NY: ${{ needs.se-etter.outputs.versjon }}
+      NY: ${{ needs.se-etter.outputs.ny }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,19 +70,33 @@ jobs:
           npm install --save-dev --save-exact "electron@$NY"
           npm ci --prefix app
           (cd app && npm version patch --no-git-tag-version)
+          v=$(node -p "require('./app/package.json').version")
+          sed -i "0,/^version = .*/s//version = \"$v\"/" Cargo.toml
           npm run core
-          npm test
-          npm run dist
-          node tests/installert.mjs
-          node tests/oppdatering.mjs
+      - run: npm test
+        timeout-minutes: 14
+      - run: node tests/vindu.mjs
+        timeout-minutes: 12
+      - run: node tests/lukke.mjs && node tests/krasj.mjs
+        timeout-minutes: 6
+      - run: npm run dist
+        timeout-minutes: 8
+      - run: node tests/installert.mjs && node tests/oppdatering.mjs
+        timeout-minutes: 11
+      # Har noen lagt noe på main i mellomtiden, nektes push, og da prøves alt på nytt neste natt.
       - run: |
           set -e
           v=$(node -p "require('./app/package.json').version")
-          sed -i "0,/^version = .*/s//version = \"$v\"/" Cargo.toml
-          cargo metadata --format-version 1 --offline > /dev/null
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json app/package.json app/package-lock.json Cargo.toml Cargo.lock
           git commit -m "Nattugle $v med Electron $NY"
-          git push
-          echo "Nattugle $v med Electron $NY ligger på main. Kjør «Gi ut» for å gi den ut." >> "$GITHUB_STEP_SUMMARY"
+          git push origin HEAD:main
+          gh workflow run gi-ut.yml --ref main
+          echo "Nattugle $v med Electron $NY er prøvd og på vei ut." >> "$GITHUB_STEP_SUMMARY"
+      - if: failure()
+        run: |
+          title="Electron $NY besto ikke prøvene"
+          if gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -qxF "$title"; then echo "Saken finnes fra før"; exit 0; fi
+          printf 'Electron %s er ikke tatt inn, og ingenting er gitt ut. Se [kjøringen](https://github.com/%s/actions/runs/%s). Den prøver igjen neste natt.\n' "$NY" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > sak.md
+          gh issue create --title "$title" --body-file sak.md

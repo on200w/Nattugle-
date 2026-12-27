@@ -136,8 +136,9 @@ npm test        # kjører hele nettleseren mot en lokal nettserver
 npm run dist    # lager installeren
 ```
 
-GitHub Actions kjører testene på Windows ved hver endring. `gi-ut.yml` gir ut versjonen på hovedgrenen, og
-`oppdater.yml` bytter til nyeste motor først. Begge startes for hånd, og installerte Nattugler henter utgivelsen selv.
+GitHub Actions kjører testene på Windows ved hver endring. `gi-ut.yml` gir ut versjonen på hovedgrenen.
+Installerte Nattugler henter den selv. `oppdater.yml` ser hver natt etter rettelser til motoren, prøver dem på Windows og gir
+dem ut når alt består. Nye hovedversjoner av motoren tas inn for hånd.
 
 ## Lisens
 

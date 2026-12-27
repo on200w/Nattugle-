@@ -1,5 +1,5 @@
 # Gir ut versjonen som står i app/package.json, så installerte Nattugler henter den selv.
-# Starter bare når eieren trykker «Run workflow» på hovedgrenen.
+# Starter når eieren trykker «Run workflow» på hovedgrenen, eller når oppdater.yml har tatt inn en sikkerhetsrettelse i motoren.
 name: Gi ut
 on:
   workflow_dispatch:
@@ -7,6 +7,7 @@ permissions:
   contents: write
   id-token: write # beviset på hvor filen er bygget
   attestations: write
+  issues: write # sier fra hvis en automatisk utgivelse stopper
 concurrency: utgivelse
 jobs:
   utgivelse:
@@ -49,3 +50,9 @@ jobs:
           sha=$(cut -d' ' -f1 dist/SHA256SUMS.txt)
           printf 'Last ned `Nattugle-Chromium-installer.exe`. Installerte versjoner oppdaterer seg selv.\n\nSHA-256: `%s`\n\nFilen er ikke signert, så Windows advarer. Slik kontrollerer du den: https://on200w.github.io/Nattugle-/#kontroll\n' "$sha" > tekst.md
           gh release create "v$v" dist/Nattugle-Chromium-installer.exe dist/Nattugle-Chromium-installer.exe.blockmap dist/latest.yml dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Nattugle $v" --notes-file tekst.md
+      - if: failure() && github.actor == 'github-actions[bot]'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          v=$(node -p "require('./app/package.json').version")
+          printf 'Den nye motoren ligger på main, men Nattugle %s ble ikke gitt ut. Se [kjøringen](https://github.com/%s/actions/runs/%s), og kjør [Gi ut](https://github.com/%s/actions/workflows/gi-ut.yml) når feilen er rettet.\n' "$v" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_REPOSITORY" > sak.md
+          gh issue create --title "Nattugle $v ble ikke gitt ut" --body-file sak.md
