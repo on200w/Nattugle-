@@ -11,6 +11,17 @@
   WriteRegStr HKCU "Software\Classes\${ID}\shell\open\command" "" '"$INSTDIR\Nattugle.exe" -- "%1"'
 !macroend
 
+; Husker om snarveien på skrivebordet fantes før filene byttes ut. Windows kan foreslå å slette den mens programmet er borte.
+!ifndef BUILD_UNINSTALLER
+  Var haddeSkrivebord
+  !macro customInit
+    StrCpy $haddeSkrivebord "nei"
+    ${if} ${FileExists} "$DESKTOP\${SHORTCUT_NAME}.lnk"
+      StrCpy $haddeSkrivebord "ja"
+    ${endIf}
+  !macroend
+!endif
+
 !macro customInstall
   !insertmacro nattugleType "NattugleURL" "Nettadresse i Nattugle"
   WriteRegStr HKCU "Software\Classes\NattugleURL" "URL Protocol" ""
@@ -30,13 +41,14 @@
   WriteRegStr HKCU "Software\Classes\.html\OpenWithProgids" "NattugleHTML" ""
   WriteRegStr HKCU "Software\RegisteredApplications" "Nattugle" "${NETTLESER}\Capabilities"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
-  ; electron-builder retter ikke en snarvei som er borte eller peker feil. Brukes den mens programmet byttes ut under en
-  ; oppdatering, kan Windows fjerne den eller peke den til en annen fil i mappen. Den i Start-menyen lages derfor på nytt hver
-  ; gang. Den på skrivebordet lages bare på nytt hvis den er der, for brukeren kan ha slettet den.
+  ; Under en oppdatering flyttes den gamle versjonen til en midlertidig mappe. Brukes en snarvei akkurat da, følger Windows
+  ; etter dit, og snarveien blir ødelagt når mappen slettes. electron-builder retter den ikke. Den i Start-menyen lages
+  ; derfor på nytt hver gang, og den på skrivebordet når den fantes fra før.
   CreateShortCut "$newStartMenuLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
   ClearErrors
   WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
   ${if} ${FileExists} "$newDesktopLink"
+  ${orIf} $haddeSkrivebord == "ja"
     CreateShortCut "$newDesktopLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
     ClearErrors
     WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"

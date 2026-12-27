@@ -43,8 +43,8 @@ const target = (l = link) => { try { return ps(`(New-Object -ComObject WScript.S
 const inStart = () => { try { return ps(`(Get-StartApps | ? Name -eq '${build.productName}').AppID`); } catch { return ''; } };
 must('snarveien finnes før oppdateringen', existsSync(link));
 rmSync(link);
-// En snarvei kan også ende opp med å peke til en annen fil i programmappen.
-const desk = path.join(ps("[Environment]::GetFolderPath('Desktop')"), build.productName + '.lnk'), wrong = path.join(dir, 'THIRD-PARTY.md');
+// Brukes en snarvei mens filene byttes ut, peker Windows den til den gamle versjonen i en midlertidig mappe som så slettes.
+const desk = path.join(ps("[Environment]::GetFolderPath('Desktop')"), build.productName + '.lnk'), wrong = path.join(tmpdir(), 'nsaTest.tmp', 'old-install', build.productName + '.exe');
 const aim = (l, to) => ps(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${l}'); $s.TargetPath = '${to}'; $s.Save()`);
 must('snarveien på skrivebordet finnes', existsSync(desk));
 aim(desk, wrong);

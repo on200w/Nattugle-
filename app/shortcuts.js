@@ -1,6 +1,6 @@
 'use strict';
-// Retter snarveier til Nattugle som peker feil. Brukes en snarvei mens programmet byttes ut under en oppdatering,
-// kan Windows peke den til en annen fil i programmappen, og da åpnes den hver gang.
+// Retter snarveier til Nattugle som peker feil. Når programmet byttes ut under en oppdatering, flyttes det gamle til en
+// midlertidig mappe. Brukes en snarvei akkurat da, følger Windows etter dit, og snarveien blir ødelagt når mappen slettes.
 const fs = require('node:fs');
 const path = require('node:path');
 const { app, shell } = require('electron');
@@ -16,8 +16,9 @@ module.exports = function repair() {
       const link = path.join(place, n);
       try {
         const { target } = shell.readShortcutLink(link);
-        // Bare snarveier til noe i vår egen mappe røres. Brukeren kan ha laget andre med samme navn.
-        if (target.toLowerCase() === exe.toLowerCase() || !target.toLowerCase().startsWith(dir)) continue;
+        const to = target.toLowerCase();
+        // Brukeren kan ha laget andre snarveier med samme navn. De røres ikke.
+        if (to === exe.toLowerCase() || !(to.startsWith(dir) || to.endsWith('\\old-install\\nattugle.exe'))) continue;
         shell.writeShortcutLink(link, 'replace', { target: exe, cwd: path.dirname(exe), icon: exe, iconIndex: 0, appUserModelId: 'no.nattugle.chromium' });
       } catch (e) { console.error(e); }
     }
