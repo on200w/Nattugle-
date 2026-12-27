@@ -36,12 +36,13 @@ section>div,header>div{max-width:760px;margin:0 auto;display:grid;gap:18px}
   <p><a href="./">Tilbake til Nattugle</a></p>
   <h1>Personvern i Nattugle</h1>
   <p>Nattugle har ingen konto og ingen egen server, og samler ikke inn statistikk om hva du gjør. Bokmerker, historikk og passord blir på PC-en din. Her står det hva som lagres, og hvem nettleseren kontakter.</p>
-  <p class="dus">Gjelder Nattugle 0.8.3 og nyere. Sist oppdatert 27. desember 2026.</p>
+  <p class="dus">Gjelder Nattugle 0.8.5 og nyere. Sist oppdatert 27. desember 2026.</p>
 </div></header>
 <main>
 <section><div>
   <h2>Dette ligger på PC-en din</h2>
   <p>Faner, historikk, bokmerker, innstillinger, utvidelser og det nettsteder har lagret, ligger i <code>%LOCALAPPDATA%\Nattugle Chromium</code>. Hvert arbeidsområde har sine egne bokmerker, sin egen historikk og sine egne innlogginger.</p>
+  <p>Nattugle beholder også én sikkerhetskopi av innstillingene og bokmerkene fra forrige start i samme mappe, i tilfelle en fil blir skadet.</p>
   <p>Lagrede passord krypteres med en nøkkel som Windows har for brukeren din. De sendes bare til nettstedet du logger inn på. Et program som kjører som deg på PC-en, kan likevel lese dem, som i andre nettlesere.</p>
   <p>Når du avinstallerer Nattugle, blir mappen liggende. Slett den selv hvis du vil fjerne alt.</p>
 </div></section>
@@ -49,7 +50,7 @@ section>div,header>div{max-width:760px;margin:0 auto;display:grid;gap:18px}
   <h2>Disse kontakter Nattugle av seg selv</h2>
   <p>De som får en forespørsel, ser alltid IP-adressen din. Nattugle sender ikke med hvilke nettsteder du besøker.</p>
   <div class="hvem">
-    <div><h3>GitHub, for nye versjoner</h3><p>Nattugle ser etter en ny versjon ved oppstart og hver fjerde time. Med forespørselen følger et tilfeldig nummer som oppdateringsprogrammet lager på PC-en. Det sier ikke hvem du er, men er likt fra gang til gang.</p></div>
+    <div><h3>GitHub, for nye versjoner</h3><p>Nattugle ser etter en ny versjon ved oppstart og hver fjerde time. Det følger ikke med noe nummer som kan kjenne deg igjen. Versjoner før 0.8.5 sendte et tilfeldig, fast nummer.</p></div>
     <div><h3>GitHub, for filterlister</h3><p>Listene over annonser, sporing og svindel hentes annenhver dag, uten informasjonskapsler. Adressene du åpner, sjekkes mot listene på PC-en.</p></div>
     <div><h3>Google, bare hvis du har utvidelser</h3><p>Nattugle spør Google om nye versjoner etter oppstart og hver tolvte time. Google får vite hvilke utvidelser du har. Utvidelsene hentes også derfra.</p></div>
   </div>
