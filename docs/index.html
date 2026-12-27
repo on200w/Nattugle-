@@ -5,9 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nattugle nettleser</title>
 <meta name="description" content="Nattugle er en liten nettleser for Windows som stopper annonser og sporing og advarer mot svindelsider. Gratis og med åpen kildekode.">
+<link rel="canonical" href="https://on200w.github.io/Nattugle-/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:url" content="https://on200w.github.io/Nattugle-/">
 <meta property="og:title" content="Nattugle">
 <meta property="og:description" content="En liten nettleser for Windows som stopper annonser og sporing og advarer mot svindelsider.">
 <meta property="og:image" content="https://on200w.github.io/Nattugle-/bilder/deling.png">
+<meta property="og:image:alt" content="Logoen til Nattugle, en grønn ugle med gule øyne.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0c2a20">
 <link rel="icon" href="favicon.ico">
 <link rel="preload" href="skrift/bricolage.woff2" as="font" type="font/woff2" crossorigin>
@@ -58,11 +64,17 @@ figcaption{margin-top:12px;font-size:15px;color:var(--dus)}
 .gul :focus-visible{outline-color:var(--dyp)}
 .gul .knapp{background:var(--natt);color:var(--lys)}
 .gul .knapp:hover{background:var(--skog)}
+.last{display:grid;gap:12px;justify-items:start}
 .steg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px;margin:40px 0;padding:0;list-style:none}
 .steg li{display:grid;gap:8px;align-content:start;border-top:3px solid var(--dyp);padding-top:16px}
 .grenser{margin:32px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 64px}
 .grenser b{display:block;font-size:18px}
 #omrader img{box-shadow:0 20px 48px #0004}
+summary{cursor:pointer;width:max-content;max-width:100%;padding:12px 20px;border-radius:12px;font-weight:700;box-shadow:inset 0 0 0 1.5px #6f9583}
+summary:hover{background:var(--natt)}
+details[open] summary{margin-bottom:22px}
+.innhold{display:grid;gap:22px}
+.tilpc{border:0;cursor:pointer;font-family:inherit}
 .smal{display:grid;gap:22px}
 .smal>*{max-width:760px}
 .vern form{display:grid;gap:18px}
@@ -96,8 +108,10 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
  .to,.snu,.steg,.liste,.grenser{grid-template-columns:minmax(0,1fr)}
  .snu .tekst{order:0}
  nav{margin:14px max(5vw,20px) 0;padding-left:16px}
- nav a:not(.last){display:none}
+ nav a:not(.mobil){display:none}
+ nav a{padding:8px 9px;white-space:nowrap}nav b{font-size:20px}
 }
+@media(max-width:430px){nav{gap:0;padding-left:12px}nav a{font-size:15px;padding:9px 7px}nav b{font-size:19px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -125,7 +139,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
       <g fill="#ffc93c"><path d="M88 244q8-9 16 0v20q-8 9-16 0ZM106 246q8-9 16 0v20q-8 9-16 0ZM136 246q8-9 16 0v20q-8 9-16 0ZM154 244q8-9 16 0v20q-8 9-16 0Z"/></g>
     </g>
   </svg>
-  <nav aria-label="Hovedmeny"><b>Nattugle</b><a href="#vern">Vern</a><a href="#tilpass">Tilpasning</a><a href="#omrader">Arbeidsområder</a><a href="#installer">Installering</a><a href="#kontroll">Kontroll</a><a href="#problemer">Meld problem</a><a class="last" href="https://github.com/on200w/Nattugle-">Kildekode</a></nav>
+  <nav aria-label="Hovedmeny"><b>Nattugle</b><a href="#vern">Vern</a><a href="#tilpass">Tilpasning</a><a href="#omrader">Arbeidsområder</a><a class="mobil" href="#installer">Installering</a><a href="#kontroll">Kontroll</a><a class="mobil" href="#problemer">Meld problem</a><a href="https://github.com/on200w/Nattugle-">Kildekode</a></nav>
   <div class="helt"><div class="i"><div class="tekst">
     <h1>Nettleseren som holder øye med annonser, sporing og svindel</h1>
     <p>Nattugle er en lett nettleser for Windows, bygget på Chromium. Vernet er innebygd, og nesten alt er på fra første start.</p>
@@ -134,10 +148,19 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   </div></div></div>
 </header>
 <main>
+<section class="b"><div class="i to">
+  <div class="tekst">
+    <h2>Stopper opp når adressen ligner på banken din</h2>
+    <p>Nattugle kjenner igjen adresser som etterligner norske banker, Vipps, BankID, Posten og Skatteetaten. Du får en advarsel og en lenke til den ekte siden.</p>
+    <p class="dus">Adressene sjekkes også mot lister over falske butikker og svindel. Listene ligger på PC-en din. Ingen liste fanger alt, så vær fortsatt forsiktig.</p>
+  </div>
+  <figure><picture><source media="(max-width:600px)" srcset="bilder/svindeladvarsel-mobil.webp" width="940" height="790"><img src="bilder/svindeladvarsel.webp" width="1380" height="1022" alt="Nattugle med en advarsel: Dette kan være svindel. Adressen vipps-betaling.com ligner på Vipps, men tilhører ikke Vipps."></picture></figure>
+</div></section>
+
 <section class="b vern" id="vern"><div class="i">
   <h2>Dette tar Nattugle seg av</h2>
   <div class="liste">
-    <div><h3>Annonser og sporing</h3><p>Bruker filtrene fra uBlock Origin, EasyList og en egen norsk liste. Sporingskoder fjernes også fra lenker.</p></div>
+    <div><h3>Annonser og sporing</h3><p>Bruker filtrene fra uBlock Origin, EasyList og Dandelion Sprouts norske liste. Sporingskoder fjernes også fra lenker.</p></div>
     <div><h3>Samtykkebannere</h3><p>Trykker «Avvis» når banneret har en slik knapp, og skjuler andre bannere.</p></div>
     <div><h3>Spor etter besøket</h3><p>Det et nettsted har lagret, slettes når du lukker den siste fanen med det. Du velger hvem som får huske deg.</p></div>
     <div><h3>Gjenkjenning av PC-en</h3><p>Nettsteder får litt ulike svar om skjermkort, lyd og maskinvare, så det blir vanskeligere å følge deg.</p></div>
@@ -148,22 +171,13 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   </div>
 </div></section>
 
-<section class="b"><div class="i to">
-  <div class="tekst">
-    <h2>Stopper opp når adressen ligner på banken din</h2>
-    <p>Nattugle kjenner igjen adresser som etterligner norske banker, Vipps, BankID, Posten og Skatteetaten. Du får en advarsel og en lenke til den ekte siden.</p>
-    <p class="dus">Adressene sjekkes også mot lister over falske butikker og svindel. Listene ligger på PC-en din. Ingen liste fanger alt, så vær fortsatt forsiktig.</p>
-  </div>
-  <figure><img src="bilder/svindeladvarsel.webp" width="2000" height="800" alt="Advarsel i Nattugle: Dette kan være svindel. Adressen vipps-betaling.com ligner på Vipps, men tilhører ikke Vipps."><figcaption>Advarselen slik den ser ut i Nattugle.</figcaption></figure>
-</div></section>
-
 <section class="b gul" id="omrader"><div class="i to">
   <div class="tekst">
     <h2>Hold jobb og privat fra hverandre</h2>
     <p>Et arbeidsområde har sine egne faner, innlogginger, bokmerker og historikk. Du kan være logget inn med jobbkontoen i ett og din egen i et annet.</p>
     <p>Bytt med prikkene nederst, og legg nettstedene du bruker mest som favoritter øverst.</p>
   </div>
-  <figure><img src="bilder/arbeidsomrader.webp" width="2000" height="1343" loading="lazy" alt="Nattugle med menyen for arbeidsområder åpen, favoritter og faner på siden, og en prikk for hvert arbeidsområde nederst."></figure>
+  <figure><picture><source media="(max-width:600px)" srcset="bilder/arbeidsomrader-mobil.webp" width="860" height="1020"><img src="bilder/arbeidsomrader.webp" width="1380" height="1020" loading="lazy" alt="Nattugle med faner på venstre side og menyen for arbeidsområder åpen. Den viser Privat og Jobb."></picture></figure>
 </div></section>
 
 <section class="b vern" id="tilpass"><div class="i to snu">
@@ -172,7 +186,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <p>Velg blant ferdige farger eller lag dine egne. Legg fanene øverst eller på siden, flytt knappene i verktøylinjen og bytt hurtigtaster.</p>
     <p class="dus">Trykk <b>Ctrl + komma</b> for å åpne innstillingene.</p>
   </div>
-  <figure><img src="bilder/innstillinger.webp" width="2000" height="1343" loading="lazy" alt="Innstillingene i Nattugle med valg av tema, farger, størrelse og plassering av faner."></figure>
+  <figure><picture><source media="(max-width:600px)" srcset="bilder/innstillinger-mobil.webp" width="720" height="760"><img src="bilder/innstillinger.webp" width="1150" height="940" loading="lazy" alt="Innstillingene i Nattugle med lyst og mørkt tema og ferdige fargesett."></picture></figure>
 </div></section>
 
 <section class="b gul" id="installer"><div class="i">
@@ -188,7 +202,8 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 
 <section class="b vern" id="kontroll"><div class="i smal">
   <h2>Kontroller filen før du åpner den</h2>
-  <p>Alle utgivelser har et fingeravtrykk, SHA-256. Stemmer det med filen du lastet ned, er den nøyaktig den som ble lagt ut, og ikke skadet eller byttet på veien.</p>
+  <p>Hver utgivelse har et fingeravtrykk. Er det likt på filen du lastet ned, er filen nøyaktig den som ble lagt ut. Kontrollen tar et par minutter på PC-en.</p>
+  <details id="sjekk"><summary>Vis hvordan du kontrollerer filen</summary><div class="innhold">
   <dl><dt>Fil</dt><dd>Nattugle-Chromium-installer.exe, versjon <span data-v>0.8.3</span></dd><dt>SHA-256</dt><dd><code id="sha" data-sha>38b915525cdaae3a4e5965c3e5da7cd40bebe125905a1c24ba4e9b1208dab9e5</code></dd></dl>
   <ol>
     <li>Åpne Start-menyen, skriv <b>PowerShell</b> og trykk Enter.</li>
@@ -197,13 +212,14 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   </ol>
   <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>38b915525cdaae3a4e5965c3e5da7cd40bebe125905a1c24ba4e9b1208dab9e5</span>"</code><button id="kopier" type="button">Kopier</button></div>
   <p class="dus">Fingeravtrykket viser at filen er uendret, ikke hvem som har laget den. Hver utgivelse bygges derfor åpent på GitHub, som også lager et signert bevis på hvilken kildekode filen kommer fra. Har du GitHub CLI, sjekker du det med <code>gh attestation verify Nattugle-Chromium-installer.exe --repo on200w/Nattugle-</code></p>
+  </div></details>
   <p><a href="https://github.com/on200w/Nattugle-/releases/latest">Se utgivelsen på GitHub</a></p>
 </div></section>
 
 <section class="b"><div class="i">
   <h2>Greit å vite før du bytter</h2>
   <ul class="grenser">
-    <li><b>Tunge nettsteder bruker fortsatt mye minne</b><span class="dus">Med fem nettsteder åpne brukte Nattugle rundt en tredel mindre enn Chrome i testen vår. Det varierer med hva du åpner.</span></li>
+    <li><b>Tunge nettsteder bruker fortsatt mye minne</b><span class="dus">Med fem nettsteder åpne brukte Nattugle 0.8.3 770 MB og Chrome 159 1048 MB, altså rundt en fjerdedel mindre. Det er én måling fra 27. desember 2026, og tallene varierer med hva du åpner. <a href="https://github.com/on200w/Nattugle-/blob/main/tests/minne.mjs">Se nettstedene og hvordan vi målte</a></span></li>
     <li><b>Ikke alle utvidelser virker</b><span class="dus">Nattugle lagrer passord og henter utvidelser fra Chrome Nettmarked. Dark Reader, Bitwarden og SponsorBlock starter som de skal, men skript i Tampermonkey og utvidelser som selv blokkerer annonser, virker ikke fullt ut.</span></li>
     <li><b>Noen strømmetjenester virker ikke</b><span class="dus">Netflix og andre med kopisperre krever en lisens Nattugle ikke har.</span></li>
     <li><b>Noen sider kan slutte å virke</b><span class="dus">Klikk på skjoldet for å slå av blokkeringen på ett nettsted.</span></li>
@@ -224,7 +240,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   <p><a href="https://github.com/on200w/Nattugle-/issues">Se det andre har meldt</a></p>
 </div></section>
 </main>
-<footer><div class="i"><span>Nattugle er fri programvare under GPL-3.0.</span><span><a href="https://github.com/on200w/Nattugle-">Kildekode</a> · <a href="https://github.com/on200w/Nattugle-/blob/main/THIRD-PARTY.md">Innhold fra andre</a> · <a href="#problemer">Meld fra om feil</a></span></div></footer>
+<footer><div class="i"><span>Nattugle er fri programvare under GPL-3.0.</span><span><a href="https://github.com/on200w/Nattugle-">Kildekode</a> · <a href="personvern.html">Personvern</a> · <a href="https://github.com/on200w/Nattugle-/blob/main/THIRD-PARTY.md">Innhold fra andre</a> · <a href="#problemer">Meld fra om feil</a></span></div></footer>
 <script>
 {
   const blikk = document.getElementById('blikk');
@@ -232,6 +248,21 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     const r = blikk.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.max(Math.hypot(x, y), 1), k = Math.min(d / 25, 13) / d;
     blikk.setAttribute('transform', `translate(${(x * k).toFixed(1)} ${(y * k).toFixed(1)})`);
   }, { passive: true });
+  // Forklaringen skal være åpen når noen følger en lenke til den.
+  const vis = () => { if (location.hash === '#kontroll') document.getElementById('sjekk').open = true; };
+  addEventListener('hashchange', vis); vis();
+  document.querySelectorAll('a[href="#kontroll"]').forEach((a) => a.addEventListener('click', () => { document.getElementById('sjekk').open = true; }));
+  // Installeren kan ikke brukes på mobil, så der sender knappen siden videre til PC-en.
+  if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.querySelectorAll('a.knapp').forEach((a) => {
+    const adresse = 'https://on200w.github.io/Nattugle-/', b = document.createElement('button'), sagt = document.createElement('span'), boks = document.createElement('div');
+    b.type = 'button'; b.className = 'knapp tilpc'; b.textContent = 'Send lenken til PC-en';
+    sagt.setAttribute('role', 'status'); sagt.textContent = 'Nattugle virker bare på Windows.';
+    b.onclick = async () => {
+      if (navigator.share) { try { await navigator.share({ title: 'Nattugle', url: adresse }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(adresse); sagt.textContent = 'Lenken er kopiert. Lim den inn i en melding til deg selv.'; } catch { sagt.textContent = 'Åpne denne adressen på PC-en: ' + adresse; }
+    };
+    boks.className = 'last'; boks.append(b, sagt); a.replaceWith(boks);
+  });
   const alle = (navn, tekst) => document.querySelectorAll(`[data-${navn}]`).forEach((e) => { e.textContent = tekst; });
   const knapp = document.getElementById('kopier');
   knapp.onclick = async () => { await navigator.clipboard.writeText(document.getElementById('linje').textContent); knapp.textContent = 'Kopiert'; setTimeout(() => { knapp.textContent = 'Kopier'; }, 2000); };

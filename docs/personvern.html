@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Personvern i Nattugle</title>
+<meta name="description" content="Hva Nattugle lagrer på PC-en din, og hvem nettleseren kontakter på nettet.">
+<link rel="canonical" href="https://on200w.github.io/Nattugle-/personvern.html">
+<meta property="og:url" content="https://on200w.github.io/Nattugle-/personvern.html">
+<meta property="og:title" content="Personvern i Nattugle">
+<meta property="og:description" content="Hva Nattugle lagrer på PC-en din, og hvem nettleseren kontakter på nettet.">
+<meta property="og:image" content="https://on200w.github.io/Nattugle-/bilder/deling.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c2a20">
+<link rel="icon" href="favicon.ico">
+<style>
+@font-face{font-family:Bricolage;src:url(skrift/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0c2a20;color:#eef7f0;font:17px/1.6 "Segoe UI",system-ui,sans-serif}
+h1,h2,h3{font-family:Bricolage,"Segoe UI",sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5vw,56px)}h2{font-size:clamp(27px,3.2vw,36px)}h3{font-size:20px}
+p{margin:0}a{color:#ffc93c;text-underline-offset:3px}
+:focus-visible{outline:3px solid #ffc93c;outline-offset:3px;border-radius:4px}
+code{font:15px/1.5 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
+section,header{padding:clamp(36px,5vw,64px) max(5vw,20px)}
+section:nth-of-type(odd){background:#071a14}
+section>div,header>div{max-width:760px;margin:0 auto;display:grid;gap:18px}
+.hvem{display:grid;gap:0;margin-top:6px}
+.hvem>div{display:grid;gap:6px;padding:20px 0;border-top:1px solid #24513f}
+.dus{color:#b4cfc0}
+</style>
+</head>
+<body>
+<header><div>
+  <p><a href="./">Tilbake til Nattugle</a></p>
+  <h1>Personvern i Nattugle</h1>
+  <p>Nattugle har ingen konto og ingen egen server, og samler ikke inn statistikk om hva du gjør. Bokmerker, historikk og passord blir på PC-en din. Her står det hva som lagres, og hvem nettleseren kontakter.</p>
+  <p class="dus">Gjelder Nattugle 0.8.3 og nyere. Sist oppdatert 27. desember 2026.</p>
+</div></header>
+<main>
+<section><div>
+  <h2>Dette ligger på PC-en din</h2>
+  <p>Faner, historikk, bokmerker, innstillinger, utvidelser og det nettsteder har lagret, ligger i <code>%LOCALAPPDATA%\Nattugle Chromium</code>. Hvert arbeidsområde har sine egne bokmerker, sin egen historikk og sine egne innlogginger.</p>
+  <p>Lagrede passord krypteres med en nøkkel som Windows har for brukeren din. De sendes bare til nettstedet du logger inn på. Et program som kjører som deg på PC-en, kan likevel lese dem, som i andre nettlesere.</p>
+  <p>Når du avinstallerer Nattugle, blir mappen liggende. Slett den selv hvis du vil fjerne alt.</p>
+</div></section>
+<section><div>
+  <h2>Disse kontakter Nattugle av seg selv</h2>
+  <p>De som får en forespørsel, ser alltid IP-adressen din. Nattugle sender ikke med hvilke nettsteder du besøker.</p>
+  <div class="hvem">
+    <div><h3>GitHub, for nye versjoner</h3><p>Nattugle ser etter en ny versjon ved oppstart og hver fjerde time. Med forespørselen følger et tilfeldig nummer som oppdateringsprogrammet lager på PC-en. Det sier ikke hvem du er, men er likt fra gang til gang.</p></div>
+    <div><h3>GitHub, for filterlister</h3><p>Listene over annonser, sporing og svindel hentes annenhver dag, uten informasjonskapsler. Adressene du åpner, sjekkes mot listene på PC-en.</p></div>
+    <div><h3>Google, bare hvis du har utvidelser</h3><p>Nattugle spør Google om nye versjoner etter oppstart og hver tolvte time. Google får vite hvilke utvidelser du har. Utvidelsene hentes også derfra.</p></div>
+  </div>
+</div></section>
+<section><div>
+  <h2>Disse får vite noe når du bruker nettet</h2>
+  <div class="hvem">
+    <div><h3>Søkemotoren</h3><p>Søk fra adressefeltet går til DuckDuckGo, til du velger en annen i innstillingene. Forslagene mens du skriver, kommer fra bokmerkene og historikken din, og sendes ikke ut.</p></div>
+    <div><h3>Nettstedene du åpner</h3><p>De ser IP-adressen din og det du gjør hos dem. Nattugle stopper mye av sporingen, men ikke alt.</p></div>
+    <div><h3>Utvidelser du installerer</h3><p>Mange utvidelser kan lese sidene du åpner. Nattugle viser hva hver utvidelse får tilgang til før du installerer den. Hva den gjør med opplysningene, står i utvidelsens egne vilkår.</p></div>
+    <div><h3>GitHub, når du melder et problem</h3><p>«Meld fra om feil» åpner GitHub. Meldingen sendes først når du trykker på knappen der, og kan leses av alle.</p></div>
+  </div>
+</div></section>
+<section><div>
+  <h2>Denne nettsiden</h2>
+  <p>Siden ligger hos GitHub, som ser IP-adressen din når du åpner den. Den henter også nyeste versjonsnummer fra GitHub. Vi bruker ingen informasjonskapsler, annonser eller besøksmåling.</p>
+  <p>Finner du noe som ikke stemmer, kan du <a href="./#problemer">si fra</a>. Koden er åpen, så alle kan <a href="https://github.com/on200w/Nattugle-">kontrollere det som står her</a>.</p>
+</div></section>
+</main>
+</body>
+</html>
