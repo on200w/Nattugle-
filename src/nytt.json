@@ -1,0 +1,59 @@
+[
+  {"v": "0.12.0", "points": [
+    ["Nytt i Nattugle", "Etter en oppdatering ser du kort hva som er nytt. Siden ligger også i menyen."],
+    ["Raskere sikkerhetsrettelser", "Nye rettelser til Chromium-motoren testes hver natt og kommer til deg av seg selv."]
+  ]},
+  {"v": "0.11.1", "points": [
+    ["Fanene skjules med ett trykk", "Knappen ved navnet på området skjuler dem med en gang."],
+    ["Adressefeltet følger fanene", "Med faner på siden starter det nå akkurat der fanene slutter."]
+  ]},
+  {"v": "0.11.0", "points": [
+    ["Logg inn på YouTube og Google", "Google avviste Nattugle før. Nå kan du logge inn som vanlig."],
+    ["Skjul fanene på siden", "Trykk på knappen ved navnet på området, eller Alt+S. Før musen helt til venstre for å se dem igjen."]
+  ]},
+  {"v": "0.10.0", "points": [
+    ["Inkognito", "Ctrl+Skift+N åpner et eget område som glemmer alt når du lukker det."],
+    ["Ny logo", "Ugla har fått et nytt og blidere ansikt."],
+    ["Du ser oppdateringen", "Når du velger «Start på nytt nå», vises installeringen til Nattugle er tilbake."]
+  ]},
+  {"v": "0.8.9", "points": [
+    ["Meld feil og send forslag", "Skjemaet på nettsiden åpnes rett fra menyen."]
+  ]},
+  {"v": "0.8.8", "points": [
+    ["Tåler mer", "Krasjer Nattugle, starter den tryggere neste gang, og fanene dine er der fortsatt."]
+  ]},
+  {"v": "0.8.7", "points": [
+    ["Faner i dvale", "Faner du ikke bruker, legges i dvale og bruker nesten ikke minne. En måne viser hvilke."]
+  ]},
+  {"v": "0.8.6", "points": [
+    ["Snarveiene virker igjen", "Snarveier som sluttet å virke etter en oppdatering, rettes av seg selv."]
+  ]},
+  {"v": "0.8.5", "points": [
+    ["Bedre svindelvern", "Kjenner igjen flere etterligninger av norske banker og butikker."],
+    ["Trygge data", "En skadet fil sletter ikke lenger innstillinger eller bokmerker."],
+    ["Mindre om deg", "Nattugle sender ikke lenger en fast bruker-ID når den ser etter oppdateringer."]
+  ]},
+  {"v": "0.8.4", "points": [
+    ["Snarveien i Start-menyen", "Den legges tilbake hvis den forsvinner etter en oppdatering."]
+  ]},
+  {"v": "0.8.3", "points": [
+    ["Ni nye fargesett", "Du finner dem under Utseende i innstillingene."]
+  ]},
+  {"v": "0.8.2", "points": [
+    ["Færre annonser slipper gjennom", "En feil som stoppet en del av blokkeringen, er rettet."],
+    ["Populære utvidelser", "Siden Utvidelser foreslår blant annet SponsorBlock, som du kan legge til med ett trykk."]
+  ]},
+  {"v": "0.8.1", "points": [
+    ["Færre krasj", "Nattugle krasjer ikke lenger når du lukker faner."]
+  ]},
+  {"v": "0.8.0", "points": [
+    ["Utvidelser", "Legg til utvidelser rett fra Chrome Nettmarked."],
+    ["Lagrede passord", "Nattugle kan huske passord, kryptert på PC-en din."]
+  ]},
+  {"v": "0.7.0", "points": [
+    ["Standardnettleser", "Gjør Nattugle til standard fra velkomstsiden eller innstillingene."]
+  ]},
+  {"v": "0.6.1", "points": [
+    ["Nye menyer", "Menyene og innstillingene ser ut som resten av Nattugle."]
+  ]}
+]

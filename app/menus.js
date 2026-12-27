@@ -144,6 +144,7 @@ module.exports = (a) => {
       line,
       act('Innstillinger', 'settings', { sign: 'settings' }),
       act('Velkomstsiden', 'welcome', { sign: 'home' }),
+      act('Nytt i Nattugle', 'nytt', { sign: 'star' }),
       { label: 'Meld feil eller send forslag', sign: 'flag', click: () => a.report() },
       ...(a.gpuOff() ? [{ label: 'Bruk skjermkortet igjen', sign: 'update', click: () => a.useGpu() }] : []),
       { label: 'Lisenser', sign: 'licenses', click: () => a.licenses() },

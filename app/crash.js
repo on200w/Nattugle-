@@ -44,7 +44,8 @@ module.exports = (dir, log) => {
   const save = () => { try { fs.writeFileSync(file, JSON.stringify(now)); } catch {} };
   let was = {};
   try { was = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch {}
-  const now = { running: true, at: Date.now(), version: app.getVersion(), gpuOff: was.gpuOff === true, gpuDied: 0, childDied: 0 };
+  const now = { running: true, at: Date.now(), version: app.getVersion(), told: was.told ?? was.version ?? (fs.existsSync(path.join(dir, 'session.json')) ? '0.0.0' : app.getVersion()), // 0.8.7 og eldre skrev ikke ned versjonen
+    gpuOff: was.gpuOff === true, gpuDied: 0, childDied: 0 };
 
   // Et strømbrudd etterlater ingen dump. En fane eller en annen del som krasjer, gjør det, men da er tiden skrevet ned.
   let found = null, crashed = false;
@@ -79,6 +80,9 @@ module.exports = (dir, log) => {
     crashed, soon, weak, get gpuOff() { return now.gpuOff; },
     /** Kort nok til å stå i en melding, og uten noe om brukeren. */
     text: found?.code ? `${found.code} i ${found.module} ${found.offset}` : crashed || weak ? 'skjermkortdelen stoppet flere ganger' : '',
+    /** Versjonen brukeren sist fikk vite om. Den samme som nå, når det ikke er noe nytt å fortelle. */
+    get told() { return now.told; },
+    tell: () => { now.told = app.getVersion(); save(); },
     done: () => { now.running = false; save(); },
     useGpu: () => { now.gpuOff = false; save(); },
   };

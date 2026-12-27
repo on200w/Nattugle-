@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { createServer as createTls } from 'node:https';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { cpus, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -110,6 +110,8 @@ app.process().stderr.on('data', (d) => { if (/Error:|at .*app\//.test(d)) consol
 const main = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => {
   setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } });
 }), [f.toString(), arg]);
+/** app.close() i Playwright kan avbryte et kall i kjernen, og da henger prøven. Vinduet lukkes derfor fra køen. */
+const stop = async () => { const gone = new Promise((r) => app.process().once('exit', r)); await main((x) => { setTimeout(() => x.state().win.close(), 50); }).catch(() => {}); await Promise.race([gone, sleep(8000)]); };
 const state = () => main((n) => { const { tabs, active } = n.state(); return { active, tabs: tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, label: t.label, awake: !!t.wc, blocked: t.blocked, dirty: t.dirty })) }; });
 const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c), code);
 const ui = (code) => main((n, c) => n.state().ui.webContents.executeJavaScript(c), code);
@@ -624,7 +626,7 @@ check('favoritten er tilbake etter omstart', (await fav()).length === 1 && (awai
 check('bare den aktive fanen bruker minne', (await state()).tabs.filter((t) => t.awake).length === 1);
 await main((x) => x.removeRoom(x.room()));
 check('sletting av område fjerner alt', (await main((x) => x.room())) === 0 && (await until(() => main(async (x, id, e) => !(await e.session.fromPartition(`persist:rom-${id}`).cookies.get({})).length, jobb))) && (await main((x, id) => x.op('marks', { room: id }).length + x.state().tabs.filter((t) => t.room === id).length, jobb)) === 0);
-await app.close().catch(() => {});
+await stop();
 
 // Helt ny installasjon
 app = await start(path.join(dir, 'ny'));
@@ -638,7 +640,33 @@ await ui('setTimeout(()=>document.querySelector("#shut").click(),50),1');
 check('lukkeknappen lukker nettleseren', await Promise.race([ended, sleep(6000)]));
 app = await start(path.join(dir, 'ny'));
 check('velkomsten vises bare én gang', await until(async () => (await url()) === 'nattugle://app/start') && (await state()).tabs.length === 1);
-await app.close().catch(() => {});
+await stop();
+
+// Etter en oppdatering
+{
+  const file = path.join(dir, 'ny', 'start.json'), before = (o) => writeFileSync(file, JSON.stringify({ running: false, version: '0.10.0', ...o }));
+  const news = async () => (await state()).tabs.filter((t) => t.url.startsWith('nattugle://app/nytt'));
+  const again = async () => { const gone = new Promise((r) => app.process().once('exit', r)); await main((x) => { setTimeout(() => x.state().win.close(), 50); }); await Promise.race([gone, sleep(6000)]); app = await start(path.join(dir, 'ny')); await until(async () => (await state()).tabs.length > 0); await sleep(700); };
+  before(); app = await start(path.join(dir, 'ny'));
+  const versions = () => page('[...document.querySelectorAll("h2")].map((x) => x.textContent.replace("Versjon ", "")).join()');
+  const all = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../src/nytt.json'))).map((n) => n.v), since = (v) => all.slice(0, all.indexOf(v)).join();
+  check('nytt vises etter en oppdatering, med alle versjonene siden sist', await until(async () => (await url()) === 'nattugle://app/nytt?fra=0.10.0' && (await versions()) === since('0.10.0')), [await url(), await versions()]);
+  const html = (from) => main((x, u) => x.op('page', { url: u, dark: false }), 'nattugle://app/nytt?fra=' + from), listed = async (from) => [...(await html(from)).matchAll(/<h2>Versjon ([\d.]+)/g)].map((m) => m[1]).join();
+  check('hopper noen over fem versjoner, vises alle fem', (await listed(all[5])) === all.slice(0, 5).join() && (await listed(all[1])) === all[0] && (await listed('0.0.0')) === all.join(), [await listed(all[5]), await listed(all[1])]);
+  await shot('nytt');
+  check('fanene fra sist er der fortsatt', (await state()).tabs.length === 2, await state());
+  await again();
+  check('men bare én gang', !(await news()).length, await news());
+  await main((x) => x.act('nytt'));
+  check('siden ligger i menyen også, og viser alt', await until(async () => (await page('document.body.textContent')).includes('Versjon 0.8.7')));
+  await page('document.querySelector("#vis").click()');
+  check('den kan slås av', await until(() => main((x) => x.settings().news === false)));
+  await stop(); before(); app = await start(path.join(dir, 'ny')); await until(async () => (await state()).tabs.length > 0); await sleep(700);
+  check('og vises da ikke', !(await news()).length, await news());
+  await stop(); rmSync(file); writeFileSync(path.join(dir, 'ny', 'settings.json'), JSON.stringify({ welcomed: true })); app = await start(path.join(dir, 'ny'));
+  check('fra en versjon som ikke skrev ned hvem den var: alt vises', await until(async () => (await url()) === 'nattugle://app/nytt?fra=0.0.0' && (await versions()) === all.join()), await url());
+  await stop();
+}
 web.close(); tls.close();
 console.log(bad ? `${bad} feil` : 'Alt bestått');
 process.exit(bad ? 1 : 0);

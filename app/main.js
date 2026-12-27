@@ -453,7 +453,7 @@ function act(id) {
     back: () => wc?.navigationHistory.goBack(), forward: () => wc?.navigationHistory.goForward(), reload: () => reload(false), hardreload: () => reload(true), home: () => t?.load(home()),
     bookmark: () => { if (t && isWeb(t.url)) { op('mark', { url: t.url, title: t.title }); push(); } },
     marksbar: () => set('marks_bar', s.marks_bar === 'always' ? 'never' : 'always'), sidetabs: () => set('side_tabs', !s.side_tabs), sidehide: () => s.side_tabs && set('side_hide', !s.side_hide),
-    history: () => openPage('history'), passwords: () => openPage('passwords'), extensions: () => openPage('extensions'), downloads: () => openPage('downloads'), settings: () => openPage('settings'),
+    history: () => openPage('history'), passwords: () => openPage('passwords'), extensions: () => openPage('extensions'), downloads: () => openPage('downloads'), settings: () => openPage('settings'), nytt: () => openPage('nytt'),
     hide: () => { if (wc && isWeb(t.url)) { picking = t.id; wc.focus(); t.post({ t: 'picker', code: op('picker') }); } },
     shield: () => { if (t && isWeb(t.url)) { op('flip', { list: 'allow', url: t.url }); settingsChanged(); wc?.reload(); } },
     fullscreen: () => fullscreen(!full), find: () => { if (!full) { ui.webContents.focus(); ui.webContents.send('ui', { t: 'find' }); } }, print: () => wc?.print({}, () => {}),
@@ -549,6 +549,7 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'ext-add') ext.install(String(m.id), t.room).then(tell);
     if (m.t === 'welcomed') { op('welcomed'); t.load(home()); focusField(); }
   }
+  if (on('nytt') && m.t === 'news') set('news', !!m.on);
   if (on('passwords')) passwordPage(t, m);
   if (on('extensions')) {
     if (m.t === 'ext-on') ext.toggle(m.id, !!m.on).then(tell);
@@ -818,7 +819,7 @@ app.whenReady().then(async () => {
   if (!(await filters.start())) say('Filtrene kunne ikke lastes. Annonser blokkeres ikke nå.', null, '', 0);
   else if (store.trouble.length) say(store.trouble.join(' '), null, '', 0);
 
-  const known = new Set(store.settings.rooms.map((r) => r.id)), old = (s.tabs || []).filter((p) => known.has(p.room || 0) && !ownFile(p.url || ''));
+  const known = new Set(store.settings.rooms.map((r) => r.id)), old = (s.tabs || []).filter((p) => known.has(p.room || 0) && !ownFile(p.url || '') && !(p.url || '').startsWith(pageUrl('nytt')));
   if (known.has(s.room)) store.room = s.room; else store.room = store.settings.rooms[0].id;
   const keep = store.settings.restore ? old : old.filter((p) => p.pinned);
   for (const p of keep) { const t = new Tab(tabUi, p.url, p.title, p.room || 0); if (p.pinned) { t.keep(p.home || p.url, p.icon || ''); t.icon = t.homeIcon; } tabs.push(t); }
@@ -834,6 +835,11 @@ app.whenReady().then(async () => {
   else if (crash.soon) open(pageUrl('start')); // siden fra sist kan være det som krasjer
   else if (store.settings.restore && mine.length) activate((mine.includes(was) ? was : mine[0]).id);
   else open(home());
+  // Etter et krasj er det viktigere å si fra om det. Da kommer nyhetene neste gang.
+  if (crash.told !== app.getVersion() && !crash.crashed && !crash.weak) {
+    if (store.settings.welcomed && op('news', { from: crash.told })) open(pageUrl('nytt?fra=' + crash.told), { background: urls.length > 0 });
+    crash.tell();
+  }
   if (crash.crashed || crash.weak) say(!crash.crashed ? 'Skjermkortet sviktet sist, så Nattugle bruker det ikke nå.' : crash.gpuOff ? 'Nattugle krasjet sist, og bruker derfor ikke skjermkortet nå.' : 'Nattugle krasjet sist. Fanene dine er her fortsatt.', () => open(reportUrl(crash.text)), 'Meld fra', 0);
   setInterval(tick, 10e3);
   setTimeout(() => filters.update(false).catch(console.error), 20e3);

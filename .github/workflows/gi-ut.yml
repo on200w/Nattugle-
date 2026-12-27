@@ -48,7 +48,8 @@ jobs:
         run: |
           v=$(node -p "require('./app/package.json').version")
           sha=$(cut -d' ' -f1 dist/SHA256SUMS.txt)
-          printf 'Last ned `Nattugle-Chromium-installer.exe`. Installerte versjoner oppdaterer seg selv.\n\nSHA-256: `%s`\n\nFilen er ikke signert, så Windows advarer. Slik kontrollerer du den: https://on200w.github.io/Nattugle-/#kontroll\n' "$sha" > tekst.md
+          node -p "const n = JSON.parse(fs.readFileSync('src/nytt.json')).find((x) => x.v === '$v'); (n ? n.points.map(([a, b]) => '- **' + a + '.** ' + b).join('\n') : 'Sikkerhetsrettelser i motoren.') + '\n'" > tekst.md
+          printf 'Last ned `Nattugle-Chromium-installer.exe`. Installerte versjoner oppdaterer seg selv.\n\nSHA-256: `%s`\n\nFilen er ikke signert, så Windows advarer. Slik kontrollerer du den: https://on200w.github.io/Nattugle-/#kontroll\n' "$sha" >> tekst.md
           gh release create "v$v" dist/Nattugle-Chromium-installer.exe dist/Nattugle-Chromium-installer.exe.blockmap dist/latest.yml dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Nattugle $v" --notes-file tekst.md
       - if: failure() && github.actor == 'github-actions[bot]'
         env: { GH_TOKEN: '${{ github.token }}' }

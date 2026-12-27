@@ -13,6 +13,8 @@ mkdirSync(data, { recursive: true });
 writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ welcomed: true }));
 writeFileSync(path.join(data, 'session.json'), JSON.stringify({ tabs: [{ url: 'nattugle://app/history', title: '' }], active: 0 }));
 
+writeFileSync(path.join(data, 'start.json'), JSON.stringify({ running: false, version: JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../app/package.json'))).version }));
+
 let app;
 const start = async () => { app = await _electron.launch({ executablePath: require('electron'), args: [path.resolve(import.meta.dirname, '../app')], env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: data, LOCALAPPDATA: dir, APPDATA: dir, NATTUGLE_TEST: '1' } }); await until(() => main((x) => x.state().tabs.length)); };
 const main = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => { setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } }); }), [f.toString(), arg]);

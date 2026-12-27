@@ -346,6 +346,7 @@ impl Core {
             }
             "css" => self.blocker.as_ref().map(|b| b.generic_css(s("url"), &strings("classes"), &strings("ids"))).unwrap_or_default().into(),
             "picker" => include_str!("picker.js").into(),
+            "news" => (self.store.settings.news && pages::has_news(s("from"))).into(),
             "page" => json!(pages::render(s("url"), &self.store, &self.theme(on("dark")).css())),
             "theme" => {
                 let t = self.theme(on("dark"));

@@ -63,6 +63,11 @@ Ctrl+Skift+N åpner et eget område som bare finnes i minnet. Historikk, informa
 skrives aldri til disken, og slettes når du lukker den siste fanen der. Utvidelser og lagrede passord er av. Filer du laster ned,
 bokmerker du lager og innstillinger du endrer, blir værende. Nettstedene og nettleverandøren kan fortsatt se hva du gjør.
 
+## Nytt i Nattugle
+
+Etter en oppdatering åpnes en side med det som er nytt i alle versjonene siden den du hadde. Teksten ligger i `src/nytt.json` og
+følger med programmet, så ingenting hentes fra nettet. Siden kan slås av nederst på den, og ligger ellers i menyen.
+
 ## Standardnettleser
 
 Velkomstsiden og innstillingene har en knapp som åpner riktig sted i Windows, der du selv gjør valget. Da åpnes lenker fra

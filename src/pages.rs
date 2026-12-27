@@ -32,6 +32,31 @@ fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
 
+/// Teksten om hver versjon. Den brukes også i utgivelsen på GitHub, se gi-ut.yml.
+#[derive(serde::Deserialize)]
+struct News {
+    v: String,
+    /// Bare en ny motor. Legges til av tools/motor.mjs.
+    #[serde(default)]
+    engine: bool,
+    points: Vec<(String, String)>,
+}
+
+fn news() -> Vec<News> {
+    serde_json::from_str(include_str!("nytt.json")).unwrap_or_default()
+}
+
+fn version(v: &str) -> (u32, u32, u32) {
+    let mut n = v.split('.').map(|x| x.parse().unwrap_or(0));
+    let mut next = || n.next().unwrap_or(0);
+    (next(), next(), next())
+}
+
+/// Finnes det noe å fortelle en som hadde versjonen `from`? Rene motorrettelser åpner ikke siden, men står der sammen med resten.
+pub fn has_news(from: &str) -> bool {
+    news().iter().any(|n| !n.engine && version(&n.v) > version(from))
+}
+
 const CSS: &str = include_str!("pages.css");
 
 fn page(title: &str, class: &str, theme: &str, body: &str, js: &str) -> String {
@@ -140,6 +165,23 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             "<h1>Bokmerker</h1><div class=pick><input type=text id=find placeholder=\"Søk i bokmerkene\" aria-label=\"Søk i bokmerkene\" autocomplete=off><a class=\"button plain\" href=\"nattugle://app/welcome#import\">Hent fra en annen nettleser</a></div><div id=list></div><p id=none class=dim></p>",
             &[&data(serde_json::json!({"marks": st.marks().collect::<Vec<_>>()})), include_str!("bookmarks.js")].concat(),
         ),
+        "nytt" => {
+            // `fra` er versjonen brukeren hadde. Uten den vises alt.
+            let from = query.strip_prefix("fra=").map(version);
+            let new: String = news()
+                .iter()
+                .filter(|n| from.is_none_or(|f| version(&n.v) > f))
+                .map(|n| {
+                    let points: String = n.points.iter().map(|(title, text)| format!("<li><b>{}</b><span>{}</span></li>", esc(title), esc(text))).collect();
+                    format!("<section><h2>Versjon {}</h2><ul>{points}</ul></section>", esc(&n.v))
+                })
+                .collect();
+            let lead = if from.is_some() { "<p class=lead>Nattugle er oppdatert.</p>" } else { "" };
+            let off = "<label class=row><div><b>Vis denne siden etter en oppdatering</b></div><input type=checkbox id=vis></label>";
+            let more = "<p class=dim>Alle utgivelsene ligger på <a href=\"https://github.com/on200w/Nattugle-/releases\">GitHub</a>.</p>";
+            let js = format!("vis.checked={};vis.onchange=()=>send({{t:'news',on:vis.checked}})", st.settings.news);
+            page("Nytt i Nattugle", "nytt", theme, &format!("<div class=logo>{}</div><h1>Nytt i Nattugle</h1>{lead}{new}{off}{more}", include_str!("../assets/logo/nattugle-liten.svg")), &js)
+        }
         "passwords" => page("Passord", "bookmarks", theme, include_str!("passwords.html"), include_str!("passwords.js")),
         "extensions" => page("Utvidelser", "extensions", theme, include_str!("extensions.html"), &[include_str!("anbefalt.js"), include_str!("extensions.js")].concat()),
         "warning" => {

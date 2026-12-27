@@ -2,7 +2,7 @@
 //   ny       en rettelse innen samme hovedversjon, minst ett døgn gammel. Den kan tas inn uten at noen ser på den.
 //   stor     en ny hovedversjon. Den kan endre hvordan ting virker, så eieren bestemmer.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const parts = (v) => v.split('.').map(Number);
@@ -16,7 +16,12 @@ export function choose(now, times, clock = Date.now()) {
   return { ny: ny === now ? '' : ny, stor: parts(stor)[0] > parts(now)[0] ? stor : '' };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** Brukere som har hoppet over flere versjoner, ser også denne. */
+export const note = (text, v) => text.replace('[\n', `[\n  {"v": "${v}", "engine": true, "points": [\n    ["Sikkerhetsrettelser", "Motoren er oppdatert."]\n  ]},\n`);
+
+if (process.argv[2] === 'nytt') {
+  writeFileSync('src/nytt.json', note(readFileSync('src/nytt.json', 'utf8'), JSON.parse(readFileSync('app/package.json')).version));
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const now = JSON.parse(readFileSync('package.json')).devDependencies.electron;
   const info = JSON.parse(execFileSync('npm view electron versions time --json', { shell: true, maxBuffer: 64e6 }));
   const times = Object.fromEntries(info.versions.map((v) => [v, info.time[v]])); // bare utgaver som fortsatt finnes

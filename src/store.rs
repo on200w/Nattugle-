@@ -84,6 +84,8 @@ pub struct Settings {
     pub rooms: Vec<Room>,
     /// Brukeren har sett velkomstsiden.
     pub welcomed: bool,
+    /// Fortell hva som er nytt etter en oppdatering.
+    pub news: bool,
     /// venstre, topp, høyre, bunn, maksimert
     pub window: Option<(i32, i32, i32, i32, bool)>,
 }
@@ -139,6 +141,7 @@ impl Default for Settings {
             total_blocked: 0,
             rooms: vec![Room::first()],
             welcomed: false,
+            news: true,
             window: None,
         }
     }
