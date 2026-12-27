@@ -62,6 +62,14 @@ async function round(scale, settings) {
     await mouse('click ' + at(2 * 46 + 23 + edge, 18 + edge).join(' ')); await sleep(500); await mouse('move 5 5'); await win((w) => w.restore()); await sleep(600);
     check('minimer er ikke markert når vinduet kommer tilbake', (await hot()) === '', await hot());
     if (!big && settings.side_tabs === false) { await mouse('drag ' + at(300, 14).join(' ')); await sleep(500); const now = (await mouse(`rect ${hwnd}`)).split(' ').map(Number); check('vinduet kan flyttes med musen', now[2] !== R, now.join()); await win((w) => w.setPosition(40, 40)); await sleep(300); }
+    if (settings.side_tabs !== false) {
+      const act = () => app.evaluate(() => new Promise((ok) => setTimeout(() => ok(globalThis.nattugle.act('sidehide') || 0)))), out = () => app.evaluate(() => globalThis.nattugle.state().ui.webContents.executeJavaScript('document.body.classList.contains("peek")'));
+      const [L] = (await mouse(`rect ${hwnd}`)).split(' ').map(Number), to = (x) => `move ${Math.round(L + (x + edge) * scale)} ${Math.round(T + 300 * scale)}`, got = [];
+      await mouse(to(600)); await act(); await sleep(500);
+      for (let n = 0; n < 3; n++) { await mouse(to(5)); await mouse(to(3)); await sleep(600); got.push(await out()); await mouse(to(100)); await sleep(500); got.push(await out()); await mouse(to(600)); await mouse(to(605)); await sleep(700); got.push(await out()); }
+      check('skjulte faner kommer frem ved kanten og går bort igjen', got.join() === Array(3).fill('true,true,false').join(), got.join());
+      await act(); await sleep(300);
+    }
     // Ett klikk skal holde, også rett etter at faner er byttet, siden har fått fokus eller et annet vindu var aktivt.
     let missed = [];
     for (let n = 0; n < 16; n++) {

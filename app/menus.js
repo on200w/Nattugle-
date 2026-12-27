@@ -75,6 +75,7 @@ module.exports = (a) => {
         act('Åpne lukket fane igjen', 'reopen'),
         line,
         act('Faner på siden', 'sidetabs', { type: 'checkbox', checked: side }),
+        ...(side ? [act('Skjul fanene når de ikke brukes', 'sidehide', { type: 'checkbox', checked: store.settings.side_hide })] : []),
       ], at);
     },
 
@@ -90,6 +91,7 @@ module.exports = (a) => {
         line,
         act('Bokmerkelinje', 'marksbar', { type: 'checkbox', checked: s.marks_bar === 'always' }),
         act('Faner på siden', 'sidetabs', { type: 'checkbox', checked: s.side_tabs }),
+        ...(s.side_tabs ? [act('Skjul fanene når de ikke brukes', 'sidehide', { type: 'checkbox', checked: s.side_hide })] : []),
         line,
         act('Tilpass Nattugle …', 'settings'),
       ], at);

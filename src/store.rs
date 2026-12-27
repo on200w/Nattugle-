@@ -14,6 +14,8 @@ pub struct Settings {
     /// 0 kompakt, 1 normal, 2 romslig
     pub density: u8,
     pub side_tabs: bool,
+    /// Sidefeltet er skjult til musepekeren er ved kanten.
+    pub side_hide: bool,
     /// Nettsiden vises som et kort med luft rundt.
     pub frame: bool,
     pub side_width: i32,
@@ -94,6 +96,7 @@ impl Default for Settings {
             accent: String::new(),
             density: 1,
             side_tabs: true,
+            side_hide: false,
             frame: true,
             side_width: 220,
             tab_width: 220,

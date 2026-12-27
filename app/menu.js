@@ -104,5 +104,5 @@ const Menus = (() => {
   all.onmousedown = (e) => e.preventDefault();
   all.onpointerdown = (e) => { if (e.target === all) close(true, e.button ? {} : { x: e.clientX, y: e.clientY }); };
   all.oncontextmenu = (e) => e.preventDefault();
-  return { open, close, key };
+  return { open, close, key, shown: () => levels.length > 0 };
 })();

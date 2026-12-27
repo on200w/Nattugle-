@@ -53,7 +53,7 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 #tabs.tight .tab{padding-right:4px}
 .spin{border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:turn .8s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){.dotbtn i{transition:none}.spin{animation-duration:3s}}
+@media(prefers-reduced-motion:reduce){.dotbtn i{transition:none}.spin{animation-duration:3s}.tuck #strip{transition:none!important}}
 
 .tool{flex:none;position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:32px;height:32px;padding:0 8px;border-radius:8px}
 .d0 .tool{height:28px;min-width:28px;padding:0 6px}
@@ -126,6 +126,16 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 .side #new:hover{color:var(--fg)}
 .side #new span{display:inline}
 .side #new svg{flex:none}
+.side #rooms{flex-wrap:wrap}
+.side #rooms .room{flex:1 1 60px;width:auto}
+.side .tuckbtn{align-self:center!important;margin:0!important;color:var(--dim)}
+.side .tuckbtn:hover,.tuckbtn[aria-pressed=true]{color:var(--fg)}
+/* Skjulte faner: bare en smal stripe står igjen, og feltet glir ut over nettsiden når musepekeren er der. */
+.tuck.side{grid-template-columns:8px 1fr}
+.tuck #strip{position:relative;z-index:3;width:var(--side);transform:translateX(-100%);visibility:hidden;transition:transform .14s ease-out,visibility 0s .14s}
+.tuck.peek #strip{transform:none;visibility:visible;transition:transform .14s ease-out;box-shadow:4px 0 18px #0005}
+.tuck #grip{z-index:4}
+.tuck:not(.peek) #grip{display:none}
 #grip{position:fixed;z-index:1;width:6px;top:var(--h);bottom:0;left:calc(var(--side) - 5px);cursor:ew-resize}
 
 /* Favorittene ligger som ikoner øverst i sidefeltet. */

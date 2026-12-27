@@ -20,6 +20,7 @@ pub const ACTIONS: &[(&str, &str, &str)] = &[
     ("bookmark", "Lagre eller fjern bokmerke", "Ctrl+D"),
     ("marksbar", "Vis eller skjul bokmerkelinjen", "Ctrl+Shift+B"),
     ("sidetabs", "Bytt mellom faner øverst og på siden", "Ctrl+Shift+S"),
+    ("sidehide", "Skjul fanene på siden, eller vis dem hele tiden", "Alt+S"),
     ("bookmarks", "Alle bokmerker", "Ctrl+Shift+O"),
     ("history", "Historikk", "Ctrl+H"),
     ("downloads", "Nedlastinger", "Ctrl+J"),

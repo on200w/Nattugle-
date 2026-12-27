@@ -22,6 +22,7 @@ blokkeringen på et nettsted som ikke virker.
 | Alt+PageDown / Alt+PageUp, Alt+1–9 | Bytt arbeidsområde |
 | Ctrl+D / Ctrl+Skift+O | Lagre bokmerke / alle bokmerker |
 | Ctrl+H / Ctrl+J | Historikk / nedlastinger |
+| Alt+S | Skjul fanene på siden til musepekeren er helt til venstre |
 | Ctrl+F, Ctrl+P, F11, F12 | Søk på siden, skriv ut, fullskjerm, utviklerverktøy |
 
 Tastene kan endres. I innstillingene (Ctrl+komma) kan du også velge farger, faner øverst eller på siden, knapper og
@@ -111,6 +112,8 @@ Ingen liste fanger alt. Nye svindelsider kan slippe gjennom.
 - Ikke alle utvidelser virker, for Electron mangler noen av funksjonene i Chrome. Utvidelser som blokkerer trafikk selv,
   som annonseblokkere, får ikke gjort det. Hurtigtastene til utvidelser og egne skript i Tampermonkey virker heller ikke.
 - Passordene beskyttes av Windows-kontoen din. Et program som kjører som deg, kan lese dem, som i andre nettlesere.
+- På `accounts.google.com` og `accounts.youtube.com` oppgir Nattugle navnet sitt, og vernet mot gjenkjenning er av. Ellers
+  avviser Google innloggingen. Andre nettsteder ser en vanlig Chromium.
 - Vernet mot gjenkjenning gjelder selve siden, ikke bakgrunnsskript (workers).
 
 Alle data ligger i `%LOCALAPPDATA%\Nattugle Chromium`.

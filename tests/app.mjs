@@ -393,6 +393,30 @@ await main((x) => x.act('newtab'));
 await shot('prikker-start');
 await main((x) => x.op('set', { key: 'frame', value: false }) && x.settingsChanged());
 await shot('uten-luft');
+// Skjulte sidefaner
+{
+  const left = () => main((x) => { const s = x.state(); return s.tabs.find((t) => t.id === s.active).view.getBounds().x; });
+  const over = () => main((x) => { const s = x.state(); return s.win.contentView.children.at(-1) === s.ui; });
+  const move = (x, y = 300) => main((n, [x, y]) => n.state().ui.webContents.sendInputEvent({ type: 'mouseMove', x, y }), [x, y]);
+  const out = () => ui('document.body.classList.contains("peek")');
+  await move(700, 20);
+  await ui('document.querySelector(".tuckbtn").click()');
+  check('knappen skjuler fanene, og nettsiden får plassen', await until(async () => (await left()) === 8 && !(await out()) && !(await over())), [await left(), await out(), await over()]);
+  await shot('skjulte-faner');
+  await move(3); await sleep(20); await move(4);
+  check('fanene kommer over nettsiden når musen er ved kanten', await until(async () => (await out()) && (await over()) && (await left()) === 8), [await left(), await out(), await over()]);
+  await shot('skjulte-faner-frem');
+  await move(120); await sleep(500);
+  check('og blir der mens musen er over dem', await out());
+  await ui('document.querySelector("#tabs .tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 90, clientY: 200 }))');
+  await until(() => ui('!document.querySelector("#menus").hidden')); await move(600); await sleep(500);
+  check('og mens en meny er åpen', await out());
+  await ui('Menus.close(true)'); await main((x) => x.act('sidehide')); await main((x) => x.act('sidehide'));
+  await move(120); await move(600); await sleep(20); await move(601);
+  check('og skjules når musen flyttes bort', await until(async () => !(await out()) && !(await over())), [await out(), await over()]);
+  await main((x) => x.act('sidehide'));
+  check('og vises fast igjen', await until(async () => (await left()) === 220), await left());
+}
 await main((x) => { x.op('set', { key: 'frame', value: true }); x.act('close'); });
 await main((x) => x.op('set', { key: 'side_tabs', value: false }) && x.settingsChanged());
 

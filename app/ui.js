@@ -13,6 +13,7 @@ const PATHS = {
   reopen: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.8 3.5 3 6.5l2.8 3"/>', print: '<path d="M4.5 6V2.5h7V6M4.5 11.5h-2V6h11v5.5h-2M4.5 9.5h7v4h-7Z"/>', zoom: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5M7 5.4v3.2M5.4 7h3.2"/>',
   filters: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z"/>', trash: '<path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.6 9h5.8l.6-9"/>', update: '<path d="M8 13V4M4.5 7.5 8 4l3.5 3.5M3 2h10"/>',
   key: '<circle cx="5.2" cy="10.8" r="2.8"/><path d="m7.3 8.7 6-6M11 5l2 2M9.2 6.8l1.4 1.4"/>', extensions: '<path d="M6 3.8a1.6 1.6 0 0 1 3.2 0v.7h2.6a.7.7 0 0 1 .7.7v2.4h-.6a1.6 1.6 0 0 0 0 3.2h.6v2a.7.7 0 0 1-.7.7H3.7a.7.7 0 0 1-.7-.7v-2.4h.6a1.5 1.5 0 0 0 0-3H3V5.200a.7.7 0 0 1 .7-.7H6Z"/>',
+  tuck: '<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M6.5 3v10"/>',
   licenses: '<path d="M4 1.8h5.5L12.5 5v9.2H4ZM9.2 2v3.2h3.1M6 8h4.5M6 10.8h4.5"/>',
   flag: '<path d="M4 14V2.5h7.5L10 5.5l1.5 3H4"/>',
   folder: '<path d="M2 4.5h4.5L8 6h6v7H2Z"/>', up: '<path d="m4 10 4-4 4 4"/>', down: '<path d="m4 6 4 4 4-4"/>', more: '<path d="m4 4 4 4-4 4M8.5 4l4 4-4 4"/>',
@@ -94,7 +95,7 @@ function drawTabs() {
 
 let roomsShown = '';
 function drawRooms() {
-  const key = JSON.stringify([S.rooms, S.room, S.set.side]);
+  const key = JSON.stringify([S.rooms, S.room, S.set.side, S.set.tuck, S.keys.sidehide]);
   if (key === roomsShown) return;
   roomsShown = key;
   const menu = (e) => { e.preventDefault(); e.stopPropagation(); send('menu-rooms', { x: e.clientX, y: e.clientY }); };
@@ -104,7 +105,10 @@ function drawRooms() {
   name.setAttribute('aria-label', `Arbeidsområde: ${now.name}`);
   name.setAttribute('aria-current', 'true');
   name.onclick = () => send('menu-rooms', { ...below(name), w: Math.min(name.offsetWidth, 280) });
-  $('#rooms').replaceChildren(name);
+  const hide = el('button', { className: 'tool tuckbtn', title: (S.set.tuck ? 'Vis fanene hele tiden' : 'Skjul fanene når de ikke brukes') + (S.keys.sidehide ? ` (${S.keys.sidehide})` : ''), onclick: () => send('act', { act: 'sidehide' }) }, icon('tuck'));
+  hide.setAttribute('aria-label', 'Skjul fanene når de ikke brukes');
+  hide.setAttribute('aria-pressed', !!S.set.tuck);
+  $('#rooms').replaceChildren(name, ...(S.set.side ? [hide] : []));
   // Med faner på siden er det plass til en prikk for hvert område nederst.
   $('#dots').hidden = !S.set.side;
   $('#dots').replaceChildren(...S.rooms.map((r) => {
@@ -248,13 +252,15 @@ function drawMarks() {
 
 // ---- adressefeltet ----
 
-let rows = [], picked = 0, asked = 0;
-function closeRows() { asked++; if ($('#rows').hidden) return; $('#rows').hidden = true; rows = []; send('raise', { on: false }); }
+let rows = [], picked = 0, asked = 0, lifted = false;
+/** Forslagene og de skjulte fanene ligger over nettsiden. */
+function lift() { const on = !$('#rows').hidden || document.body.classList.contains('peek'); if (on !== lifted) send('raise', { on: lifted = on }); }
+function closeRows() { asked++; if ($('#rows').hidden) return; $('#rows').hidden = true; rows = []; lift(); }
 function drawRows() {
   const box = $('#rows'), r = field.getBoundingClientRect();
   const was = box.hidden;
   box.hidden = !rows.length;
-  if (was !== box.hidden) send('raise', { on: !box.hidden });
+  if (was !== box.hidden) lift();
   Object.assign(box.style, { left: r.left + 'px', width: r.width + 'px', top: r.bottom + 4 + 'px' });
   box.replaceChildren(...rows.map((x, i) => {
     const li = el('li', { onpointerdown: (e) => { e.preventDefault(); pick(x.go, e.button === 1); }, onpointermove: () => { if (picked !== i) { picked = i; mark(); } } }, icon(x.icon), el('b', { textContent: x.text }), el('span', { textContent: x.side }));
@@ -318,6 +324,34 @@ $('#grip').onpointerdown = (e) => {
   g.onpointerup = g.onpointercancel = () => { g.onpointermove = null; send('width', { value: w }); };
 };
 
+// ---- faner som er skjult til musepekeren er ved kanten ----
+
+const EDGE = 8; // like bred som stripen i ui.css
+let peeking = 0, nextPeek = null, mouse = { x: -1, y: -1 };
+function peek(on, wait = 0) {
+  if (nextPeek === on) return;
+  clearTimeout(peeking);
+  nextPeek = on;
+  peeking = setTimeout(() => { nextPeek = null; document.body.classList.toggle('peek', on && !!S?.set.tuck); lift(); }, wait);
+}
+function follow(e) {
+  if (!S?.set.tuck) return;
+  mouse = { x: e.clientX, y: e.clientY };
+  const open = document.body.classList.contains('peek'), r = $('#strip').getBoundingClientRect(), below = mouse.y >= r.top;
+  // Mens noe dras eller en meny er åpen, blir fanene stående.
+  if (e.buttons || Menus.shown()) return;
+  if (!open) { if (below && mouse.x < EDGE) peek(true, 80); else if (nextPeek) { clearTimeout(peeking); nextPeek = null; } }
+  else if (below && mouse.x < r.width + 12) { if (nextPeek === false) { clearTimeout(peeking); nextPeek = null; } }
+  else peek(false, 200);
+}
+addEventListener('pointermove', follow);
+addEventListener('pointerdown', (e) => { if (document.body.classList.contains('peek') && !Menus.shown() && !e.target.closest('#strip,#grip,#menus')) peek(false); }, true);
+// Også når musen går ut av vinduet eller over på nettsiden.
+document.documentElement.addEventListener('pointerleave', (e) => {
+  if (e.buttons || !S?.set.tuck) return;
+  if (document.body.classList.contains('peek')) { if (!Menus.shown()) peek(false, 500); } else if (nextPeek) { clearTimeout(peeking); nextPeek = null; }
+});
+
 // ---- vindusknapper ----
 
 const SIGNS = { min: '<path d="M0 5.5h10"/>', max: '<path d="M.5.5h9v9h-9Z"/>', restore: '<path d="M.5 2.5h7v7h-7ZM2.5 2.5v-2h7v7h-2"/>', shut: '<path d="m0 0 10 10M10 0 0 10"/>' };
@@ -349,9 +383,9 @@ window.app.on((m) => {
   if (m.t === 'switched') { if (!$('#find').hidden) closeFind(); input.blur(); }
   if (m.t !== 'state') return;
   S = m;
-  const b = document.body;
+  const b = document.body, over = m.set.tuck && (b.classList.contains('peek') || (!b.classList.contains('tuck') && $('#strip').matches(':hover')));
   document.documentElement.style.cssText = m.css;
-  b.className = `d${m.set.density}${m.set.side ? ' side' : ''}${m.set.frame ? ' frame' : ''}${m.full ? ' full' : ''}${m.front ? '' : ' away'}`;
+  b.className = `d${m.set.density}${m.set.side ? ' side' : ''}${m.set.frame ? ' frame' : ''}${m.full ? ' full' : ''}${m.set.tuck ? ' tuck' : ''}${over ? ' peek' : ''}${m.front ? '' : ' away'}`;
   const big = $('#max');
   winSign(big, m.max ? 'restore' : 'max');
   big.title = m.max ? 'Gjenopprett' : 'Maksimer';
@@ -362,7 +396,7 @@ window.app.on((m) => {
   $('#note').hidden = !m.note;
   if (m.note) { $('#note span').textContent = m.note.text; $('#note .go').textContent = m.note.label; $('#note .go').hidden = !m.note.label; $('#note .other').textContent = m.note.other || ''; $('#note .other').hidden = !m.note.other; }
   $('#new').title = 'Ny fane' + (m.keys.newtab ? ` (${m.keys.newtab})` : '');
-  drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth();
+  drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth(); lift();
 });
 // Når siden får fokus, skal feltet vise hvor brukeren faktisk er.
 addEventListener('blur', () => input.blur());
