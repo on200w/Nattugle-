@@ -3,9 +3,14 @@ name: Bygg
 on:
   push:
     branches: [main, chromium]
+    paths-ignore: ['docs/**', '*.md'] # nettsiden og tekstene endrer ikke programmet
   pull_request:
 permissions:
   contents: read
+# Den samme endringen på to grener bygges bare én gang.
+concurrency:
+  group: bygg-${{ github.sha }}
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-latest
@@ -13,19 +18,9 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: rust-${{ hashFiles('Cargo.lock') }}
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: rustup target add wasm32-unknown-unknown
-      - run: npm ci && npm ci --prefix app
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: npm run core
+      - uses: ./.github/actions/klargjor
       - run: cargo test
+      - run: node tests/filer.mjs
       - run: mkdir -p bilder && node tests/app.mjs
         env: { SHOTS: bilder, MEMORY: 1 }
       - run: node tests/passord-og-utvidelser.mjs
@@ -49,12 +44,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: rustup target add wasm32-unknown-unknown
-      - run: npm ci && npm ci --prefix app
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: npm run core
+      - uses: ./.github/actions/klargjor
       - run: node tests/nettmarked.mjs
   youtube:
     runs-on: windows-latest
@@ -63,12 +53,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: rustup target add wasm32-unknown-unknown
-      - run: npm ci && npm ci --prefix app
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: npm run core
+      - uses: ./.github/actions/klargjor
       - run: node tests/youtube.mjs
   blokkering:
     runs-on: windows-latest
@@ -77,12 +62,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: rustup target add wasm32-unknown-unknown
-      - run: npm ci && npm ci --prefix app
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: npm run core
+      - uses: ./.github/actions/klargjor
       - run: node tests/blokkering.mjs
   vindu:
     runs-on: windows-latest
@@ -90,12 +70,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: rustup target add wasm32-unknown-unknown
-      - run: npm ci && npm ci --prefix app
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: npm run core
+      - uses: ./.github/actions/klargjor
       - run: node tests/vindu.mjs
       - run: node tests/lukke.mjs
   samtykke:
@@ -105,10 +80,5 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: rustup target add wasm32-unknown-unknown
-      - run: npm ci && npm ci --prefix app
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
-      - run: npm run core
+      - uses: ./.github/actions/klargjor
       - run: node tests/samtykke.mjs

@@ -28,6 +28,8 @@ jobs:
       # Hver prøve har sin egen grense, så en som henger, stopper utgivelsen med en gang og viser hvor.
       - run: cargo test
         timeout-minutes: 8
+      - run: node tests/filer.mjs
+        timeout-minutes: 2
       - run: node tests/app.mjs
         timeout-minutes: 5
       - run: node tests/passord-og-utvidelser.mjs

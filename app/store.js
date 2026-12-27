@@ -7,13 +7,49 @@ const { load } = require('./core');
 
 const FILES = ['settings.json', 'bookmarks.json', 'history.json', 'session.json'];
 const core = load();
-const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
-let dir = '', cached = null, last = '';
+let dir = '', cached = null;
+/** Det som sist ble lest eller skrevet av hver fil. */
+const last = {};
+/** Filer som finnes, men ikke kunne leses. De skrives ikke, så innholdet ikke går tapt. */
+const locked = new Set();
+/** Det brukeren bør få vite om filene ved oppstart. */
+const trouble = [];
 
-/** Skriver ved siden av og bytter navn, så en krasj aldri gir en halv fil. */
+/** Skriver ved siden av og bytter navn, så en krasj aldri gir en halv fil. `fsync` gjør at det også gjelder når strømmen går. */
 function write(name, text) {
+  if (last[name] === text || locked.has(name)) return;
   const f = path.join(dir, name);
-  try { fs.writeFileSync(f + '.tmp', text); fs.renameSync(f + '.tmp', f); } catch (e) { console.error(e); }
+  try { fs.writeFileSync(f + '.tmp', text, { flush: true }); fs.renameSync(f + '.tmp', f); last[name] = text; } catch (e) { console.error(e); }
+}
+
+/** Teksten i en fil, tom hvis den ikke finnes. Et virusprogram kan holde filen et øyeblikk, så vi prøver litt. */
+function read(name) {
+  for (let n = 0; ; n++) {
+    try { return fs.readFileSync(path.join(dir, name), 'utf8').replace(/^\uFEFF/, ''); } catch (e) {
+      if (e.code === 'ENOENT') return '';
+      if (n >= 10) { console.error(e); locked.add(name); return ''; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+}
+
+const sound = (text, list) => { try { const v = JSON.parse(text); return !!v && typeof v === 'object' && Array.isArray(v) === list; } catch { return false; } };
+
+/**
+ * Innstillinger og bokmerker kan ikke lages på nytt. En skadet fil tas vare på som `.skadet`, og kopien fra forrige start brukes i stedet.
+ * Historikk og økt kopieres ikke, for det brukeren sletter der, skal være borte.
+ */
+function readSafe(name, what, list) {
+  const f = path.join(dir, name), text = read(name);
+  if (locked.has(name)) { trouble.push(`${what} kunne ikke leses, og endringer lagres ikke nå. Lukk Nattugle og åpne den igjen.`); return ''; }
+  if (sound(text, list)) { try { fs.copyFileSync(f, f + '.bak'); } catch (e) { console.error(e); } return text; }
+  if (!fs.existsSync(f)) return '';
+  try { fs.copyFileSync(f, f + '.skadet'); } catch (e) { console.error(e); }
+  const old = read(name + '.bak'), ok = sound(old, list);
+  trouble.push(ok ? `${what} var skadet. Nattugle bruker kopien fra forrige start.` : `${what} var skadet og kunne ikke leses. Filen er tatt vare på som ${name}.skadet.`);
+  if (!ok) return '';
+  write(name, old);
+  return old;
 }
 
 // Disse endrer ikke innstillingene.
@@ -31,7 +67,8 @@ function open(where, older) {
   fs.mkdirSync(dir, { recursive: true });
   const from = !fs.existsSync(path.join(dir, 'settings.json')) && older.find((d) => FILES.some((f) => fs.existsSync(path.join(d, f))));
   if (from) for (const f of [...FILES, 'background.jpg']) { try { fs.copyFileSync(path.join(from, f), path.join(dir, f)); } catch {} }
-  const [settings, bookmarks, history, session] = FILES.map((f) => read(path.join(dir, f)));
+  const settings = readSafe('settings.json', 'Innstillingene', false), bookmarks = readSafe('bookmarks.json', 'Bokmerkene', true);
+  const history = read('history.json'), session = read('session.json');
   const s = op('open', { settings, bookmarks, history, session, seed: crypto.randomInt(2 ** 32) });
   if (from) op('window', { value: null }); // målt på en annen måte før
   return s;
@@ -40,12 +77,11 @@ function open(where, older) {
 function save(session) {
   const files = op('save');
   if (files) for (const [name, v] of Object.entries(files)) write(name, JSON.stringify(v));
-  const text = JSON.stringify(session);
-  if (text !== last) write('session.json', last = text);
+  write('session.json', JSON.stringify(session));
 }
 
 module.exports = {
-  op, open, save, core,
+  op, open, save, core, trouble,
   file: (name) => path.join(dir, name),
   get room() { return room; },
   set room(id) { room = id; },

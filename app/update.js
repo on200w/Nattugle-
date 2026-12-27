@@ -1,5 +1,7 @@
 'use strict';
 // Oppdateringer. Motoren må holdes fersk, så nye versjoner hentes i bakgrunnen og legges inn når Nattugle lukkes.
+const fs = require('node:fs');
+const path = require('node:path');
 const { app } = require('electron');
 
 module.exports = ({ say }) => {
@@ -12,6 +14,11 @@ module.exports = ({ say }) => {
     updater.autoInstallOnAppQuit = false; // finish() gjør det, etter at alt er lagret
     updater.allowDowngrade = false;
     updater.logger = null;
+    // electron-updater lager et fast nummer for hver bruker og sender det med hver gang. Det skal ingen kjenne oss igjen på.
+    const headers = updater.computeFinalHeaders.bind(updater);
+    updater.computeFinalHeaders = (h) => { const all = headers(h); for (const k of Object.keys(all)) if (/staging/i.test(k)) delete all[k]; return all; };
+    updater.getOrCreateStagingUserId = async () => '00000000-0000-0000-0000-000000000000';
+    fs.rm(path.join(app.getPath('userData'), '.updaterId'), { force: true }, () => {});
     updater.on('error', () => {}); // uten nett prøver vi bare igjen senere
     updater.on('update-downloaded', (i) => { ready = i.version; asked = false; tell(); });
     const look = () => { if (!ready) updater.checkForUpdates().then((r) => r?.downloadPromise).catch(() => {}); };

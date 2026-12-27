@@ -312,6 +312,26 @@ fn read<T: for<'a> Deserialize<'a> + Default>(text: &str) -> T {
     serde_json::from_str(text).unwrap_or_default()
 }
 
+/// Leser en liste. Et element som ikke lar seg lese, tar ikke med seg resten.
+fn read_list(text: &str) -> Vec<Page> {
+    read::<Vec<serde_json::Value>>(text).into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect()
+}
+
+/// Leser innstillingene. En verdi av feil type blir standard, og resten beholdes.
+fn read_settings(text: &str) -> Settings {
+    if let Ok(s) = serde_json::from_str(text) {
+        return s;
+    }
+    let mut all = serde_json::to_value(Settings::default()).unwrap_or_default();
+    for (key, value) in read::<serde_json::Map<String, serde_json::Value>>(text) {
+        let Some(old) = all.get_mut(&key).map(|v| std::mem::replace(v, value)) else { continue };
+        if serde_json::from_value::<Settings>(all.clone()).is_err() {
+            all[&key] = old;
+        }
+    }
+    serde_json::from_value(all).unwrap_or_default()
+}
+
 /// Øktfilen, også fra versjoner der startsiden hadde en annen adresse.
 pub fn session(text: &str) -> Session {
     let mut s: Session = read(text);
@@ -327,9 +347,9 @@ pub fn session(text: &str) -> Session {
 
 impl Store {
     pub fn open(settings: &str, bookmarks: &str, history: &str) -> Store {
-        let mut settings: Settings = read(settings);
+        let mut settings = read_settings(settings);
         settings.tidy();
-        Store { settings, bookmarks: read(bookmarks), history: read(history), room: 0, dirty: false }
+        Store { settings, bookmarks: read_list(bookmarks), history: read_list(history), room: 0, dirty: false }
     }
 
     pub fn touch(&mut self) {
@@ -638,6 +658,10 @@ mod tests {
         assert!(session("{ødelagt").tabs.is_empty());
         let s = Store::open(r##"{"smartscreen":true,"accent":"#ff0000"}"##, "[]", "");
         assert_eq!(s.settings.accent, "#ff0000");
+        // Én verdi av feil type skal ikke ta med seg resten.
+        let s = Store::open(r##"{"accent":"#ff0000","density":"stor","allow":["a.no"],"finnes_ikke":1,"rooms":7}"##, r#"[{"url":"https://a.no/","title":"A"},{"url":5},{"url":"https://b.no/","title":"B"}]"#, "{");
+        assert!(s.settings.accent == "#ff0000" && s.settings.density == 1 && s.settings.allow.contains("a.no") && s.settings.rooms.len() == 1);
+        assert!(s.bookmarks.len() == 2 && s.history.is_empty());
     }
 
     #[test]

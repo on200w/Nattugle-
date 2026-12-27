@@ -26,6 +26,7 @@ for (const [label, exe, args] of browsers) {
   // så et barn må være startet etter forelderen for å telle med. Ellers kan vi stoppe noe som ikke er vårt.
   const tree = `$all=@(Get-CimInstance Win32_Process); $by=@{}; $all | % { $by[[int]$_.ProcessId]=$_ }; $ids=@(${root.pid}); do { $n=$ids.Count; $ids=@($all | ? { $p=$by[[int]$_.ParentProcessId]; $ids -contains $_.ProcessId -or ($ids -contains $_.ParentProcessId -and $p -and $_.CreationDate -ge $p.CreationDate) } | % ProcessId) } while ($ids.Count -gt $n)`;
   const measure = () => ps(`${tree}; $p=Get-CimInstance Win32_PerfRawData_PerfProc_Process | ? { $ids -contains $_.IDProcess }; '{0} MB i {1} prosesser' -f [math]::Round(($p | measure WorkingSetPrivate -Sum).Sum/1MB), @($p).Count`);
+  console.log(label, ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`));
   console.log(label, 'tom:', measure());
   for (const u of sites) { spawn(exe, [...own, u], { env, stdio: 'ignore' }); await sleep(8e3); }
   await sleep(20e3);

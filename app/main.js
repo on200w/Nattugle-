@@ -770,6 +770,7 @@ app.whenReady().then(async () => {
   await passwords.start();
   // Filtrene må være på plass før den første nettsiden åpnes.
   if (!(await filters.start())) say('Filtrene kunne ikke lastes. Annonser blokkeres ikke nå.', null, '', 0);
+  else if (store.trouble.length) say(store.trouble.join(' '), null, '', 0);
 
   const known = new Set(store.settings.rooms.map((r) => r.id)), old = (s.tabs || []).filter((p) => known.has(p.room || 0));
   if (known.has(s.room)) store.room = s.room; else store.room = store.settings.rooms[0].id;

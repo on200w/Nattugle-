@@ -19,10 +19,11 @@ try {
   execSync(`npx electron-builder --win --x64 --publish never -c.compression=store "-c.directories.output=${out}"`, { stdio: 'inherit' });
 } finally { writeFileSync('app/package.json', meta); }
 
-const asked = [];
+const asked = [], sent = [];
 const server = createServer((q, a) => {
   const f = path.join(out, path.basename(decodeURIComponent(q.url.split('?')[0])));
   asked.push(q.url);
+  sent.push(...Object.keys(q.headers));
   if (!existsSync(f)) { a.writeHead(404); return a.end(); }
   a.writeHead(200, { 'Content-Length': statSync(f).size });
   createReadStream(f).pipe(a);
@@ -57,6 +58,7 @@ must(`Start-menyen viser Nattugle (${inStart()})`, await until(() => inStart() =
 // En snarvei som er der, skal bli stående gjennom neste oppdatering.
 execFileSync(path.join(out, build.nsis.artifactName.replace('${ext}', 'exe')), ['/S', '--updated']);
 must('snarveien blir stående', existsSync(link) && await until(() => inStart() === build.appId, 60e3));
-console.log(asked.join(' '));
+console.log(asked.join(' '), '|', [...new Set(sent)].join(' '));
+must('ingen fast bruker-ID sendes med', !sent.some((h) => /staging|user-id/.test(h)));
 server.close();
 process.exit(0);

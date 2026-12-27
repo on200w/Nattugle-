@@ -1,0 +1,18 @@
+# Det alle jobbene trenger før de kan prøve noe: verktøy, pakker og filtermotoren.
+name: Klargjør
+description: Henter verktøy og pakker, og bygger filtermotoren
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          target
+        key: rust-${{ hashFiles('Cargo.lock') }}
+        restore-keys: rust-
+    - uses: actions/setup-node@v4
+      with: { node-version: 24, cache: npm }
+    - run: rustup target add wasm32-unknown-unknown && npm ci && npm ci --prefix app && npm run core
+      shell: bash
+      env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
