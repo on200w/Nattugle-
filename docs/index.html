@@ -84,6 +84,16 @@ form input,form select,form textarea{font:400 17px "Segoe UI",system-ui,sans-ser
 form textarea{resize:vertical}
 form ::placeholder{color:var(--dus);opacity:1}
 form :is(input,select,textarea,button):focus-visible{outline:3px solid var(--gul);outline-offset:2px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:18px}
+fieldset[hidden]{display:none}
+.type{display:flex;flex-wrap:wrap;gap:10px}
+.type legend{font-weight:600;padding:0;margin-bottom:7px}
+.type label{position:relative;display:block;font-weight:700}
+.type input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.type span{display:block;padding:11px 20px;border-radius:10px;box-shadow:inset 0 0 0 1.5px #6f9583}
+.type input:hover+span{background:var(--natt)}
+.type input:checked+span{background:var(--gul);color:var(--dyp);box-shadow:none}
+.type input:focus-visible+span{outline:3px solid var(--gul);outline-offset:3px}
 .valg{display:flex;flex-wrap:wrap;gap:12px}
 .valg button{border:0;cursor:pointer;font-family:inherit}
 .valg .lys{padding:15px 22px;border-radius:12px;font-weight:700;font-size:18px;color:var(--lys);background:none;box-shadow:inset 0 0 0 1.5px #6f9583}
@@ -139,7 +149,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
       <g fill="#ffc93c"><path d="M88 244q8-9 16 0v20q-8 9-16 0ZM106 246q8-9 16 0v20q-8 9-16 0ZM136 246q8-9 16 0v20q-8 9-16 0ZM154 244q8-9 16 0v20q-8 9-16 0Z"/></g>
     </g>
   </svg>
-  <nav aria-label="Hovedmeny"><b>Nattugle</b><a href="#vern">Vern</a><a href="#tilpass">Tilpasning</a><a href="#omrader">Arbeidsområder</a><a class="mobil" href="#installer">Installering</a><a href="#kontroll">Kontroll</a><a class="mobil" href="#problemer">Meld problem</a><a href="https://github.com/on200w/Nattugle-">Kildekode</a></nav>
+  <nav aria-label="Hovedmeny"><b>Nattugle</b><a href="#vern">Vern</a><a href="#tilpass">Tilpasning</a><a href="#omrader">Arbeidsområder</a><a class="mobil" href="#installer">Installering</a><a href="#kontroll">Kontroll</a><a class="mobil" href="#problemer">Tilbakemelding</a><a href="https://github.com/on200w/Nattugle-">Kildekode</a></nav>
   <div class="helt"><div class="i"><div class="tekst">
     <h1>Nettleseren som holder øye med annonser, sporing og svindel</h1>
     <p>Nattugle er en lett nettleser for Windows, bygget på Chromium. Vernet er innebygd, og nesten alt er på fra første start.</p>
@@ -227,20 +237,31 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   </ul>
 </div></section>
 <section class="b vern" id="problemer"><div class="i smal">
-  <h2>Si fra når noe ikke virker</h2>
-  <p>Nattugle testes nå, og hver melding hjelper. Skriv hva som skjedde, så lages meldingen for deg.</p>
+  <h2>Meld et problem eller send et forslag</h2>
+  <p>Virker noe ikke, eller savner du noe i Nattugle? Fyll ut skjemaet, så lages meldingen for deg.</p>
   <form id="melding">
-    <label>Hva gjelder det?<select id="slag"><option>En nettside virker ikke</option><option>En annonse eller cookie-boks blir stående</option><option>Passord eller innlogging</option><option>En utvidelse</option><option>Installering eller oppdatering</option><option>Noe annet</option></select></label>
-    <label><span>Hvilken nettside? <span class="dus">Kan stå tomt.</span></span><input id="side" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="for eksempel vg.no"></label>
-    <label>Hva skjedde?<textarea id="hva" rows="5" maxlength="3000" required></textarea></label>
+    <fieldset class="type" id="forslag"><legend>Hva vil du sende?</legend>
+      <label><input type="radio" name="type" id="er-problem" value="problem" checked><span>Et problem</span></label>
+      <label><input type="radio" name="type" id="er-forslag" value="forslag"><span>Et forslag</span></label>
+    </fieldset>
+    <fieldset id="om-problem">
+      <label>Hva gjelder det?<select id="slag"><option>En nettside virker ikke</option><option>En annonse eller cookie-boks blir stående</option><option>Passord eller innlogging</option><option>En utvidelse</option><option>Installering eller oppdatering</option><option>Noe annet</option></select></label>
+      <label><span>Hvilken nettside? <span class="dus">Kan stå tomt.</span></span><input id="side" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="for eksempel vg.no"></label>
+      <label>Hva skjedde?<textarea id="hva" rows="5" maxlength="3000" required></textarea></label>
+    </fieldset>
+    <fieldset id="om-forslag" hidden disabled>
+      <label>Hva slags forslag er det?<select id="forslagsslag"><option>Ny funksjon</option><option>Forbedring av noe som finnes</option></select></label>
+      <label>Forslaget med få ord<input id="kort" type="text" maxlength="120" autocomplete="off" required placeholder="for eksempel lesemodus"></label>
+      <label>Hvordan skal det virke, og hva vil du bruke det til?<textarea id="hvorfor" rows="5" maxlength="3000" required></textarea></label>
+    </fieldset>
     <div class="valg"><button class="knapp" type="submit">Send på GitHub</button><button class="lys" id="kopimelding" type="button">Kopier meldingen</button></div>
     <p id="svar" role="status"></p>
   </form>
   <p class="dus">«Send på GitHub» åpner meldingen der, og du trykker selv på den grønne knappen til slutt. Det krever en gratis konto. Har du ikke det, kan du kopiere meldingen og sende den til den som tipset deg om Nattugle. Meldinger på GitHub kan leses av alle, så ikke ta med passord eller private opplysninger.</p>
-  <p><a href="https://github.com/on200w/Nattugle-/issues">Se det andre har meldt</a></p>
+  <p><a href="https://github.com/on200w/Nattugle-/issues">Se det andre har meldt og foreslått</a></p>
 </div></section>
 </main>
-<footer><div class="i"><span>Nattugle er fri programvare under GPL-3.0.</span><span><a href="https://github.com/on200w/Nattugle-">Kildekode</a> · <a href="personvern.html">Personvern</a> · <a href="https://github.com/on200w/Nattugle-/blob/main/THIRD-PARTY.md">Innhold fra andre</a> · <a href="#problemer">Meld fra om feil</a></span></div></footer>
+<footer><div class="i"><span>Nattugle er fri programvare under GPL-3.0.</span><span><a href="https://github.com/on200w/Nattugle-">Kildekode</a> · <a href="personvern.html">Personvern</a> · <a href="https://github.com/on200w/Nattugle-/blob/main/THIRD-PARTY.md">Innhold fra andre</a> · <a href="#problemer">Meld et problem</a> · <a href="#forslag">Send et forslag</a></span></div></footer>
 <script>
 {
   const blikk = document.getElementById('blikk');
@@ -267,11 +288,19 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   const knapp = document.getElementById('kopier');
   knapp.onclick = async () => { await navigator.clipboard.writeText(document.getElementById('linje').textContent); knapp.textContent = 'Kopiert'; setTimeout(() => { knapp.textContent = 'Kopier'; }, 2000); };
   const melding = document.getElementById('melding'), felt = (id) => document.getElementById(id).value.trim();
-  const tekst = () => `**Gjelder:** ${felt('slag')}\n**Nettside:** ${felt('side') || 'ikke oppgitt'}\n\n${felt('hva')}\n\nNyeste versjon da dette ble skrevet: ${document.querySelector('[data-v]').textContent}`;
+  const forslag = () => document.getElementById('er-forslag').checked;
+  const velg = () => { for (const [id, med] of [['om-problem', !forslag()], ['om-forslag', forslag()]]) { const f = document.getElementById(id); f.hidden = f.disabled = !med; } document.getElementById('svar').textContent = ''; };
+  document.querySelectorAll('[name=type]').forEach((i) => { i.onchange = velg; });
+  const lenket = () => { if (location.hash === '#forslag') document.getElementById('er-forslag').checked = true; velg(); };
+  addEventListener('hashchange', lenket); lenket();
+  document.querySelectorAll('a[href="#forslag"]').forEach((a) => a.addEventListener('click', () => { document.getElementById('er-forslag').checked = true; velg(); }));
+  const versjon = () => `Nyeste versjon da dette ble skrevet: ${document.querySelector('[data-v]').textContent}`;
+  const tittel = () => (forslag() ? `Forslag: ${felt('kort')}` : felt('slag') + (felt('side') ? ': ' + felt('side') : ''));
+  const tekst = () => (forslag() ? `**Forslag:** ${felt('kort')}\n**Type:** ${felt('forslagsslag')}\n\n${felt('hvorfor')}\n\n${versjon()}` : `**Gjelder:** ${felt('slag')}\n**Nettside:** ${felt('side') || 'ikke oppgitt'}\n\n${felt('hva')}\n\n${versjon()}`);
   const svar = (t) => { document.getElementById('svar').textContent = t; };
   melding.onsubmit = (e) => {
     e.preventDefault();
-    open(`https://github.com/on200w/Nattugle-/issues/new?title=${encodeURIComponent(felt('slag') + (felt('side') ? ': ' + felt('side') : ''))}&body=${encodeURIComponent(tekst())}`, '_blank', 'noopener');
+    open(`https://github.com/on200w/Nattugle-/issues/new?title=${encodeURIComponent(tittel())}&body=${encodeURIComponent(tekst())}`, '_blank', 'noopener');
     svar('Meldingen er åpnet på GitHub i en ny fane. Den er ikke sendt før du trykker på den grønne knappen der.');
   };
   document.getElementById('kopimelding').onclick = async () => {
