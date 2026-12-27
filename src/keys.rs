@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 
 pub const ACTIONS: &[(&str, &str, &str)] = &[
     ("newtab", "Ny fane", "Ctrl+T"),
+    ("secret", "Åpne inkognito", "Ctrl+Shift+N"),
     ("close", "Lukk fanen", "Ctrl+W"),
     ("reopen", "Åpne lukket fane igjen", "Ctrl+Shift+T"),
     ("next", "Neste fane", "Ctrl+Tab"),

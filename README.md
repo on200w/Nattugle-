@@ -56,6 +56,12 @@ utvidelsen får tilgang til, og spør før den installeres. Den er på i alle ar
 Siden «Utvidelser» og velkomstsiden foreslår noen mange bruker, blant dem SponsorBlock.
 Nye versjoner hentes av seg selv, og Google får da vite hvilke utvidelser du har.
 
+## Inkognito
+
+Ctrl+Skift+N åpner et eget område som bare finnes i minnet. Historikk, informasjonskapsler, hurtiglager og innlogginger derfra
+skrives aldri til disken, og slettes når du lukker den siste fanen der. Utvidelser og lagrede passord er av. Filer du laster ned,
+bokmerker du lager og innstillinger du endrer, blir værende. Nettstedene og nettleverandøren kan fortsatt se hva du gjør.
+
 ## Standardnettleser
 
 Velkomstsiden og innstillingene har en knapp som åpner riktig sted i Windows, der du selv gjør valget. Da åpnes lenker fra

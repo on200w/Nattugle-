@@ -50,6 +50,10 @@ fn asks_consent(url: &str) -> bool {
 impl Core {
     fn theme(&self, dark: bool) -> theme::Theme {
         let s = &self.store.settings;
+        // Inkognito ser likt ut for alle, så ingen er i tvil om hvor de er.
+        if self.store.room == store::SECRET {
+            return theme::theme(true, Some(0x1d1630), Some(0xb79bff));
+        }
         // Arbeidsområdets egen farge går foran, så det er lett å se hvor man er.
         let own = s.rooms.iter().find(|r| r.id == self.store.room).and_then(|r| store::parse_color(&r.color));
         theme::theme(dark, store::parse_color(&s.base), own.or(store::parse_color(&s.accent)))
@@ -233,6 +237,10 @@ impl Core {
                 Value::Null
             }
             "visited_sites" => json!(st.seen().map(|p| scam::root(host(&p.url))).collect::<BTreeSet<_>>()),
+            "base" => {
+                st.base = n("id") as u32;
+                Value::Null
+            }
             "clear_history" => {
                 let room = st.room;
                 st.history.retain(|p| p.room != room);

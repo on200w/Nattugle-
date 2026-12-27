@@ -154,7 +154,7 @@ function setup(ui) {
       item.once('done', (_, state) => {
         Object.assign(x, { state, got: item.getReceivedBytes(), item: null });
         // Merker filen som hentet fra nettet, så Windows er forsiktig når den åpnes.
-        if (state === 'completed' && process.platform === 'win32') fs.writeFile(`${x.file}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${isWeb(url) ? url.replace(/[\r\n]/g, '') : 'about:internet'}\r\n`, () => {});
+        if (state === 'completed' && process.platform === 'win32') fs.writeFile(`${x.file}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${isWeb(url) && room !== store.SECRET ? url.replace(/[\r\n]/g, '') : 'about:internet'}\r\n`, () => {});
         tell();
       });
       const scam = op('is_scam', { url }) || (wc && !wc.isDestroyed() && op('is_scam', { url: wc.getURL() })), risk = op('file_risk', { name: raw });
@@ -176,7 +176,7 @@ function setup(ui) {
     let leftover = [], timer = null;
 
     function forgetLater(origins) {
-      if (!store.settings.forget_sites || !origins.length) return;
+      if (room === store.SECRET || !store.settings.forget_sites || !origins.length) return; // inkognito slettes samlet
       leftover.push(...origins);
       clearTimeout(timer);
       timer = setTimeout(forgetNow, 1500);
@@ -244,12 +244,20 @@ function setup(ui) {
   }
 
   const rooms = new Map();
+  let secrets = 0; // hver gang får sin egen økt, som bare finnes i minnet
   /** Trafikken i et arbeidsområde: { session, forgetLater, clearAll, leftover, visited, settingsChanged } */
   const room = (id) => {
-    if (!rooms.has(id)) rooms.set(id, prepare(id ? session.fromPartition(`persist:rom-${id}`) : session.defaultSession, id));
+    if (!rooms.has(id)) rooms.set(id, prepare(id === store.SECRET ? session.fromPartition(`inkognito-${++secrets}`) : id ? session.fromPartition(`persist:rom-${id}`) : session.defaultSession, id));
     return rooms.get(id);
   };
-  return { downloads, room, settingsChanged: () => { for (const r of rooms.values()) r.settingsChanged(); } };
+  /** Sletter alt fra inkognito. Nedlastinger som pågår, fortsetter i området `to`. */
+  function endSecret(to) {
+    const r = rooms.get(store.SECRET);
+    rooms.delete(store.SECRET);
+    for (let i = list.length; i--;) if (list[i].room === store.SECRET) { if (list[i].item) list[i].room = to; else list.splice(i, 1); }
+    if (r) r.clearAll().catch(console.error); else store.op('clear_history', { room: store.SECRET });
+  }
+  return { downloads, room, endSecret, settingsChanged: () => { for (const r of rooms.values()) r.settingsChanged(); } };
 }
 
 module.exports = { setup, hostOf };

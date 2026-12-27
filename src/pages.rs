@@ -79,10 +79,14 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 body += "<p class=clock id=clock></p>";
             }
             body += &format!("<form id=f><input id=q autocomplete=off aria-label=Søk placeholder=\"Søk med {} eller skriv en adresse\"></form>", esc(set.search_engine().0));
-            if set.start_count {
+            let secret = st.room == crate::store::SECRET;
+            if secret {
+                body += "<div class=secret><h2>Du er i inkognito</h2><p>Når du lukker inkognito, slettes historikken, informasjonskapslene og innloggingene herfra. Utvidelser og lagrede passord er av.</p><p>Filer du laster ned og bokmerker du lager, blir værende. Nettstedene, jobben eller skolen og nettleverandøren kan fortsatt se hva du gjør.</p></div>";
+            }
+            if set.start_count && !secret {
                 body += &format!("<p class=count><strong>{}</strong> annonser og sporere blokkert til nå</p>", thousands(set.total_blocked));
             }
-            if set.start_marks {
+            if set.start_marks && !secret {
                 let tiles: String = st
                     .marks()
                     .filter(|p| p.folder.is_empty())
@@ -97,7 +101,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             }
             page(
                 "Ny fane",
-                if set.start_image { "start image" } else { "start" },
+                if set.start_image && !secret { "start image" } else { "start" },
                 theme,
                 &body,
                 "f.onsubmit=e=>{e.preventDefault();if(q.value.trim())send({t:'go',q:q.value})};\

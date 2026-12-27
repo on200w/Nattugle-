@@ -40,6 +40,9 @@ a.button.plain:hover{background:var(--line)}
 .clock{font-size:76px;letter-spacing:-.02em;line-height:1;font-weight:300;margin:0 0 28px;font-variant-numeric:tabular-nums}
 #q{width:100%;padding:15px 22px;font-size:16px;border-radius:16px;border-color:transparent}
 #q:hover{border-color:var(--line)}
+.secret{max-width:560px;margin:28px auto 0;text-align:left;color:var(--dim)}
+.secret h2{margin:0 0 8px;color:var(--fg)}
+.secret p{margin:0 0 10px}
 .count{color:var(--dim);margin:14px 2px 0}
 .count strong{color:var(--accent);font-variant-numeric:tabular-nums}
 .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:32px -8px 0}

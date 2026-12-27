@@ -14,6 +14,7 @@ module.exports = (a) => {
   const act = (label, id, extra = {}) => ({ label: short(label) + (op('keys')[id] ? `\t${op('keys')[id]}` : ''), click: () => a.act(id), ...extra });
   /** Arbeidsområdene, hvert med sin farge. */
   const rooms = () => store.settings.rooms.map((r, i) => ({ label: short(r.name) + (i < 9 ? `\tAlt+${i + 1}` : ''), type: 'radio', checked: r.id === store.room, color: a.color(r), click: () => a.goRoom(r.id) }));
+  const secret = () => (store.room === store.SECRET ? { label: 'Lukk inkognito', sign: 'secret', click: () => a.endSecret() } : act('Åpne inkognito', 'secret', { sign: 'secret' }));
   const check = (label, checked, click) => ({ label, type: 'checkbox', checked, click });
   /** Bokmerkene i en mappe, med mappene under som undermenyer. `from` hopper over de første løse. */
   const marks = (folder = '', from = 0, all = op('marks')) => {
@@ -36,7 +37,9 @@ module.exports = (a) => {
 
     rooms: (at) => show([
       ...rooms(),
+      ...(store.room === store.SECRET ? [{ label: 'Inkognito', type: 'radio', checked: true, color: '#b79bff', click: () => {} }] : []),
       line,
+      secret(),
       act('Nytt eller endre arbeidsområder …', 'rooms'),
     ], at),
 
@@ -118,6 +121,7 @@ module.exports = (a) => {
 
     main: (at) => show([
       act('Ny fane', 'newtab', { sign: 'newtab' }),
+      secret(),
       act('Åpne lukket fane igjen', 'reopen', { sign: 'reopen' }),
       line,
       { label: 'Arbeidsområder', sign: 'rooms', submenu: [...rooms(), line, act('Nytt eller endre …', 'rooms')] },
@@ -167,7 +171,7 @@ module.exports = (a) => {
       const wc = t.wc, items = [], can = p.editFlags, nav = wc.navigationHistory;
       const group = (...x) => { if (x.length) items.push(...(items.length ? [line] : []), ...x); };
       if (p.linkURL && !internal(p.linkURL)) {
-        group(...(isWeb(p.linkURL) ? [{ label: 'Åpne lenken i ny fane', click: () => a.open(p.linkURL, { opener: t, background: true }) }, ...others('Åpne lenken i arbeidsområde', (room) => a.open(p.linkURL, { room }))] : []),
+        group(...(isWeb(p.linkURL) ? [{ label: 'Åpne lenken i ny fane', click: () => a.open(p.linkURL, { opener: t, background: true }) }, ...(t.room === store.SECRET ? [] : [{ label: 'Åpne lenken i inkognito', click: () => a.openSecret(p.linkURL) }]), ...others('Åpne lenken i arbeidsområde', (room) => a.open(p.linkURL, { room }))] : []),
           { label: 'Kopier lenken', click: () => clipboard.writeText(p.linkURL) },
           ...(isWeb(p.linkURL) ? [{ label: 'Last ned det lenken peker til', click: () => wc.downloadURL(p.linkURL) }] : []));
       }

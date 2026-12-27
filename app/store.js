@@ -53,8 +53,10 @@ function readSafe(name, what, list) {
 }
 
 // Disse endrer ikke innstillingene.
-const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save', 'bar']);
+const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save', 'bar', 'base']);
 let room = 0;
+/** Nummeret til inkognito, det samme som i src/store.rs. */
+const SECRET = 2 ** 32 - 1;
 /** Gjelder arbeidsområdet brukeren er i, hvis ikke `args.room` sier noe annet. */
 function op(name, args) {
   if (!PURE.has(name)) cached = null;
@@ -81,7 +83,7 @@ function save(session) {
 }
 
 module.exports = {
-  op, open, save, core, trouble,
+  op, open, save, core, trouble, SECRET,
   file: (name) => path.join(dir, name),
   get room() { return room; },
   set room(id) { room = id; },

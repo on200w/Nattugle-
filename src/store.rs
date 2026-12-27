@@ -303,6 +303,8 @@ pub struct Store {
     pub history: Vec<Page>,
     /// Arbeidsområdet spørsmålet gjelder. Settes av `Core::op`.
     pub room: u32,
+    /// Området brukeren var i før inkognito.
+    pub base: u32,
     dirty: bool,
 }
 
@@ -345,11 +347,14 @@ pub fn session(text: &str) -> Session {
     s
 }
 
+/// Inkognito er et område som bare finnes i minnet. Det står ikke i innstillingene, og historikken derfra skrives aldri.
+pub const SECRET: u32 = u32::MAX;
+
 impl Store {
     pub fn open(settings: &str, bookmarks: &str, history: &str) -> Store {
         let mut settings = read_settings(settings);
         settings.tidy();
-        Store { settings, bookmarks: read_list(bookmarks), history: read_list(history), room: 0, dirty: false }
+        Store { settings, bookmarks: read_list(bookmarks), history: read_list(history), room: 0, base: 0, dirty: false }
     }
 
     pub fn touch(&mut self) {
@@ -359,7 +364,7 @@ impl Store {
     /// Filene som må skrives, hvis noe er endret.
     pub fn save(&mut self) -> Option<serde_json::Value> {
         std::mem::take(&mut self.dirty).then(|| serde_json::json!({
-            "settings.json": self.settings, "bookmarks.json": self.bookmarks, "history.json": self.history,
+            "settings.json": self.settings, "bookmarks.json": self.bookmarks, "history.json": self.history.iter().filter(|p| p.room != SECRET).collect::<Vec<_>>(),
         }))
     }
 
@@ -385,14 +390,21 @@ impl Store {
         self.history.iter().filter(|p| p.room == self.room)
     }
 
+    /// Området bokmerkene hører til. Fra inkognito er det området brukeren kom fra.
+    fn mark_room(&self) -> u32 {
+        if self.room == SECRET { self.base } else { self.room }
+    }
+
     /// Bokmerkene i dette arbeidsområdet.
     pub fn marks(&self) -> impl DoubleEndedIterator<Item = &Page> {
-        self.bookmarks.iter().filter(|p| p.room == self.room)
+        let room = self.mark_room();
+        self.bookmarks.iter().filter(move |p| p.room == room)
     }
 
     /// Plassen i hele listen til bokmerke nummer `i` i dette arbeidsområdet.
     fn mark_at(&self, i: usize) -> Option<usize> {
-        self.bookmarks.iter().enumerate().filter(|(_, p)| p.room == self.room).nth(i).map(|x| x.0)
+        let room = self.mark_room();
+        self.bookmarks.iter().enumerate().filter(|(_, p)| p.room == room).nth(i).map(|x| x.0)
     }
 
     pub fn move_mark(&mut self, from: usize, to: usize) {
@@ -412,7 +424,7 @@ impl Store {
 
     /// Sletter en mappe med alt i, også undermappene.
     pub fn delete_folder(&mut self, folder: &str) {
-        let (room, below) = (self.room, format!("{folder}/"));
+        let (room, below) = (self.mark_room(), format!("{folder}/"));
         self.bookmarks.retain(|p| p.room != room || folder.is_empty() || p.folder != folder && !p.folder.starts_with(&below));
         self.dirty = true;
     }
@@ -420,12 +432,12 @@ impl Store {
     /// Legger til bokmerker fra en annen nettleser. Gir antallet som var nye.
     pub fn import(&mut self, pages: Vec<Page>) -> usize {
         let mut known: std::collections::HashSet<String> = self.marks().map(|p| p.url.clone()).collect();
-        let before = self.bookmarks.len();
+        let (before, room) = (self.bookmarks.len(), self.mark_room());
         for p in pages {
             if (p.url.starts_with("https://") || p.url.starts_with("http://")) && p.url.len() < 4000 && known.insert(p.url.clone()) {
                 let title = p.title.chars().take(300).collect();
                 let folder = p.folder.split('/').map(str::trim).filter(|f| !f.is_empty()).collect::<Vec<_>>().join("/").chars().take(300).collect();
-                self.bookmarks.push(Page { url: p.url, title, folder, room: self.room, ..Default::default() });
+                self.bookmarks.push(Page { url: p.url, title, folder, room, ..Default::default() });
             }
         }
         self.dirty = true;
@@ -434,7 +446,7 @@ impl Store {
 
     /// Nytt arbeidsområde. Nummeret kan ikke være brukt før, for data på disken er merket med det.
     pub fn add_room(&mut self, id: u32, name: &str, color: &str) -> bool {
-        if id == 0 || self.settings.rooms.len() >= 20 || self.settings.rooms.iter().any(|r| r.id == id) {
+        if id == 0 || id == SECRET || self.settings.rooms.len() >= 20 || self.settings.rooms.iter().any(|r| r.id == id) {
             return false;
         }
         self.settings.rooms.push(Room { id, name: name.into(), color: color.into() });
@@ -476,7 +488,7 @@ impl Store {
     }
 
     pub fn toggle_bookmark(&mut self, url: &str, title: &str) {
-        let (n, room) = (self.bookmarks.len(), self.room);
+        let (n, room) = (self.bookmarks.len(), self.mark_room());
         self.bookmarks.retain(|b| b.room != room || b.url != url);
         if self.bookmarks.len() == n {
             self.bookmarks.push(Page { url: url.into(), title: title.into(), room, ..Default::default() });
@@ -684,6 +696,22 @@ mod tests {
         assert!(s.is_bookmarked("https://a.no/") && s.history.len() == 1);
         s.toggle_bookmark("https://a.no/", "A");
         assert!(!s.is_bookmarked("https://a.no/"));
+    }
+
+    #[test]
+    fn incognito_leaves_nothing() {
+        let mut s = Store::open("{}", "[]", "[]");
+        assert!(s.add_room(7, "Jobb", "") && !s.add_room(SECRET, "x", ""));
+        s.base = 7;
+        s.room = SECRET;
+        s.visit("https://hemmelig.no/", "H", 1);
+        assert_eq!(s.seen().count(), 1);
+        s.toggle_bookmark("https://spart.no/", "S");
+        let files = s.save().unwrap().to_string();
+        assert!(!files.contains("hemmelig") && files.contains("spart") && !files.contains(&SECRET.to_string()));
+        assert_eq!(s.marks().count(), 1);
+        s.room = 7;
+        assert!(s.marks().count() == 1 && s.seen().count() == 0);
     }
 
     #[test]

@@ -507,6 +507,36 @@ check('menyvalg virker i feltet på siden', await until(async () => (await page(
 await main((x) => x.act('nextroom'));
 check('hurtigtasten bytter', (await main((x) => x.room())) === jobb);
 
+// Inkognito
+{
+  const before = (await state()).active, room = await main((x) => x.room()), SECRET = 2 ** 32 - 1;
+  await visit('https://andre.test/');
+  const cookie = () => main((x) => { const s = x.state(), t = s.tabs.find((y) => y.id === s.active); return t.session.cookies.get({}).then((c) => c.map((y) => y.domain).join()); });
+  await main((x) => x.act('secret'));
+  check('inkognito åpnes i et eget område', (await main((x) => x.room())) === SECRET && await until(() => page('document.body.textContent.includes("Du er i inkognito")')));
+  check('og vises tydelig', await until(async () => (await ui('document.querySelector("#rooms").textContent')) === 'Inkognito'));
+  await shot('inkognito');
+  await visit('https://www.avis.test/?hemmelig-besok');
+  check('kapslene er skilt fra resten', /avis/.test(await cookie()) && await main((x) => { const s = x.state(); return s.tabs.find((y) => y.id === s.active).session.storagePath === null || !s.tabs.find((y) => y.id === s.active).session.isPersistent(); }), await cookie());
+  await main((x) => { const s = x.state(), t = s.tabs.find((y) => y.id === s.active); x.passwords.put(x.room(), 'https://www.avis.test', 'a', 'hemmelig-passord'); t.wc.focus(); });
+  await main((x) => x.act('history'));
+  await main((x) => x.tick());
+  const files = (d) => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(path.join(d, f.name)) : f.isFile() ? [path.join(d, f.name)] : []));
+  const found = () => files(data).filter((f) => { try { return readFileSync(f).includes('hemmelig-'); } catch { return false; } });
+  check('ingenting derfra skrives til disken', !found().length, found());
+  check('økten som lagres, nevner det ikke', !readFileSync(path.join(data, 'session.json'), 'utf8').includes(String(SECRET)));
+  await main((_, __, e) => { e.app.emit('second-instance', {}, ['nattugle', '--', 'https://andre.test/?utenfra'], '/'); });
+  check('lenker utenfra åpnes ikke i inkognito', await until(async () => (await main((x) => x.room())) === room));
+  await main((x) => x.act('secret'));
+  check('hurtigtasten går tilbake til det som er åpent', (await main((x) => x.room())) === SECRET && (await main((x) => x.state().tabs.filter((t) => t.room === x.room()).length)) >= 1);
+  await main((x) => { for (const t of x.state().tabs.filter((y) => y.room === x.room())) x.close(t.id); });
+  check('når siste fane lukkes, er området borte', (await main((x) => x.room())) === room && !(await main((x, s) => x.state().tabs.some((t) => t.room === s), SECRET)));
+  await main((x) => x.act('secret'));
+  check('neste gang er alt tomt', !(await cookie()) && !(await main((x) => x.op('visited_sites'))).length, await cookie());
+  await main((x) => x.endSecret());
+  await main((x, i) => x.activate(i), before);
+}
+
 // Nettsteder som ber nettleseren om passord
 await main((x) => x.go('https://laas.test/'));
 check('innloggingsvinduet vises', await until(() => ui('!document.querySelector("#auth").hidden')) && (await ui('document.querySelector("#authtext").textContent')).startsWith('laas.test ber'));

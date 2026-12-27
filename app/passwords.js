@@ -4,6 +4,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { safeStorage } = require('electron');
+const { SECRET } = require('./store'); // inkognito: der lagres ingenting
 
 const originOf = (u) => { try { const { origin, protocol } = new URL(u); return /^https?:$/.test(protocol) ? origin : ''; } catch { return ''; } };
 /** En adresse brukeren har skrevet eller hentet fra en fil. Uten https:// foran menes det. */
@@ -42,12 +43,13 @@ module.exports = (file) => {
     match: (room, origin) => (usable() ? data.list.filter((x) => x.room === room && x.origin === origin).sort((a, b) => b.time - a.time) : []),
     /** Hva Nattugle skal spørre om etter en innlogging: 'new', 'update' eller ingenting. */
     question(room, origin, user, password) {
-      if (!usable() || !password || data.never.some((x) => x.room === room && x.origin === origin)) return '';
+      if (room === SECRET || !usable() || !password || data.never.some((x) => x.room === room && x.origin === origin)) return '';
       const mine = data.list.filter((x) => x.room === room && x.origin === origin), same = mine.find((x) => x.user === user);
       if (same) return same.password === password ? '' : 'update';
       return !user && mine.some((x) => x.password === password) ? '' : 'new';
     },
     put(room, origin, user, password) {
+      if (room === SECRET) return;
       if (!usable() || !origin || !password) return null;
       let x = data.list.find((y) => y.room === room && y.origin === origin && y.user === user);
       if (x) Object.assign(x, { password, time: Date.now() }); else data.list.push(x = { id: crypto.randomUUID(), room, origin, user, password, time: Date.now() });
@@ -67,10 +69,11 @@ module.exports = (file) => {
     used(room, id) { const x = find(room, id); if (x) { x.time = Date.now(); save(); } },
     get: find,
     remove(room, id) { data.list = data.list.filter((x) => x.room !== room || x.id !== id); save(); },
-    never(room, origin, on = true) { data.never = data.never.filter((x) => x.room !== room || x.origin !== origin); if (on) data.never.push({ room, origin }); if (usable()) save(); },
+    never(room, origin, on = true) { if (room === SECRET) return; data.never = data.never.filter((x) => x.room !== room || x.origin !== origin); if (on) data.never.push({ room, origin }); if (usable()) save(); },
     removeRoom(room) { if (![...data.list, ...data.never].some((x) => x.room === room)) return; data.list = data.list.filter((x) => x.room !== room); data.never = data.never.filter((x) => x.room !== room); save(); },
     /** Tar inn en liste fra en annen nettleser. Det som er lagret fra før, blir ikke endret. */
     add(room, list) {
+      if (room === SECRET) return 0;
       if (!usable()) return 0;
       let n = 0;
       for (const { url, user, password } of list.slice(0, 20000)) {
