@@ -43,13 +43,15 @@ app.enableSandbox(); // alle prosesser med innhold fra nettet, også bakgrunnssk
 }
 
 // Feil skrives til feil.log i datamappen, og nettleseren fortsetter.
-for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, (x) => {
+const log = (x) => {
   const text = `${new Date().toISOString()} ${x?.stack || x}\n`;
   console.error(text);
   try { fs.appendFileSync(path.join(DIR, 'feil.log'), text); } catch {}
-});
+};
+for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, log);
 
-if (!app.requestSingleInstanceLock()) app.exit(0);
+if (!app.requestSingleInstanceLock()) { app.exit(0); process.exit(0); }
+const crash = require('./crash')(DIR, log);
 
 let win, ui, net, menus, filters, update, ext, passwords;
 let tabs = [], active = 0; // fanene i alle arbeidsområdene
@@ -683,6 +685,9 @@ function createWindow() {
   ui.setBackgroundColor('#00000000');
   win.contentView.addChildView(ui);
   ui.webContents.loadFile(path.join(__dirname, 'ui.html'));
+  // Uten grensesnittet er vinduet ubrukelig, så det lastes igjen hvis prosessen dør.
+  let again = 0;
+  ui.webContents.on('render-process-gone', (_, d) => { if (d.reason !== 'clean-exit' && !quitting && again++ < 5) { hideMenu(); ui.webContents.reload(); } });
   ui.webContents.on('will-navigate', (e) => e.preventDefault());
   ui.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   ui.webContents.on('before-input-event', (e, i) => key(e, i, null));
@@ -695,9 +700,13 @@ function createWindow() {
   for (const n of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(n, saveWindow);
   win.on('leave-full-screen', () => { if (full) { full = pageFull = false; showActive(); } });
   win.on('focus', () => { tellStandard(); if (!ui.webContents.isFocused()) current()?.wc?.focus(); });
+  win.on('session-end', () => crash.done()); // Windows slås av
   win.on('app-command', (_, c) => { if (c === 'browser-backward') act('back'); if (c === 'browser-forward') act('forward'); });
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); quit(); } });
 }
+
+/** Åpner et ferdig utfylt skjema. Ingenting sendes før brukeren selv trykker på knappen der. */
+const reportUrl = (crashed = '') => `https://github.com/on200w/Nattugle-/issues/new?${crashed ? 'title=Nattugle%20krasjet&' : ''}body=${encodeURIComponent(`Hva skjedde?\n\n\n${crashed ? `Hva gjorde du rett før?\n\n\nKrasj: ${crashed}\n` : 'Hva ventet du?\n\n\n'}Nattugle ${app.getVersion()}, Windows ${process.getSystemVersion()} ${process.arch}${crash.gpuOff ? ', uten skjermkort' : ''}`)}`;
 
 async function quit() {
   if (quitting) return;
@@ -710,6 +719,7 @@ async function quit() {
   store.save(last);
   await passwords.done();
   for (const r of store.settings.rooms) await net.room(r.id).session.cookies.flushStore().catch(() => {});
+  crash.done();
   if (!update.finish()) app.exit(0);
 }
 
@@ -768,7 +778,7 @@ app.whenReady().then(async () => {
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, rest, canRest, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, rest, canRest, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say('Nattugle bruker skjermkortet fra neste gang den starter.'); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   applyTheme();
   layout();
@@ -792,15 +802,24 @@ app.whenReady().then(async () => {
   const urls = argUrls(process.argv, process.cwd()), mine = tabsIn(), was = tabs[keep.indexOf((s.tabs || [])[s.active])];
   if (urls.length) urls.forEach((u) => open(u));
   else if (!store.settings.welcomed) open(pageUrl('welcome'));
+  else if (crash.soon) open(pageUrl('start')); // siden fra sist kan være det som krasjer
   else if (store.settings.restore && mine.length) activate((mine.includes(was) ? was : mine[0]).id);
   else open(home());
+  if (crash.crashed || crash.weak) say(!crash.crashed ? 'Skjermkortet sviktet sist, så Nattugle bruker det ikke nå.' : crash.gpuOff ? 'Nattugle krasjet sist, og bruker derfor ikke skjermkortet nå.' : 'Nattugle krasjet sist. Fanene dine er her fortsatt.', () => open(reportUrl(crash.text)), 'Meld fra', 0);
   setInterval(tick, 10e3);
   setTimeout(() => filters.update(false).catch(console.error), 20e3);
   setInterval(() => filters.update(false).catch(console.error), 3600e3);
   setTimeout(() => ext.update().catch(console.error), 60e3);
   setInterval(() => ext.update().catch(console.error), 12 * 3600e3);
-  update.start();
+  update.start(crash.soon);
   setTimeout(require('./shortcuts'), 5e3);
+}).catch((e) => {
+  // Uten dette ble Nattugle stående usynlig, og neste start gjorde ingenting.
+  log(e);
+  if (tabs.length && win?.isVisible()) return;
+  dialog.showErrorBox('Nattugle kunne ikke starte', `${e?.message || e}\n\nMer står i feil.log i mappen ${DIR}.`);
+  crash.done();
+  app.exit(1);
 });
 
-if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };
+if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { crash, get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

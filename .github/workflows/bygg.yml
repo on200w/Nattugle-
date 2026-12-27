@@ -73,6 +73,7 @@ jobs:
       - uses: ./.github/actions/klargjor
       - run: node tests/vindu.mjs
       - run: node tests/lukke.mjs
+      - run: node tests/krasj.mjs
   samtykke:
     runs-on: windows-latest
     timeout-minutes: 20

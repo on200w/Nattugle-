@@ -7,7 +7,8 @@ const { app } = require('electron');
 module.exports = ({ say }) => {
   let updater = null, ready = '', again = false, asked = false;
   const tell = () => say(`Nattugle ${ready} er klar, og legges inn neste gang du lukker nettleseren.`, 'restart', 'Start på nytt nå', 0);
-  function start() {
+  /** `soon`: Nattugle krasjer tidlig, så rettelsen må hentes før det skjer igjen. */
+  function start(soon = false) {
     if (!app.isPackaged) return;
     updater = require('electron-updater').autoUpdater;
     updater.autoDownload = true;
@@ -22,7 +23,7 @@ module.exports = ({ say }) => {
     updater.on('error', () => {}); // uten nett prøver vi bare igjen senere
     updater.on('update-downloaded', (i) => { ready = i.version; asked = false; tell(); });
     const look = () => { if (!ready) updater.checkForUpdates().then((r) => r?.downloadPromise).catch(() => {}); };
-    setTimeout(look, 15e3);
+    setTimeout(look, soon ? 500 : 15e3);
     setInterval(look, 4 * 3600e3);
   }
   return {

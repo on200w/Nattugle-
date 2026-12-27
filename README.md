@@ -70,6 +70,12 @@ andre programmer i Nattugle. HTML-filer på PC-en kan også åpnes, enten derfra
   Faner med lyd, kamera, mikrofon eller påbegynte skjemaer røres ikke.
 - Gjenåpnede faner lastes først når du klikker på dem.
 
+## Hvis Nattugle krasjer
+
+Neste start sier fra, og krasjet det rett etter start eller i skjermkortdelen, brukes ikke skjermkortet før du velger
+«Bruk skjermkortet igjen» i menyen. Feilkoden og navnet på delen som sviktet, står i `feil.log` i `%LOCALAPPDATA%\Nattugle Chromium`.
+Ingenting sendes av seg selv. «Meld fra» åpner et utfylt skjema på GitHub, som du selv leser og sender.
+
 ## Slik stoppes annonser og sporing
 
 - uBlock Origins filtre, EasyList, EasyPrivacy, EasyList Cookie og Dandelion Sprouts norske liste, oppdatert annenhver dag.
