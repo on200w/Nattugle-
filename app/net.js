@@ -135,6 +135,7 @@ function setup(ui) {
         if (!NAMES[kind] || (kind === 'notifications' && !store.settings.notifications)) return done(false);
         const what = kind === 'media' ? media(d) : NAMES[kind], key = `${from} ${kind} ${what}`;
         if (!answers.has(key)) answers.set(key, await ui.ask(`Tillate ${what}?`, kind === 'notifications' ? `${from} vil sende deg varsler.` : `${from} vil bruke ${what}. Svaret gjelder til du lukker Nattugle.`, { yes: 'Tillat', no: 'Ikke tillat' }));
+        if (kind === 'media' && answers.get(key) && wc) wc.usesMedia = true; // en samtale kan være stille, men skal ikke brytes
         done(answers.get(key));
       } catch { done(false); }
     });

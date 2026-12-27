@@ -65,8 +65,9 @@ andre programmer i Nattugle. HTML-filer på PC-en kan også åpnes, enten derfra
 
 - Filtermotoren er Rust i WebAssembly og bruker rundt 30 MB, uansett hvor mange faner som er åpne.
   Den bygges i en egen prosess som avsluttes etterpå.
-- Bakgrunnsfaner lukkes ned etter 15 minutter (kan endres i innstillingene) og beholder tilbake-historikken.
-  Faner med lyd eller påbegynte skjemaer lukkes ikke.
+- Bakgrunnsfaner legges i dvale etter 15 minutter (kan endres i innstillingene) og beholder tilbake-historikken.
+  De vises med en måne, og du kan også legge dem i dvale selv ved å høyreklikke på fanen.
+  Faner med lyd, kamera, mikrofon eller påbegynte skjemaer røres ikke.
 - Gjenåpnede faner lastes først når du klikker på dem.
 
 ## Slik stoppes annonser og sporing

@@ -151,7 +151,7 @@ class Tab {
       if (!d.isMainFrame || d.isSameDocument) return;
       this.answer(); // siden spørsmålet gjaldt, er på vei bort
       this.resetTraffic();
-      this.dirty = false;
+      this.dirty = wc.usesMedia = false;
       this.ui.navigated(this);
     });
     // En nettside skal aldri kunne åpne nettleserens egne sider.

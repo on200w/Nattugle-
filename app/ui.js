@@ -8,7 +8,7 @@ const PATHS = {
   hide: '<path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4ZM3 13 13 3"/>', marks: '<path d="M4.5 2.5h7v11L8 10.8l-3.5 2.7Z"/>', history: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>',
   downloads: '<path d="M8 2.5v7.5M4.8 7 8 10l3.2-3M3 13.5h10"/>', newtab: '<path d="M8 3v10M3 8h10"/>', settings: '<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>',
   menu: '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>', star: '<path d="m8 2 1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5Z"/>', page: '<path d="M4 2h5l3 3v9H4ZM9 2v3h3"/>',
-  search: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/>', clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>', sound: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 5.5a3.5 3.5 0 0 1 0 5"/>', muted: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 6.2l3.5 3.6M14 6.2l-3.5 3.6"/>',
+  search: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/>', clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>', moon: '<path d="M13 9.6A5.5 5.5 0 0 1 6.4 3 5.5 5.5 0 1 0 13 9.6Z"/>', sound: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 5.5a3.5 3.5 0 0 1 0 5"/>', muted: '<path d="M2.5 6v4h2.5l3 2.5v-9L5 6ZM10.5 6.2l3.5 3.6M14 6.2l-3.5 3.6"/>',
   check: '<path d="m3.5 8.5 3 3 6-7"/>', right: '<path d="m6 4 4 4-4 4"/>', rooms: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="9" width="4.5" height="4.5" rx="1.2"/>',
   reopen: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.8 3.5 3 6.5l2.8 3"/>', print: '<path d="M4.5 6V2.5h7V6M4.5 11.5h-2V6h11v5.5h-2M4.5 9.5h7v4h-7Z"/>', zoom: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5M7 5.4v3.2M5.4 7h3.2"/>',
   filters: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z"/>', trash: '<path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.6 9h5.8l.6-9"/>', update: '<path d="M8 13V4M4.5 7.5 8 4l3.5 3.5M3 2h10"/>',
@@ -27,7 +27,7 @@ let S = null;
 const tabs = new Map();
 function makeTab(id) {
   const fav = el('span', { className: 'fav' }), name = el('span', { className: 'name' }), sound = el('button', { className: 'sound', tabIndex: -1 }), x = el('button', { className: 'x', tabIndex: -1 }, icon('stop'));
-  const e = el('div', { className: 'tab', tabIndex: 0 }, fav, name, sound, x);
+  const e = el('div', { className: 'tab', tabIndex: 0 }, fav, name, el('span', { className: 'moon' }, icon('moon')), sound, x);
   e.setAttribute('role', 'tab');
   x.setAttribute('aria-label', 'Lukk fanen');
   for (const b of [x, sound]) b.onpointerdown = (ev) => ev.stopPropagation();
@@ -71,10 +71,12 @@ function drawTabs() {
     const t = tabs.get(x.id);
     const box = i < count ? favs : $('#tabs'), at = i < count ? i : i - count;
     if (box.children[at] !== t.e) box.insertBefore(t.e, box.children[at] || null);
-    if (t.name.textContent !== x.label) { t.name.textContent = x.label; t.e.title = x.label; }
+    const title = x.awake ? x.label : `${x.label}\nI dvale. Lastes på nytt når du åpner den.`;
+    if (t.name.textContent !== x.label) t.name.textContent = x.label;
+    if (t.e.title !== title) t.e.title = title;
     t.e.setAttribute('aria-selected', x.id === S.active);
     t.e.classList.toggle('pinned', x.pinned);
-    t.e.classList.toggle('resting', x.pinned && !x.awake);
+    t.e.classList.toggle('resting', !x.awake);
     const show = x.loading ? 'spin' : x.icon || (x.pinned ? `bokstav ${x.letter}` : x.own ? 'own' : 'page');
     if (t.shown !== show) {
       t.shown = show;

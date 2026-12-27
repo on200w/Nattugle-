@@ -657,7 +657,9 @@ function saveWindow() {
 }
 
 /** En fane som kan lukkes uten at brukeren mister noe eller merker det før den åpnes igjen. */
-const idle = (t, wait) => t.id !== active && t.wc && !t.audio && !t.dirty && !t.loading && Date.now() - t.lastActive > wait;
+const idle = (t, wait) => t.id !== active && t.wc && !t.audio && !t.dirty && !t.loading && !t.wc.usesMedia && Date.now() - t.lastActive > wait;
+
+const canRest = (t) => idle(t, -1);
 
 function tick() {
   store.save(sessionNow());
@@ -668,6 +670,9 @@ function tick() {
   for (const t of asleep) t.sleep();
   if (asleep.length) push();
 }
+
+/** Legger faner i dvale med en gang, når brukeren ber om det. De som ikke kan sove uten at noe går tapt, blir stående. */
+function rest(list) { for (const t of list) if (canRest(t)) t.sleep(); push(); }
 
 function createWindow() {
   const w = store.settings.window, area = w && screen.getDisplayMatching({ x: w[0], y: w[1], width: w[2] - w[0], height: w[3] - w[1] }).workArea;
@@ -763,7 +768,7 @@ app.whenReady().then(async () => {
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, rest, canRest, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   applyTheme();
   layout();

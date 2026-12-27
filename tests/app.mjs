@@ -451,6 +451,31 @@ const inMarks = await ui(`(() => { const e = [...document.querySelector('.menu')
 check('hovedmenyen har områder, mapper og velkomst', inRooms.join() === 'Privat,Jobb,Nytt eller endre …' && inMarks.includes('Andre bokmerker') && all.includes('Velkomstsiden'), [all, inRooms, inMarks]);
 await pickItem('Se etter ny versjon');
 check('spørsmål om ny versjon får svar', await until(async () => (await ui('document.querySelector("#note span").textContent')).startsWith('Oppdateringer virker bare')));
+
+// Dvale fra fanemenyen
+{
+  const here = async () => main((x) => { const s = x.state(); return s.tabs.filter((t) => t.room === x.room()).map((t) => ({ id: t.id, awake: !!t.wc, now: t.id === s.active, dirty: t.dirty })); });
+  await visit('andre.test', 'https://andre.test/');
+  const nap = (await state()).active, moon = () => ui(`(() => { const e = [...document.querySelectorAll('.tab')].find((e) => e.title.includes('I dvale')); return !!e && getComputedStyle(e.querySelector('.fav')).opacity < 1; })()`);
+  check('fanen i bruk kan ikke legges i dvale', (await openMenu('menu-tab', { id: nap })).includes('Legg i dvale') && await ui(`[...document.querySelectorAll('.menu .item')].find((e) => e.textContent.startsWith('Legg i dvale')).getAttribute('aria-disabled') === 'true' || [...document.querySelectorAll('.menu .item')].find((e) => e.textContent.startsWith('Legg i dvale')).disabled === true`));
+  await ui('Menus.close(true)');
+  await main((x) => x.act('newtab'));
+  await until(async () => (await here()).some((t) => t.now && t.id !== nap));
+  await main((x, i) => { x.state().tabs.find((t) => t.id === i).wc.usesMedia = true; }, nap);
+  await openMenu('menu-tab', { id: nap }); await pickItem('Legg i dvale'); await sleep(200);
+  check('fane med kamera eller mikrofon får ikke sove', (await here()).find((t) => t.id === nap).awake);
+  await main((x, i) => { x.state().tabs.find((t) => t.id === i).wc.usesMedia = false; }, nap);
+  await openMenu('menu-tab', { id: nap }); await pickItem('Legg i dvale');
+  check('fane legges i dvale fra menyen', await until(async () => !(await here()).find((t) => t.id === nap).awake));
+  check('dvalen synes på fanen', await until(moon));
+  await shot('dvale');
+  check('menyen sier at fanen er i dvale', (await openMenu('menu-tab', { id: nap })).includes('Er i dvale'));
+  await ui('Menus.close(true)');
+  await main((x, i) => x.activate(i), nap);
+  check('fanen våkner når den åpnes', await until(async () => (await page('document.body.textContent')).includes('andre')));
+  await openMenu('menu-tab', { id: nap }); await pickItem('Legg alle andre i dvale');
+  check('alle andre legges i dvale, men ikke halvskrevne skjemaer', await until(async () => (await here()).every((t) => t.awake === (t.now || t.dirty))), await here());
+}
 const folder = await openMenu('menu-marks', { folder: 'Dyr' });
 check('mappe på bokmerkelinjen', folder.join() === 'Rev,Alle bokmerker' || folder.join() === 'Ingen bokmerker ennå,Alle bokmerker', folder);
 await openMenu('menu-mark', { i: 1 });
