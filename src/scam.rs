@@ -78,7 +78,7 @@ pub static BRANDS: &[Brand] = &[
     b("Handelsbanken", "handelsbanken", true, &["handelsbanken.no", "handelsbanken.com", "handelsbanken.se"]),
     b("Sbanken", "sbanken", false, &["sbanken.no"]),
     b("Danske Bank", "danskebank", true, &["danskebank.no", "danskebank.com", "danskebank.dk", "danskebank.se", "danskebank.fi"]),
-    b("Santander", "santander", true, &["santander.no", "santander.com", "santanderbank.com", "santanderconsumer.no", "santanderconsumer.com", "santanderconsumer.se", "santanderconsumer.dk", "santander.co.uk", "santander.es", "santander.de"]),
+    b("Santander", "santander", true, &["santander.no", "santander.com", "santanderbank.com", "usantander.edu.pa", "santanderconsumer.no", "santanderconsumer.com", "santanderconsumer.se", "santanderconsumer.dk", "santander.co.uk", "santander.es", "santander.de"]),
     b("Eika", "eika", false, &["eika.no"]),
     b("Storebrand", "storebrand", true, &["storebrand.no", "storebrand.com"]),
     b("Klarna", "klarna", false, &["klarna.com", "klarna.no"]),
@@ -286,7 +286,7 @@ mod tests {
             "elka.no", "elka.com", "dhi.com", "erika.no", "banken.no", "skandiabanken.no", "shopify.com", "router.com", "discord-bot.com", "whatsapp-bot.com",
             "finn-app.no", "finnhjelp.no", "finnbank.no", "bring-app.com", "navigator.no", "navneskilt.no", "navyapp.com", "vyapp.com", "utsikt-vy.no", "ruter.se",
             "sandnesposten.no", "bergensposten.no", "eikabygg.no", "toll.no", "www.vy.no", "www.sbanken.no", "open.spotify.com", "web.whatsapp.com", "santanderconsumer.no",
-            "danskebank.dk", "minside.no", "faktura.no", "verifiser.no", "skattemelding.no", "robot.no", "tolldeklarasjon.no", "adresse.no",
+            "danskebank.dk", "santanderbank.com", "usantander.edu.pa", "politie.nl", "minside.no", "faktura.no", "verifiser.no", "skattemelding.no", "robot.no", "tolldeklarasjon.no", "adresse.no",
             "dnbnyheter.no", "eiendomsmeglervest.no", "sparebanken.no", "ruteplan.no", "bot.no", "telenorarena.no",
         ] {
             assert_eq!(who(h), None, "{h}");
