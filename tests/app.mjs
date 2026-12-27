@@ -399,7 +399,7 @@ await shot('uten-luft');
   const over = () => main((x) => { const s = x.state(); return s.win.contentView.children.at(-1) === s.ui; });
   const move = (x, y = 300) => main((n, [x, y]) => n.state().ui.webContents.sendInputEvent({ type: 'mouseMove', x, y }), [x, y]);
   const out = () => ui('document.body.classList.contains("peek")');
-  await move(700, 20);
+  await move(200, 62); await sleep(100);
   await ui('document.querySelector(".tuckbtn").click()');
   check('knappen skjuler fanene, og nettsiden får plassen', await until(async () => (await left()) === 8 && !(await out()) && !(await over())), [await left(), await out(), await over()]);
   await shot('skjulte-faner');

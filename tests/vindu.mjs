@@ -70,6 +70,13 @@ async function round(scale, settings) {
       console.log(`     innholdet starter ${L - frame} piksler inn i vinduet`);
       await mouse(to(600)); await act(); await sleep(500);
       for (let n = 0; n < 3; n++) { await mouse(to(5)); await mouse(to(3)); await sleep(600); got.push(await out()); await mouse(to(100)); await sleep(500); got.push(await out()); await mouse(to(600)); await mouse(to(605)); await sleep(700); got.push(await out()); }
+      await act(); await sleep(500);
+      // Knappen, med musen stående stille der etterpå
+      const where = await app.evaluate(() => globalThis.nattugle.state().ui.webContents.executeJavaScript('(() => { const r = document.querySelector(".tuckbtn").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'));
+      const top = await app.evaluate((e) => { const b = globalThis.nattugle.state().win.getContentBounds(); return e.screen.dipToScreenPoint({ x: Math.round(b.x), y: Math.round(b.y) }).y; });
+      const left = () => app.evaluate(() => { const s = globalThis.nattugle.state(); return s.tabs.find((t) => t.id === s.active).view.getBounds().x; });
+      await mouse(`click ${Math.round(L + where[0] * scale)} ${Math.round(top + where[1] * scale)}`); await sleep(700);
+      check('ett klikk på knappen skjuler fanene mens musen står stille', !(await out()) && (await left()) === 8, [await out(), await left()].join());
       check('skjulte faner kommer frem ved kanten og går bort igjen', got.join() === Array(3).fill('true,true,false').join(), got.join());
       await act(); await sleep(300);
     }

@@ -383,7 +383,7 @@ window.app.on((m) => {
   if (m.t === 'switched') { if (!$('#find').hidden) closeFind(); input.blur(); }
   if (m.t !== 'state') return;
   S = m;
-  const b = document.body, over = m.set.tuck && (b.classList.contains('peek') || (!b.classList.contains('tuck') && $('#strip').matches(':hover')));
+  const b = document.body, over = m.set.tuck && b.classList.contains('tuck') && b.classList.contains('peek'); // et trykk på knappen skjuler fanene med en gang, selv om musen står der
   document.documentElement.style.cssText = m.css;
   b.className = `d${m.set.density}${m.set.side ? ' side' : ''}${m.set.frame ? ' frame' : ''}${m.full ? ' full' : ''}${m.set.tuck ? ' tuck' : ''}${over ? ' peek' : ''}${m.front ? '' : ' away'}`;
   const big = $('#max');
