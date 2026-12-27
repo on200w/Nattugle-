@@ -30,6 +30,15 @@
   WriteRegStr HKCU "Software\Classes\.html\OpenWithProgids" "NattugleHTML" ""
   WriteRegStr HKCU "Software\RegisteredApplications" "Nattugle" "${NETTLESER}\Capabilities"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
+  ; electron-builder legger ikke tilbake en snarvei som er borte. Windows kan fjerne den hvis den brukes mens programmet
+  ; byttes ut under en oppdatering, og da finner ikke Start-menyen Nattugle lenger.
+  ${ifNot} ${FileExists} "$newStartMenuLink"
+    CreateShortCut "$newStartMenuLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
+    ClearErrors
+    WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
+  ${endIf}
+  ; Si fra til Windows uansett (SHCNE_UPDATEITEM med filnavn), for programmet var borte et øyeblikk.
+  System::Call 'shell32::SHChangeNotify(i 0x00002000, i 5, w "$newStartMenuLink", i 0)'
 !macroend
 
 !macro customUnInstall

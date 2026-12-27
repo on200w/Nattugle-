@@ -1,7 +1,7 @@
 // Prøver hele oppdateringen på Windows: en installert Nattugle finner en nyere versjon, henter den og legger den inn når den lukkes.
 // Kjøres etter installert.mjs. Utgivelsen etterlignes av en liten tjener på maskinen.
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { createReadStream, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -36,6 +36,13 @@ writeFileSync(config, `provider: generic\nurl: http://127.0.0.1:${server.address
 const installed = () => { try { return ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`); } catch { return ''; } };
 must(`har ${version} (${installed()})`, installed().startsWith(version));
 
+// Snarveien i Start-menyen kan forsvinne. Da skal oppdateringen legge den tilbake, ellers finner ikke Windows-søket Nattugle.
+const link = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', build.productName + '.lnk');
+const target = () => { try { return ps(`(New-Object -ComObject WScript.Shell).CreateShortcut('${link}').TargetPath`); } catch { return ''; } };
+const inStart = () => { try { return ps(`(Get-StartApps | ? Name -eq '${build.productName}').AppID`); } catch { return ''; } };
+must('snarveien finnes før oppdateringen', existsSync(link));
+rmSync(link);
+
 const p = spawn(exe, [], { env: { ...process.env, NATTUGLE_DATA: mkdtempSync(path.join(tmpdir(), 'data-')) }, stdio: 'ignore' });
 let done = false;
 p.on('exit', () => { done = true; });
@@ -44,6 +51,12 @@ await sleep(5000);
 ps(`(Get-Process -Id ${p.pid}).CloseMainWindow()`);
 must('nettleseren lukkes', await until(() => done, 20e3));
 must(`${next} er lagt inn (${installed()})`, await until(() => installed().startsWith(next), 90e3));
+must('snarveien er lagt tilbake', await until(() => existsSync(link), 30e3));
+must(`den peker på programmet (${target()})`, target().toLowerCase() === exe.toLowerCase());
+must(`Start-menyen viser Nattugle (${inStart()})`, await until(() => inStart() === build.appId, 60e3));
+// En snarvei som er der, skal bli stående gjennom neste oppdatering.
+execFileSync(path.join(out, build.nsis.artifactName.replace('${ext}', 'exe')), ['/S', '--updated']);
+must('snarveien blir stående', existsSync(link) && await until(() => inStart() === build.appId, 60e3));
 console.log(asked.join(' '));
 server.close();
 process.exit(0);
