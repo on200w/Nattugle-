@@ -10,6 +10,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { screenshot } from './skjermbilde.mjs';
 
+import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const { _electron } = createRequire(process.env.PW || import.meta.url)('playwright');
 const root = path.resolve(import.meta.dirname, '..');
@@ -80,7 +81,7 @@ const data = path.join(dir, 'data'), old = path.join(dir, 'lokal/Nattugle'), dow
 for (const d of [old, downloads]) mkdirSync(d, { recursive: true });
 writeFileSync(path.join(old, 'bookmarks.json'), JSON.stringify([{ url: 'https://www.avis.test/', title: 'Avisen' }]));
 writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ smartscreen: true, my_filters: 'egen.test##.boks', sponsorblock: true, side_tabs: false, welcomed: true }));
-writeFileSync(path.join(old, 'session.json'), JSON.stringify({ tabs: [{ url: 'https://nattugle.localhost/start', title: '' }], active: 0 }));
+writeFileSync(path.join(old, 'session.json'), JSON.stringify({ tabs: [{ url: 'https://nattugle.localhost/start', title: '' }, { url: pathToFileURL(path.join(path.dirname(require('electron')), 'LICENSES.chromium.html')).href, title: 'Credits' }], active: 0 }));
 // Andre nettlesere å hente bokmerker fra
 const chrome = path.join(dir, 'lokal', 'Google', 'Chrome', 'User Data', 'Default'), fox = path.join(dir, 'roaming', 'Mozilla', 'Firefox', 'Profiles', 'x1.default');
 mkdirSync(chrome, { recursive: true });
@@ -116,6 +117,7 @@ const shot = async (name) => { if (shots) { await sleep(400); screenshot(path.jo
 async function visit(u, wanted = u) { await main((n, x) => n.go(x), u); const ok = await until(async () => (await url()) === wanted && (await page('document.readyState')) === 'complete'); await sleep(500); return ok; }
 
 check('starter og viser startsiden', await until(async () => (await url()) === 'nattugle://app/start' && (await page('!!document.querySelector("#q")')), 20000), await state());
+check('lisensfilen kommer ikke tilbake fra en gammel økt', !(await state()).tabs.some((t) => t.url.includes('LICENSES')), (await state()).tabs.map((t) => t.url));
 await main((n, d, e) => {
   e.app.setPath('downloads', d);
   globalThis.asked = []; globalThis.answer = 1;
@@ -502,6 +504,8 @@ writeFileSync(local, '<title>Lokal</title>lokal side');
 await main((x, f) => x.go(f), local);
 check('en HTML-fil på PC-en åpnes', await until(async () => (await url()).startsWith('file:///') && (await page('document.body.textContent')).includes('lokal side')), await url());
 await main((_, f, e) => { e.app.emit('second-instance', {}, ['nattugle', '--', f, 'https://andre.test/?fra=program', '//tjener/mappe/x.html', '--ondt'], '/'); }, local);
+// Lisensfilen til motoren ligger i programmappen, og skal ikke åpnes av noe utenfra.
+await main((_, dir, e) => { for (const f of [dir + '/LICENSES.chromium.html', 'LICENSES.chromium.html']) e.app.emit('second-instance', {}, ['nattugle', '--', f], dir); }, path.dirname(require('electron')));
 check('lenker og filer fra andre programmer åpnes', await until(async () => { const t = (await state()).tabs.map((x) => x.url); return t.filter((u) => u.startsWith('file:')).length === 2 && t.includes('https://andre.test/?fra=program') && !t.some((u) => u.includes('tjener')); }), (await state()).tabs.map((t) => t.url));
 
 if (process.env.MEMORY) for (const m of await main((_, __, e) => e.app.getAppMetrics().map((p) => [p.type, p.name || '', Math.round(p.memory.workingSetSize / 1024)]))) console.log(...m, 'MB');

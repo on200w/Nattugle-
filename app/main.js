@@ -725,7 +725,9 @@ async function savePage(t) {
   if (r.filePath) await t.wc?.savePage(r.filePath, 'HTMLComplete').catch(() => say('Siden kunne ikke lagres.'));
 }
 
-const argUrls = (argv, from) => argv.slice(1).map((x) => (isWeb(x) ? x : /^-|^\.$/.test(x) ? '' : localFile(x, from))).filter(Boolean).slice(0, 10);
+/** En fil i Nattugles egen programmappe, som lisensene. Den skal bare åpnes fra menyen, ikke av Windows eller en gammel økt. */
+const ownFile = (url) => { try { return url.startsWith('file:') && !path.relative(path.dirname(process.execPath), fileURLToPath(url)).match(/^\.\.|^[a-z]:/i); } catch { return false; } };
+const argUrls = (argv, from) => argv.slice(1).map((x) => (isWeb(x) ? x : /^-|^\.$/.test(x) ? '' : localFile(x, from))).filter((u) => u && !ownFile(u)).slice(0, 10);
 
 app.on('second-instance', (_, argv, from) => {
   if (win?.isMinimized()) win.restore();
@@ -772,7 +774,7 @@ app.whenReady().then(async () => {
   if (!(await filters.start())) say('Filtrene kunne ikke lastes. Annonser blokkeres ikke nå.', null, '', 0);
   else if (store.trouble.length) say(store.trouble.join(' '), null, '', 0);
 
-  const known = new Set(store.settings.rooms.map((r) => r.id)), old = (s.tabs || []).filter((p) => known.has(p.room || 0));
+  const known = new Set(store.settings.rooms.map((r) => r.id)), old = (s.tabs || []).filter((p) => known.has(p.room || 0) && !ownFile(p.url || ''));
   if (known.has(s.room)) store.room = s.room; else store.room = store.settings.rooms[0].id;
   const keep = store.settings.restore ? old : old.filter((p) => p.pinned);
   for (const p of keep) { const t = new Tab(tabUi, p.url, p.title, p.room || 0); if (p.pinned) { t.keep(p.home || p.url, p.icon || ''); t.icon = t.homeIcon; } tabs.push(t); }
