@@ -46,7 +46,8 @@ module.exports = ({ say }) => {
     /** Kalles helt til slutt. Gir true hvis installeren tar over og avslutter programmet. */
     finish() {
       if (!ready) return false;
-      try { updater.quitAndInstall(true, again); return true; } catch { return false; }
+      // Ber brukeren om omstart, vises installeringen. Den kan ta et halvt minutt, og uten den ser det ut som ingenting skjer.
+      try { updater.quitAndInstall(!again, again); return true; } catch { return false; }
     },
   };
 };

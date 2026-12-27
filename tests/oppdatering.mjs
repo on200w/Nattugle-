@@ -63,7 +63,15 @@ must(`den peker på programmet (${target()})`, target().toLowerCase() === exe.to
 must(`Start-menyen viser Nattugle (${inStart()})`, await until(() => inStart() === build.appId, 60e3));
 must(`den på skrivebordet er rettet (${target(desk)})`, target(desk).toLowerCase() === exe.toLowerCase());
 // En snarvei som er der, skal bli stående gjennom neste oppdatering.
-execFileSync(path.join(out, build.nsis.artifactName.replace('${ext}', 'exe')), ['/S', '--updated']);
+// Denne gangen som etter «Start på nytt nå»: installeringen vises, og Nattugle åpnes igjen av seg selv.
+const running = () => ps(`@(Get-CimInstance Win32_Process | ? { $_.ExecutablePath -eq '${exe}' -and $_.CommandLine -notmatch '--type=' }).ProcessId`), t0 = Date.now();
+const setup = spawn(path.join(out, build.nsis.artifactName.replace('${ext}', 'exe')), ['--updated', '--force-run'], { stdio: 'ignore' });
+must('installeringen vises', await until(() => +ps(`@(Get-Process | ? { $_.Id -eq ${setup.pid} -and $_.MainWindowHandle -ne 0 }).Count`) > 0, 30e3));
+must('Nattugle åpnes igjen etter oppdateringen', await until(() => !!running(), 120e3));
+console.log(`     det tok ${Math.round((Date.now() - t0) / 1000)} sekunder`);
+await sleep(4000);
+ps(`Get-Process -Id ${running().split(/\s+/)[0]} | % { $_.CloseMainWindow() }`);
+must('og kan lukkes', await until(() => !running(), 30e3));
 must('snarveien blir stående', existsSync(link) && await until(() => inStart() === build.appId, 60e3));
 // Nattugle retter også snarveiene selv når den starter, uten en oppdatering.
 aim(desk, wrong);
