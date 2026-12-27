@@ -830,16 +830,21 @@ app.whenReady().then(async () => {
   applyTheme();
   await ext.start(store.room).catch(console.error);
   const urls = argUrls(process.argv, process.cwd()), mine = tabsIn(), was = tabs[keep.indexOf((s.tabs || [])[s.active])];
-  if (urls.length) urls.forEach((u) => open(u));
-  else if (!store.settings.welcomed) open(pageUrl('welcome'));
+  // Etter et krasj er det viktigere å si fra om det. Da kommer nyhetene neste gang.
+  const updated = crash.told !== app.getVersion() && !crash.crashed && !crash.weak;
+  const news = updated && store.settings.welcomed && op('news', { from: crash.told }) ? pageUrl('nytt?fra=' + crash.told) : '';
+  if (urls.length) { urls.forEach((u) => open(u)); if (news) open(news, { background: true }); }
+  else if (news) {
+    // Siden fra sist hviler til nyhetene lukkes, så det ikke lastes to sider på en gang.
+    const back = store.settings.restore && mine.length ? (mine.includes(was) ? was : mine[0]) : new Tab(tabUi, home(), '', store.room);
+    if (!tabs.includes(back)) tabs.push(back);
+    lastIn.set(back.room, [back.id]);
+    open(news);
+  } else if (!store.settings.welcomed) open(pageUrl('welcome'));
   else if (crash.soon) open(pageUrl('start')); // siden fra sist kan være det som krasjer
   else if (store.settings.restore && mine.length) activate((mine.includes(was) ? was : mine[0]).id);
   else open(home());
-  // Etter et krasj er det viktigere å si fra om det. Da kommer nyhetene neste gang.
-  if (crash.told !== app.getVersion() && !crash.crashed && !crash.weak) {
-    if (store.settings.welcomed && op('news', { from: crash.told })) open(pageUrl('nytt?fra=' + crash.told), { background: urls.length > 0 });
-    crash.tell();
-  }
+  if (updated) crash.tell();
   if (crash.crashed || crash.weak) say(!crash.crashed ? 'Skjermkortet sviktet sist, så Nattugle bruker det ikke nå.' : crash.gpuOff ? 'Nattugle krasjet sist, og bruker derfor ikke skjermkortet nå.' : 'Nattugle krasjet sist. Fanene dine er her fortsatt.', () => open(reportUrl(crash.text)), 'Meld fra', 0);
   setInterval(tick, 10e3);
   setTimeout(() => filters.update(false).catch(console.error), 20e3);

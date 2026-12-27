@@ -421,7 +421,8 @@ await shot('uten-luft');
   await move(3); await sleep(20); await move(4);
   check('fanene kommer over nettsiden når musen er ved kanten', await until(async () => (await out()) && (await over()) && (await left()) === 8), [await left(), await out(), await over()]);
   await shot('skjulte-faner-frem');
-  await move(120); await sleep(500);
+  // Den ekte musen på maskinen kan melde at den er utenfor. Derfor flyttes prøvemusen hele tiden, slik en hånd gjør.
+  for (let i = 0; i < 6; i++) { await move(120 + (i % 2)); await sleep(100); }
   check('og blir der mens musen er over dem', await out());
   await ui('document.querySelector("#tabs .tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 90, clientY: 200 }))');
   await until(() => ui('!document.querySelector("#menus").hidden')); await move(600); await sleep(500);
@@ -655,6 +656,9 @@ await stop();
   check('hopper noen over fem versjoner, vises alle fem', (await listed(all[5])) === all.slice(0, 5).join() && (await listed(all[1])) === all[0] && (await listed('0.0.0')) === all.join(), [await listed(all[5]), await listed(all[1])]);
   await shot('nytt');
   check('fanene fra sist er der fortsatt', (await state()).tabs.length === 2, await state());
+  check('og de lastes ikke før nyhetene lukkes', (await state()).tabs.filter((t) => t.awake).length === 1, await state());
+  await main((x) => x.close(x.state().active));
+  check('da er siden fra sist tilbake', await until(async () => (await url()) === 'nattugle://app/start' && (await state()).tabs.length === 1), await state());
   await again();
   check('men bare én gang', !(await news()).length, await news());
   await main((x) => x.act('nytt'));
@@ -663,8 +667,9 @@ await stop();
   check('den kan slås av', await until(() => main((x) => x.settings().news === false)));
   await stop(); before(); app = await start(path.join(dir, 'ny')); await until(async () => (await state()).tabs.length > 0); await sleep(700);
   check('og vises da ikke', !(await news()).length, await news());
-  await stop(); rmSync(file); writeFileSync(path.join(dir, 'ny', 'settings.json'), JSON.stringify({ welcomed: true })); app = await start(path.join(dir, 'ny'));
+  await stop(); rmSync(file); writeFileSync(path.join(dir, 'ny', 'settings.json'), JSON.stringify({ welcomed: true, restore: false })); app = await start(path.join(dir, 'ny'));
   check('fra en versjon som ikke skrev ned hvem den var: alt vises', await until(async () => (await url()) === 'nattugle://app/nytt?fra=0.0.0' && (await versions()) === all.join()), await url());
+  check('startsiden venter bak, også når faner ikke huskes', await main((x) => { const t = x.state().tabs, ok = t.length === 2 && !!t[0].label; x.close(x.state().active); return ok; }) && await until(async () => (await url()) === 'nattugle://app/start'), await state());
   await stop();
 }
 web.close(); tls.close();
