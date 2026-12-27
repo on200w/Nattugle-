@@ -130,7 +130,10 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   <svg class="scene" id="scene" preserveAspectRatio="xMaxYMax slice" viewBox="0 0 1440 800" aria-hidden="true">
     <defs>
       <linearGradient id="stamme" x1="0" x2="1"><stop stop-color="#0e3426"/><stop offset="1" stop-color="#061611"/></linearGradient>
-      <clipPath id="hode"><path d="M26 14C62 18 100 32 128 50C156 32 194 18 230 14C239 56 243 98 236 132C226 186 184 230 128 250C72 230 30 186 20 132C13 98 17 56 26 14Z"/></clipPath>
+      <linearGradient id="ugle-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fae74"/><stop offset="1" stop-color="#11694a"/></linearGradient>
+      <linearGradient id="ugle-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f5a3e"/><stop offset="1" stop-color="#0a4430"/></linearGradient>
+      <linearGradient id="ugle-w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fe3ab"/><stop offset="1" stop-color="#35b97b"/></linearGradient>
+      <radialGradient id="ugle-y" cx=".5" cy=".6" r=".56"><stop offset="0" stop-color="#ffe28a"/><stop offset=".65" stop-color="#ffc93c"/><stop offset="1" stop-color="#f7a823"/></radialGradient>
     </defs>
     <g fill="#eef7f0"><circle cx="720" cy="120" r="2"/><circle cx="640" cy="60" r="1.5"/><circle cx="830" cy="70" r="2.5"/><circle cx="900" cy="220" r="1.5"/><circle cx="1400" cy="110" r="2"/><circle cx="1330" cy="50" r="1.5"/><circle cx="560" cy="180" r="1.5"/><circle cx="300" cy="90" r="1.5"/><circle cx="760" cy="300" r="2"/></g>
     <circle cx="1090" cy="330" r="290" fill="#1a5f45"/><circle cx="1090" cy="330" r="232" fill="#ffe9a8"/>
@@ -140,12 +143,9 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <path d="M900 606C870 580 850 566 815 560C850 576 865 592 878 612Z" fill="#0b291f"/>
     <g transform="translate(900 172) scale(1.7)">
       <path d="M44 150C30 200 50 246 128 262C206 246 226 200 212 150Z" fill="#14633f"/>
-      <path fill="#1f8f5a" d="M26 14C62 18 100 32 128 50C156 32 194 18 230 14C239 56 243 98 236 132C226 186 184 230 128 250C72 230 30 186 20 132C13 98 17 56 26 14Z"/>
-      <path clip-path="url(#hode)" fill="#187549" d="M230 0C225 110 200 200 110 262H260V0Z"/>
-      <g fill="#ffc93c"><circle cx="78" cy="122" r="49"/><circle cx="178" cy="122" r="49"/><path d="M128 152L146 176L128 206L110 176Z"/></g>
-      <g id="blikk"><g fill="#0c2a20"><circle cx="85" cy="122" r="26"/><circle cx="171" cy="122" r="26"/></g><g fill="#fff"><circle cx="76" cy="113" r="7"/><circle cx="162" cy="113" r="7"/></g></g>
-      <path fill="#1f8f5a" d="M26 14C62 18 100 32 128 50C156 32 194 18 230 14C233 34 235 54 235 70C196 72 152 86 128 112C104 86 60 72 21 70C21 54 23 34 26 14Z"/>
-      <path clip-path="url(#hode)" fill="#187549" d="M230 0C230 30 228 54 223 71L240 74V0Z"/>
+      <path fill="url(#ugle-b)" d="M24 10C64 16 102 32 128 52C154 32 192 16 232 10C240 54 244 98 236 134C225 188 184 230 128 251C72 230 31 188 20 134C12 98 16 54 24 10Z"/><path fill="url(#ugle-d)" d="M128 120C114 78 86 66 66 70C38 76 28 104 32 134C38 176 80 212 128 232C176 212 218 176 224 134C228 104 218 76 190 70C170 66 142 78 128 120Z"/><path fill="url(#ugle-w)" d="M128 112C119 76 84 52 24 10C24 50 28 74 38 92C50 74 102 70 128 112Z"/><path fill="url(#ugle-w)" transform="matrix(-1 0 0 1 256 0)" d="M128 112C119 76 84 52 24 10C24 50 28 74 38 92C50 74 102 70 128 112Z"/><circle cx="82" cy="134" r="40" fill="url(#ugle-y)"/><circle cx="174" cy="134" r="40" fill="url(#ugle-y)"/>
+      <g id="blikk"><circle cx="85" cy="134" r="25" fill="#08231a"/><circle cx="93.8" cy="125.2" r="6.8" fill="#fff"/><circle cx="171" cy="134" r="25" fill="#08231a"/><circle cx="179.8" cy="125.2" r="6.8" fill="#fff"/></g>
+      <path fill="#ffd661" d="M128 148L111 170L128 200Z"/><path fill="#f0961a" d="M128 148L145 170L128 200Z"/>
       <g fill="#ffc93c"><path d="M88 244q8-9 16 0v20q-8 9-16 0ZM106 246q8-9 16 0v20q-8 9-16 0ZM136 246q8-9 16 0v20q-8 9-16 0ZM154 244q8-9 16 0v20q-8 9-16 0Z"/></g>
     </g>
   </svg>
@@ -267,7 +267,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 {
   const blikk = document.getElementById('blikk');
   if (matchMedia('(prefers-reduced-motion:no-preference) and (hover:hover)').matches) addEventListener('pointermove', (e) => {
-    const r = blikk.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.max(Math.hypot(x, y), 1), k = Math.min(d / 25, 13) / d;
+    const r = blikk.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.max(Math.hypot(x, y), 1), k = Math.min(d / 25, 11) / d;
     blikk.setAttribute('transform', `translate(${(x * k).toFixed(1)} ${(y * k).toFixed(1)})`);
   }, { passive: true });
   // Forklaringen skal være åpen når noen følger en lenke til den.
