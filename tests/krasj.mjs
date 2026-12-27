@@ -42,7 +42,7 @@ check('åpner startsiden, ikke siden fra sist', (await url()) === 'nattugle://ap
 check('hvor det krasjet, står i feil.log', (process.platform === 'win32' ? /Krasj i hele Nattugle .*: 0xc0000005 i \S+\.(exe|dll) 0x[0-9a-f]+/i : /Krasj i hele Nattugle .*: 0x[0-9a-f]+/).test(log()), log());
 check('dumpen er slettet', !left(data).length, left(data));
 await ui('document.querySelector("#note .go").click()');
-check('meldingen er ferdig utfylt og uten noe om brukeren', await until(async () => { const u = decodeURIComponent(await main((x) => x.state().tabs.at(-1).url)); return u.includes('Krasj: 0x') && !u.includes(dir); }), await main((x) => x.state().tabs.at(-1).url));
+check('meldingen er ferdig utfylt og uten noe om brukeren', await until(async () => { const u = new URL(await main((x) => x.state().tabs.at(-1).url)), m = new URLSearchParams(u.hash.split('?')[1]); return u.host === 'on200w.github.io' && u.hash.startsWith('#problemer?') && m.get('krasj').startsWith('0x') && m.get('om').startsWith('Nattugle ') && !decodeURIComponent(u).includes(dir); }), await main((x) => x.state().tabs.at(-1).url));
 await close();
 
 await start();

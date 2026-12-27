@@ -74,7 +74,7 @@ andre programmer i Nattugle. HTML-filer på PC-en kan også åpnes, enten derfra
 
 Neste start sier fra, og krasjet det rett etter start eller i skjermkortdelen, brukes ikke skjermkortet før du velger
 «Bruk skjermkortet igjen» i menyen. Feilkoden og navnet på delen som sviktet, står i `feil.log` i `%LOCALAPPDATA%\Nattugle Chromium`.
-Ingenting sendes av seg selv. «Meld fra» åpner et utfylt skjema på GitHub, som du selv leser og sender.
+Ingenting sendes av seg selv. «Meld fra» åpner skjemaet på nettsiden med feilkoden fylt ut, og du velger selv om du vil sende det.
 
 ## Slik stoppes annonser og sporing
 

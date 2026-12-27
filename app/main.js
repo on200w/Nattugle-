@@ -705,8 +705,8 @@ function createWindow() {
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); quit(); } });
 }
 
-/** Åpner et ferdig utfylt skjema. Ingenting sendes før brukeren selv trykker på knappen der. */
-const reportUrl = (crashed = '') => `https://github.com/on200w/Nattugle-/issues/new?${crashed ? 'title=Nattugle%20krasjet&' : ''}body=${encodeURIComponent(`Hva skjedde?\n\n\n${crashed ? `Hva gjorde du rett før?\n\n\nKrasj: ${crashed}\n` : 'Hva ventet du?\n\n\n'}Nattugle ${app.getVersion()}, Windows ${process.getSystemVersion()} ${process.arch}${crash.gpuOff ? ', uten skjermkort' : ''}`)}`;
+/** Skjemaet på nettsiden. Det etter # sendes ikke til tjeneren, og siden viser det før brukeren sender noe. */
+const reportUrl = (crashed = '') => `https://on200w.github.io/Nattugle-/#problemer?${new URLSearchParams({ ...(crashed && { krasj: crashed }), om: `Nattugle ${app.getVersion()}, Windows ${process.getSystemVersion()} ${process.arch}${crash.gpuOff ? ', uten skjermkort' : ''}` })}`;
 
 async function quit() {
   if (quitting) return;
