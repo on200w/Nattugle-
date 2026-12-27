@@ -23,6 +23,7 @@
           "to": "ordbok"
         }],
     "extraFiles": [{ "from": "LICENSE.txt", "to": "LICENSE-Nattugle.txt" }, "THIRD-PARTY.md"],
+    "afterPack": "tools/lisenser.cjs",
     "compression": "maximum",
     "electronLanguages": ["nb", "en-US"],
     "electronFuses": {

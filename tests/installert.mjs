@@ -27,6 +27,7 @@ const caps = reg('RegisteredApplications', 'Nattugle');
 must('meldt til Windows som nettleser', caps === 'Software\\Clients\\StartMenuInternet\\Nattugle\\Capabilities' && reg(`${caps.slice(9)}\\URLAssociations`, 'https') === 'NattugleURL' && reg(`${caps.slice(9)}\\FileAssociations`, '.html') === 'NattugleHTML');
 const snarvei = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', name + '.lnk');
 must('snarvei i Start-menyen', existsSync(snarvei));
+must('lisensene ligger i egen mappe', existsSync(path.join(dir, 'resources', 'lisenser', 'LICENSES.chromium.html')) && !readdirSync(dir).some((f) => /\.html$/.test(f)));
 const command = reg('Classes\\NattugleURL\\shell\\open\\command');
 must(`lenker åpnes med programmet (${command})`, command === `"${path.join(dir, name + '.exe')}" -- "%1"`);
 const data = mkdtempSync(path.join(tmpdir(), 'nattugle-'));

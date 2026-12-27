@@ -761,7 +761,7 @@ app.whenReady().then(async () => {
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, sendToRoom, open, go, close: closeTab, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   applyTheme();
   layout();
@@ -793,6 +793,7 @@ app.whenReady().then(async () => {
   setTimeout(() => ext.update().catch(console.error), 60e3);
   setInterval(() => ext.update().catch(console.error), 12 * 3600e3);
   update.start();
+  setTimeout(require('./shortcuts'), 5e3);
 });
 
 if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, goRoom, addRoom, removeRoom, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

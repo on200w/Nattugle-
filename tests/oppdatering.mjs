@@ -39,25 +39,37 @@ must(`har ${version} (${installed()})`, installed().startsWith(version));
 
 // Snarveien i Start-menyen kan forsvinne. Da skal oppdateringen legge den tilbake, ellers finner ikke Windows-søket Nattugle.
 const link = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', build.productName + '.lnk');
-const target = () => { try { return ps(`(New-Object -ComObject WScript.Shell).CreateShortcut('${link}').TargetPath`); } catch { return ''; } };
+const target = (l = link) => { try { return ps(`(New-Object -ComObject WScript.Shell).CreateShortcut('${l}').TargetPath`); } catch { return ''; } };
 const inStart = () => { try { return ps(`(Get-StartApps | ? Name -eq '${build.productName}').AppID`); } catch { return ''; } };
 must('snarveien finnes før oppdateringen', existsSync(link));
 rmSync(link);
+// En snarvei kan også ende opp med å peke til en annen fil i programmappen.
+const desk = path.join(ps("[Environment]::GetFolderPath('Desktop')"), build.productName + '.lnk'), wrong = path.join(dir, 'THIRD-PARTY.md');
+const aim = (l, to) => ps(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${l}'); $s.TargetPath = '${to}'; $s.Save()`);
+must('snarveien på skrivebordet finnes', existsSync(desk));
+aim(desk, wrong);
 
 const p = spawn(exe, [], { env: { ...process.env, NATTUGLE_DATA: mkdtempSync(path.join(tmpdir(), 'data-')) }, stdio: 'ignore' });
 let done = false;
 p.on('exit', () => { done = true; });
 must('den nye versjonen er hentet', await until(() => existsSync(path.join(process.env.LOCALAPPDATA, `${name}-updater`, 'pending', 'update-info.json')), 90e3));
 await sleep(5000);
+aim(desk, wrong); // programmet har rettet den ved start, og nå skal installeren gjøre det
 ps(`(Get-Process -Id ${p.pid}).CloseMainWindow()`);
 must('nettleseren lukkes', await until(() => done, 20e3));
 must(`${next} er lagt inn (${installed()})`, await until(() => installed().startsWith(next), 90e3));
 must('snarveien er lagt tilbake', await until(() => existsSync(link), 30e3));
 must(`den peker på programmet (${target()})`, target().toLowerCase() === exe.toLowerCase());
 must(`Start-menyen viser Nattugle (${inStart()})`, await until(() => inStart() === build.appId, 60e3));
+must(`den på skrivebordet er rettet (${target(desk)})`, target(desk).toLowerCase() === exe.toLowerCase());
 // En snarvei som er der, skal bli stående gjennom neste oppdatering.
 execFileSync(path.join(out, build.nsis.artifactName.replace('${ext}', 'exe')), ['/S', '--updated']);
 must('snarveien blir stående', existsSync(link) && await until(() => inStart() === build.appId, 60e3));
+// Nattugle retter også snarveiene selv når den starter, uten en oppdatering.
+aim(desk, wrong);
+const again = spawn(exe, [], { env: { ...process.env, NATTUGLE_DATA: mkdtempSync(path.join(tmpdir(), 'data-')) }, stdio: 'ignore' });
+must('snarveien rettes ved start', await until(() => target(desk).toLowerCase() === exe.toLowerCase(), 40e3));
+ps(`(Get-Process -Id ${again.pid}).CloseMainWindow()`);
 console.log(asked.join(' '), '|', [...new Set(sent)].join(' '));
 must('ingen fast bruker-ID sendes med', !sent.some((h) => /staging|user-id/.test(h)));
 server.close();
