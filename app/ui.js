@@ -164,13 +164,15 @@ function drawBar() {
   if (order !== list) {
     order = list;
     const focused = document.activeElement === input;
-    $('#bar').replaceChildren(...S.set.toolbar.map((id) => {
+    const all = S.set.toolbar.map((id) => {
       if (id === 'field') return field;
       const b = (buttons[id] = el('button', { className: 'tool' + (id === 'shield' ? ' shield' : '') }, icon(id)));
       b.onclick = () => (['menu', 'shield', 'marks', 'extensions'].includes(id) ? send('menu-' + ({ menu: 'main' }[id] || id), below(b)) : send('act', { act: id }));
       if (id === 'shield') b.append(el('span'));
       return b;
-    }));
+    }), at = all.indexOf(field);
+    // Knappene foran adressefeltet er så brede som sidefeltet, så adressefeltet følger kanten til fanene.
+    $('#bar').replaceChildren(el('div', { id: 'lead' }, ...all.slice(0, at)), ...all.slice(at));
     pins.remove();
     (buttons.extensions?.isConnected ? buttons.extensions : buttons.menu).before(pins);
     if (focused) input.focus();

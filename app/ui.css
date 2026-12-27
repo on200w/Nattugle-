@@ -68,6 +68,8 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 .dot::after{content:"";position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 
 #bar{grid-area:bar;display:flex;align-items:center;gap:2px;padding:5px 8px;background:var(--bg);min-width:0}
+#lead{flex:none;display:flex;align-items:center;gap:2px}
+#lead:empty{display:none}
 #field{flex:1;min-width:120px;height:32px;margin:0 4px;display:flex;align-items:center;border-radius:9px;background:var(--field);border:1.5px solid transparent}
 .d0 #field{height:28px}.d2 #field{height:38px}
 #field:focus-within{border-color:var(--accent)}
@@ -137,6 +139,9 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 .tuck #grip{z-index:4}
 .tuck:not(.peek) #grip{display:none}
 #grip{position:fixed;z-index:1;width:6px;top:var(--h);bottom:0;left:calc(var(--side) - 5px);cursor:ew-resize}
+
+/* 14px er luften før knappene og foran adressefeltet. */
+@media(min-width:640px){.side:not(.tuck) #lead{display:flex;min-width:calc(var(--side) - 14px)}}
 
 /* Favorittene ligger som ikoner øverst i sidefeltet. */
 #favs{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;max-height:40vh;padding:2px 0 10px;overflow-y:auto;scrollbar-width:thin;border-radius:10px}

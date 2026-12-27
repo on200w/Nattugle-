@@ -389,6 +389,19 @@ check('og dras ut igjen', await until(async () => (await fav()).length === 1), a
 await ui('document.querySelectorAll("#dots .dotbtn")[0].click()');
 await until(async () => (await main((x) => x.room())) === 0);
 await shot('omrader-side');
+const edges = () => ui('[document.querySelector("#field").getBoundingClientRect().left, document.querySelector("#page").getBoundingClientRect().left].join()');
+check('adressefeltet følger kanten til fanene', (await edges()) === '220,220', await edges());
+{
+  const put = (o) => main((x, o) => { for (const [key, value] of Object.entries(o)) x.op('set', { key, value }); x.settingsChanged(); }, o), wrong = [];
+  for (const density of [0, 1, 2]) for (const frame of [true, false]) for (const w of [220, 400]) {
+    await put({ density, frame, side_width: w });
+    if (!(await until(async () => (await edges()) === `${w},${w}`, 1500))) wrong.push([density, frame, w, await edges()]);
+  }
+  check('også med andre bredder og størrelser', !wrong.length, wrong);
+  await put({ density: 1, frame: true, side_width: 56 }); await sleep(300);
+  check('smalt sidefelt: adressefeltet ligger rett etter knappene', await ui('document.querySelector("#field").getBoundingClientRect().left >= document.querySelector("#lead").lastChild.getBoundingClientRect().right'));
+  await put({ side_width: 220 });
+}
 await main((x) => x.act('newtab'));
 await shot('prikker-start');
 await main((x) => x.op('set', { key: 'frame', value: false }) && x.settingsChanged());
