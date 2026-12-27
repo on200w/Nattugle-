@@ -17,7 +17,7 @@ export function choose(now, times, clock = Date.now()) {
 }
 
 /** Brukere som har hoppet over flere versjoner, ser også denne. */
-export const note = (text, v) => text.replace('[\n', `[\n  {"v": "${v}", "engine": true, "points": [\n    ["Sikkerhetsrettelser", "Motoren er oppdatert."]\n  ]},\n`);
+export const note = (text, v) => text.replace(/^\[\r?\n/, `[\n  {"v": "${v}", "engine": true, "points": [\n    ["Sikkerhetsrettelser", "Motoren er oppdatert."]\n  ]},\n`);
 
 if (process.argv[2] === 'nytt') {
   writeFileSync('src/nytt.json', note(readFileSync('src/nytt.json', 'utf8'), JSON.parse(readFileSync('app/package.json')).version));
