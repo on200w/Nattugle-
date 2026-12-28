@@ -32,7 +32,8 @@ function leaving() {
     if (!e.hashChange && e.downloadRequest === null) last = { time: Date.now(), kind: e.navigationType, url: e.destination.url, key: e.destination.key, form: e.formData && e.sourceElement };
   });
   ipcRenderer.on('leave', (_, asked) => {
-    if (!last || last.time > asked || asked - last.time > 2000) return;
+    // Klokkene i to prosesser kan gå litt ulikt på Windows, så siden kan se ut til å ha blitt forlatt etter at det ble spurt.
+    if (!last || Math.abs(asked - last.time) > 2000) return;
     const { kind, url, key, form } = last;
     if (form) (form.form || form).requestSubmit(form.form ? form : undefined);
     else if (kind === 'reload') location.reload();
