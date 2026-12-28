@@ -38,9 +38,9 @@ const app = spawn(require('electron'), ['-r', path.join(import.meta.dirname, 'fj
 });
 app.stderr.on('data', (d) => { if (/Error:|at .*app\//.test(d)) console.log(String(d)); });
 const waiting = new Map();
-app.on('message', ({ n, v, e }) => { const [ok, no] = waiting.get(n); waiting.delete(n); if (e) no(new Error(e)); else ok(v); });
+app.on('message', ({ n, v, e }) => { const [ok, no, what] = waiting.get(n); waiting.delete(n); if (e) no(new Error(`${what}: ${e}`)); else ok(v); });
 let calls = 0;
-const main = (f, arg) => new Promise((ok, no) => { waiting.set(++calls, [ok, no]); app.send({ n: calls, src: f.toString(), arg }); });
+const main = (f, arg) => new Promise((ok, no) => { waiting.set(++calls, [ok, no, String(arg).slice(0, 200) || f.toString()]); app.send({ n: calls, src: f.toString(), arg }); });
 const ui = (code) => main((n, c) => n.state().ui.webContents.executeJavaScript(c), code);
 /** Med `false` ventes det ikke på siden, som kan stå stille mens en boks er åpen. */
 const page = (code, wait = true) => main((n, [c, w]) => { const s = n.state(), r = s.tabs.find((t) => t.id === s.active).wc.executeJavaScript(c, true); return w ? r : void r.catch(() => {}); }, [code, wait]);
@@ -108,7 +108,7 @@ check('Avbryt gir nei', (await page('window.svar')) === false);
 await page("window.svar=confirm('Slette alt?')", false); await open(); await press('Enter'); await gone();
 check('OK gir ja', (await page('window.svar')) === true);
 await page("alert('mas');window.svar=confirm('mer');", false); await open(); await click('#boxmute input'); await click('#boxyes');
-check('«Ikke vis flere» stopper dem', await until(async () => (await page('window.svar')) === false) && !(await box()));
+check('«Ikke vis flere» stopper dem', await until(async () => (await page('window.svar')) === false) && await gone());
 await visit('https://to.test/');
 await page("alert('x'.repeat(9000))", false); await open();
 check('en lang melding får plass i vinduet', await ui("(() => { const r = document.querySelector('#box form').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"));
@@ -127,13 +127,14 @@ check('Bli blir, med det som er skrevet', (await gone()) && (await url()) === 'h
 await page("document.querySelector('#a').click()"); await open(); await click('#boxyes');
 check('Forlat siden går dit lenken førte', await until(async () => (await url()) === 'https://andre.test/lenke'), await url());
 await write(); await page("document.querySelector('#s').click()"); await open(); await click('#boxyes');
-check('et skjema blir sendt, med innholdet', await until(() => seen.includes('POST andre.test/sendt valg=ja')), seen.slice(-3));
+check('et skjema blir sendt, med innholdet', await until(async () => (await url()) === 'https://andre.test/sendt') && seen.includes('POST andre.test/sendt valg=ja'), [await url(), await box(), seen.slice(-3)]);
 await write(); await main((n) => n.go('https://tre.test/')); await open(); await click('#boxyes');
 check('en adresse brukeren skrev', await until(async () => (await url()) === 'https://tre.test/'), await url());
 await write(); await main((n) => n.act('back')); await open(); await click('#boxyes');
 check('tilbakeknappen', await until(async () => (await url()) === 'https://tre.test/'), await url());
 await write(); const before = seen.length; await main((n) => n.act('reload')); await open(); await click('#boxyes');
-check('last på nytt', await until(() => seen.slice(before).some((x) => x.startsWith('GET skjema.test/'))) && await gone(), seen.slice(before));
+check('last på nytt', await until(() => seen.slice(before).includes('GET skjema.test/')) && await gone(), seen.slice(before));
+await until(async () => (await page("document.querySelector('#i').value")) === '');
 
 // Fullskjerm, lyst og mørkt
 await visit('https://en.test/');

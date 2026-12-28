@@ -421,12 +421,16 @@ await shot('uten-luft');
   await move(3); await sleep(20); await move(4);
   check('fanene kommer over nettsiden når musen er ved kanten', await until(async () => (await out()) && (await over()) && (await left()) === 8), [await left(), await out(), await over()]);
   await shot('skjulte-faner-frem');
-  // Den ekte musen på maskinen kan melde at den er utenfor. Derfor flyttes prøvemusen hele tiden, slik en hånd gjør.
-  for (let i = 0; i < 6; i++) { await move(120 + (i % 2)); await sleep(100); }
-  check('og blir der mens musen er over dem', await out());
-  await ui('document.querySelector("#tabs .tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 90, clientY: 200 }))');
-  await until(() => ui('!document.querySelector("#menus").hidden')); await move(600); await sleep(500);
-  check('og mens en meny er åpen', await out());
+  // Den ekte musen på maskinen står et annet sted, og Windows melder om den når rekkefølgen i vinduet endres. Da skjules
+  // fanene med rette, så hele bevegelsen gjøres om igjen. Med en ekte mus prøves det i vindu.mjs.
+  const again = async (f) => { for (let i = 0; i < 4; i++) { await move(3); await sleep(20); await move(4); await until(out, 1500); if (await f()) return true; await ui('Menus.close(true)'); await move(600); await sleep(300); } return false; };
+  check('og blir der mens musen er over dem', await again(async () => { for (let i = 0; i < 6; i++) { await move(120 + (i % 2)); await sleep(100); } return out(); }));
+  check('og mens en meny er åpen', await again(async () => {
+    await move(120);
+    await ui('document.querySelector("#tabs .tab").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 90, clientY: 200 }))');
+    await until(() => ui('!document.querySelector("#menus").hidden')); await move(600); await sleep(500);
+    return out();
+  }));
   await ui('Menus.close(true)'); await main((x) => x.act('sidehide')); await main((x) => x.act('sidehide'));
   await move(120); await move(600); await sleep(20); await move(601);
   check('og skjules når musen flyttes bort', await until(async () => !(await out()) && !(await over())), [await out(), await over()]);
