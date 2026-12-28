@@ -72,8 +72,8 @@ await press('Tab'); await press('Tab');
 check('Tab holder seg i boksen', (await box()).focus === 'boxno', await box());
 await press('Enter');
 check('Enter velger det trygge', (await gone()) && await until(() => !files().length) && !(await over()), files());
-await page("void(location.href='/fil')"); await open(); await press('Escape');
-check('Escape er nei', (await gone()) && await until(() => !files().length), files());
+await page("void(location.href='/fil')"); await open(); await click('#boxtext'); await press('Escape');
+check('Escape er nei, også etter et klikk i teksten', (await gone()) && await until(() => !files().length), files());
 await page("void(location.href='/fil')"); await until(box); await click('#boxyes');
 check('et klikk idet boksen dukker opp, teller ikke', !!(await box()) && !files().includes('oppsett.exe'));
 await sleep(500); await click('#boxyes');
@@ -89,6 +89,10 @@ await shot('tillatelse');
 await press('Escape');
 check('siden får nei, og neste boks står for tur', await until(async () => (await page('window.nei')) === 1 && (await box())?.title === 'Vil du laste ned filen?'), await box());
 await press('Escape'); await gone();
+
+await ui("(() => { const n = document.querySelector('#note'); n.querySelector('.x').click(); })()"); await until(() => ui("document.querySelector('#note').hidden"));
+await page("void(location.href='/fil')"); await open(); await press('Escape'); await gone(); await sleep(300);
+check('ingen beskjed om nedlasting etter et nei', await ui("document.querySelector('#note').hidden"));
 
 // Meldinger fra siden
 await page("window.svar='venter';alert('Hei fra siden');window.svar='ferdig'", false);

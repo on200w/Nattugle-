@@ -192,7 +192,7 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 /* Spørsmål og beskjeder. De som gjelder hele vinduet, dekker alt unntatt vindusknappene. De andre dekker bare siden. */
 #box{grid-area:page;z-index:3;display:grid;place-items:center;padding:16px;margin:0 var(--gap,0px) var(--gap,0px) 0;border-radius:10px;background:rgba(0,0,0,.45);overflow:auto;animation:dim .12s ease-out}
 #box.whole,.full #box{position:fixed;inset:0;margin:0;border-radius:0}
-#box form{-webkit-app-region:no-drag;display:grid;grid-template-columns:40px 1fr;column-gap:14px;width:min(440px,100%);padding:22px;border-radius:14px;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.3);animation:rise .12s ease-out}
+#box form{-webkit-app-region:no-drag;outline:0;display:grid;grid-template-columns:40px 1fr;column-gap:14px;width:min(440px,100%);padding:22px;border-radius:14px;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.3);animation:rise .12s ease-out}
 #boxsign{grid-row:1/9;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--accent) 16%,var(--bg));color:var(--accent)}
 #boxsign svg{width:20px;height:20px}
 .warn #boxsign{background:color-mix(in srgb,#e39a2d 20%,var(--bg));color:color-mix(in srgb,#e39a2d 80%,var(--fg))}

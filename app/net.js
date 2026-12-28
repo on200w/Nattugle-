@@ -182,6 +182,7 @@ function setup(ui) {
         answered.resolve(ok);
         // Er den alt ferdig, er det ingenting å fortsette eller avbryte.
         if (x.item === item) { if (ok) item.resume(); else item.cancel(); }
+        if (!ok) return tell();
       }
       ui.started(x);
       tell();
