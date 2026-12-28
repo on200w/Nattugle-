@@ -156,7 +156,7 @@ module.exports = (a) => {
     shield: (t, at) => {
       if (!isWeb(t.url)) return;
       const url = t.url, { site, root, off } = op('site', { url }), s = store.settings;
-      const flip = (list, reload) => () => { op('flip', { list, url }); a.settingsChanged(); if (reload) t.wc?.reload(); };
+      const flip = (list, reload) => () => { op('flip', { list, url }); a.settingsChanged(); if (reload && t.wc) t.move(() => t.wc.reload()); };
       show([
         { label: off ? `Blokkering er av på ${site}` : `${t.blocked} blokkert på denne siden`, enabled: false },
         ...[...t.hosts].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([h, n]) => ({ label: `${h}\t${n}`, enabled: false })),

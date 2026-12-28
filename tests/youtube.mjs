@@ -16,7 +16,7 @@ const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.stat
 await until(() => main((n) => !!n.state().tabs.length));
 let good = false;
 // Utvidelsen fra nettmarkedet. YouTube spiller sjelden av på byggemaskiner, så bare knappene i spilleren prøves.
-await main((n, _, e) => { e.dialog.showMessageBox = async () => ({ response: 0 }); n.act('welcome'); });
+await main((n) => { n.answer = () => true; n.act('welcome'); });
 await until(() => page("!!document.querySelector('#exts button')"));
 await page("document.querySelector('#exts button').click()");
 const have = await until(() => page("document.querySelector('#exts button').textContent==='Installert'"), 40000);

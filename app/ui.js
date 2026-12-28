@@ -381,6 +381,7 @@ window.app.on((m) => {
   if (m.t === 'left') input.blur();
   if (m.t === 'cool') cool();
   if (m.t === 'menu') { if (m.items) Menus.open(m); else Menus.close(); }
+  if (m.t === 'boxfocus') Box.focus();
   if (m.t === 'menukey') Menus.key(m.key);
   if (m.t === 'switched') { if (!$('#find').hidden) closeFind(); input.blur(); }
   if (m.t !== 'state') return;
@@ -398,7 +399,7 @@ window.app.on((m) => {
   $('#note').hidden = !m.note;
   if (m.note) { $('#note span').textContent = m.note.text; $('#note .go').textContent = m.note.label; $('#note .go').hidden = !m.note.label; $('#note .other').textContent = m.note.other || ''; $('#note .other').hidden = !m.note.other; }
   $('#new').title = 'Ny fane' + (m.keys.newtab ? ` (${m.keys.newtab})` : '');
-  drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth(); lift();
+  drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth(); Box.draw(m.box); lift();
 });
 // Når siden får fokus, skal feltet vise hvor brukeren faktisk er.
 addEventListener('blur', () => input.blur());

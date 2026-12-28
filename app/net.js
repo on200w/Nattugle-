@@ -37,6 +37,8 @@ function setup(ui) {
   const downloads = {
     list: (room) => list.filter((x) => x.room === room).map((x) => (x.item ? { id: x.id, name: x.name, from: x.from, state: 'progressing', paused: x.item.isPaused(), got: x.item.getReceivedBytes(), total: x.item.getTotalBytes() } : { id: x.id, name: x.name, from: x.from, state: x.state, got: x.got })),
     active: (room) => list.filter((x) => x.item && (room === undefined || x.room === room)).length,
+    /** Fjerner filer som fortsatt venter på svar når Nattugle lukkes. */
+    tidy() { for (const x of list) if (x.item && x.hold) try { x.item.cancel(); fs.rmSync(x.hold, { force: true }); } catch {} },
     act(room, id, what) {
       const x = list.find((y) => y.id === id && y.room === room);
       if (!x) return;
@@ -132,11 +134,11 @@ function setup(ui) {
           const scheme = (d.externalURL || '').split(':')[0];
           // Disse har vært brukt til å kjøre kommandoer på Windows.
           if (!/^[a-z][a-z0-9+.-]*$/i.test(scheme) || /^(ms-msdt|search-ms|search|ms-officecmd|file|shell|ms-appinstaller|javascript|vbscript|data)$/i.test(scheme)) return done(false);
-          return done(await ui.ask('Åpne et annet program?', `${from} vil åpne et program på PC-en som håndterer «${scheme}:»-lenker.`, { yes: 'Åpne', no: 'Avbryt' }));
+          return done(await ui.ask('Åpne et annet program?', `${from} vil åpne et program på PC-en som håndterer «${scheme}:»-lenker.`, { yes: 'Åpne', no: 'Avbryt', sign: 'reopen' }));
         }
         if (!NAMES[kind] || (kind === 'notifications' && !store.settings.notifications)) return done(false);
         const what = kind === 'media' ? media(d) : NAMES[kind], key = `${from} ${kind} ${what}`;
-        if (!answers.has(key)) answers.set(key, await ui.ask(`Tillate ${what}?`, kind === 'notifications' ? `${from} vil sende deg varsler.` : `${from} vil bruke ${what}. Svaret gjelder til du lukker Nattugle.`, { yes: 'Tillat', no: 'Ikke tillat' }));
+        if (!answers.has(key)) answers.set(key, await ui.ask(`Tillate ${what}?`, kind === 'notifications' ? `${from} vil sende deg varsler.` : `${from} vil bruke ${what}. Svaret gjelder til du lukker Nattugle.`, { yes: 'Tillat', no: 'Ikke tillat', sign: 'shield' }));
         if (kind === 'media' && answers.get(key) && wc) wc.usesMedia = true; // en samtale kan være stille, men skal ikke brytes
         done(answers.get(key));
       } catch { done(false); }
@@ -148,25 +150,38 @@ function setup(ui) {
     ses.on('will-download', async (_, item, wc) => {
       const raw = item.getFilename(), name = clean(raw), url = item.getURL();
       const from = hostOf(url) || hostOf(wc && !wc.isDestroyed() ? wc.getURL() : '');
-      const x = { id: nextId++, room, item, name, from, file: free(app.getPath('downloads'), name) };
-      item.setSavePath(x.file);
+      const x = { id: nextId++, room, item, name, from, file: free(app.getPath('downloads'), name), hold: '' };
+      const scam = op('is_scam', { url }) || (wc && !wc.isDestroyed() && op('is_scam', { url: wc.getURL() })), risk = op('file_risk', { name: raw });
+      const wary = scam || (risk !== 'none' && store.settings.check_downloads);
+      // En liten fil rekker å bli ferdig før brukeren har svart. Til da har den et navn Windows ikke kjører.
+      const hold = wary ? `${x.file}.venter` : x.file, answered = Promise.withResolvers();
+      if (!wary) answered.resolve(true);
+      if (wary) x.hold = hold;
+      item.setSavePath(hold);
       list.unshift(x);
       const tell = () => ui.downloads();
       item.on('updated', tell);
-      item.once('done', (_, state) => {
-        Object.assign(x, { state, got: item.getReceivedBytes(), item: null });
+      item.once('done', async (_, state) => {
+        const got = item.getReceivedBytes(), still = { isPaused: () => true, getReceivedBytes: () => got, getTotalBytes: () => got, cancel() {} };
+        if (wary) {
+          x.item = still;
+          if (!(await answered.promise)) state = 'cancelled';
+          try { if (state === 'completed') fs.renameSync(hold, x.file); else fs.rmSync(hold, { force: true }); } catch { state = 'interrupted'; }
+        }
+        Object.assign(x, { state, got, item: null });
         // Merker filen som hentet fra nettet, så Windows er forsiktig når den åpnes.
         if (state === 'completed' && process.platform === 'win32') fs.writeFile(`${x.file}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${isWeb(url) && room !== store.SECRET ? url.replace(/[\r\n]/g, '') : 'about:internet'}\r\n`, () => {});
         tell();
       });
-      const scam = op('is_scam', { url }) || (wc && !wc.isDestroyed() && op('is_scam', { url: wc.getURL() })), risk = op('file_risk', { name: raw });
-      if (scam || (risk !== 'none' && store.settings.check_downloads)) {
+      if (wary) {
         item.pause();
         const why = scam ? 'Siden den kommer fra, står på en liste over svindel og skadelig programvare.'
           : risk === 'disguised' ? 'Navnet får filen til å se ut som noe annet enn et program. Det er et vanlig triks for å lure folk.'
             : 'Dette er en programfil. Den kan gjøre endringer på PC-en når du åpner den. Last den bare ned hvis du kjenner avsenderen.';
-        if (await ui.ask('Vil du laste ned filen?', `${name}\nfra ${from}\n\n${why}`, { yes: 'Last ned likevel', no: 'Avbryt' })) item.resume();
-        else item.cancel();
+        const ok = await ui.ask('Vil du laste ned filen?', `Fra ${from}\n\n${why}`, { what: name, yes: 'Last ned likevel', no: 'Avbryt', sign: 'downloads', warn: true });
+        answered.resolve(ok);
+        // Er den alt ferdig, er det ingenting å fortsette eller avbryte.
+        if (x.item === item) { if (ok) item.resume(); else item.cancel(); }
       }
       ui.started(x);
       tell();
@@ -192,7 +207,7 @@ function setup(ui) {
       leftover = [];
       for (const site of new Set(gone.map((g) => g[0]))) {
         if (!store.settings.logins.includes(site) || store.settings.not_keep.includes(site)) continue;
-        const keep = await ui.ask('Husk innloggingen?', `Du har logget inn på ${site}. Vil du fortsatt være innlogget neste gang?\n\nSvarer du nei, glemmer Nattugle nettstedet hver gang du lukker det.`, { yes: 'Husk meg', no: 'Glem' });
+        const keep = await ui.ask('Husk innloggingen?', `Du har logget inn på ${site}. Vil du fortsatt være innlogget neste gang?\n\nSvarer du nei, glemmer Nattugle nettstedet hver gang du lukker det.`, { yes: 'Husk meg', no: 'Glem', sign: 'key' });
         op('remember', { list: keep ? 'keep' : 'not_keep', site });
         ui.settingsChanged();
       }

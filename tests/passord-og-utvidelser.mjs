@@ -93,7 +93,7 @@ async function start() {
   });
   app.process().stderr.on('data', (d) => { if (/Error:|at .*app\//.test(d)) console.log(String(d).slice(0, 1500)); });
   await until(() => app.evaluate(() => !!globalThis.nattugle?.state().tabs.length), 20000);
-  await app.evaluate((e) => { globalThis.asked = []; globalThis.answer = 0; e.dialog.showMessageBox = async (_, o) => { globalThis.asked.push(o); return { response: globalThis.answer }; }; });
+  await app.evaluate(() => { globalThis.asked = []; globalThis.answer = 0; globalThis.nattugle.answer = (o) => { globalThis.asked.push(o); return globalThis.answer === 0; }; });
 }
 const main = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => { setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } }); }), [f.toString(), arg]);
 const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c), code);
@@ -238,7 +238,7 @@ check('en pakke som vil skrive utenfor mappen, avvises', (await install(other)) 
 await answer(1);
 check('nei til installasjon', (await install(good)) === 'nei' && !(await main((n, i) => n.ext.has(i), id)));
 const q = (await asked())[0];
-check('spør med tillatelsene på norsk', q.message === 'Installere Prøven?' && /alle nettsteder/.test(q.detail) && /hvilke sider du har åpne/.test(q.detail), q);
+check('spør med tillatelsene på norsk', q.title === 'Installere Prøven?' && /alle nettsteder/.test(q.text) && /hvilke sider du har åpne/.test(q.text), q);
 await answer(0);
 
 await visit('https://chromewebstore.google.com/detail/proven/' + id);
@@ -289,7 +289,7 @@ offered = ext('1.2', { permissions: ['cookies'] });
 await asked();
 await answer(1);
 await main((n) => n.ext.update());
-check('en ny versjon med flere tillatelser spør først', /informasjonskapsler/.test((await asked())[0]?.detail) && (await main((n) => n.ext.shown()[0].version)) === '1.0');
+check('en ny versjon med flere tillatelser spør først', /informasjonskapsler/.test((await asked())[0]?.text) && (await main((n) => n.ext.shown()[0].version)) === '1.0');
 await answer(0);
 check('utvidelsen oppdateres', (await main((n) => n.ext.update())) === 1 && (await visit('https://ny.test/')) && (await until(async () => /"utvidelse":"1.2"/.test(await marks()))), await marks());
 await main((n, r) => n.goRoom(r), jobb);

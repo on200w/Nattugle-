@@ -126,7 +126,7 @@ await main((n, d, e) => {
   globalThis.asked = []; globalThis.answer = 1;
   globalThis.menu = null;
   e.Menu.prototype.popup = function () { globalThis.menu = this; };
-  e.dialog.showMessageBox = async (_, o) => { globalThis.asked.push(o.message); return { response: globalThis.answer }; };
+  n.answer = (o) => { globalThis.asked.push(o.title); return globalThis.answer === 0; };
 }, downloads);
 const asked = () => main(() => globalThis.asked.splice(0));
 const answer = (v) => main((_, x) => { globalThis.answer = x; }, v ? 0 : 1);

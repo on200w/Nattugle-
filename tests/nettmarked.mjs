@@ -29,7 +29,7 @@ const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.stat
 await until(() => main((n) => !!n.state().tabs.length));
 await main((n, _, e) => {
   globalThis.asked = []; globalThis.said = [];
-  e.dialog.showMessageBox = async (_, o) => { globalThis.asked.push(o); return { response: 0 }; };
+  n.answer = (o) => { globalThis.asked.push(o); return true; };
   e.session.defaultSession.serviceWorkers.on('console-message', (_, d) => { if (d.level >= 2) globalThis.said.push(`${d.sourceUrl.split('/').slice(2, 3)}: ${d.message}`.slice(0, 300)); });
 });
 

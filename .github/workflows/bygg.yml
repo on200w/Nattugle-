@@ -24,6 +24,8 @@ jobs:
       - run: node tests/motor.mjs
       - run: mkdir -p bilder && node tests/app.mjs
         env: { SHOTS: bilder, MEMORY: 1 }
+      - run: node tests/bokser.mjs
+        env: { SHOTS: bilder }
       - run: node tests/passord-og-utvidelser.mjs
         env: { SHOTS: bilder }
       - run: npm run dist

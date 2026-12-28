@@ -22,6 +22,24 @@ if (location.protocol === 'nattugle:') {
   if (code) inject(code);
   on((m) => { if (m.t === 'picker') inject(m.code); });
   logins();
+  leaving();
+}
+
+/** Når brukeren har svart at siden likevel skal forlates, gjøres det siste som ble stoppet, om igjen. */
+function leaving() {
+  let last = null;
+  window.navigation?.addEventListener('navigate', (e) => {
+    if (!e.hashChange && e.downloadRequest === null) last = { time: Date.now(), kind: e.navigationType, url: e.destination.url, key: e.destination.key, form: e.formData && e.sourceElement };
+  });
+  ipcRenderer.on('leave', (_, asked) => {
+    if (!last || last.time > asked || asked - last.time > 2000) return;
+    const { kind, url, key, form } = last;
+    if (form) (form.form || form).requestSubmit(form.form ? form : undefined);
+    else if (kind === 'reload') location.reload();
+    else if (kind === 'traverse') navigation.traverseTo(key);
+    else if (kind === 'replace') location.replace(url);
+    else location.href = url;
+  });
 }
 
 /**

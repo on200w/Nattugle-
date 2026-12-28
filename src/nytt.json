@@ -1,4 +1,9 @@
 [
+  {"v": "0.13.0", "points": [
+    ["Bokser i Nattugles stil", "Spørsmål og advarsler ser ut som resten av nettleseren og følger temaet ditt."],
+    ["Meldinger fra nettsider", "Du ser hvilket nettsted de kommer fra, og kan slå dem av når en side maser."],
+    ["Avbryt betyr avbryt", "Små programfiler blir ikke lenger liggende når du svarer Avbryt."]
+  ]},
   {"v": "0.12.0", "points": [
     ["Nytt i Nattugle", "Etter en oppdatering ser du kort hva som er nytt. Siden ligger også i menyen."],
     ["Raskere sikkerhetsrettelser", "Nye rettelser til Chromium-motoren testes hver natt og kommer til deg av seg selv."]

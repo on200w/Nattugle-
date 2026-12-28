@@ -15,6 +15,8 @@
 <ul id="rows" role="listbox" aria-label="Forslag" hidden></ul>
 <div id="auth" hidden><form><h2>Logg inn</h2><p id="authtext"></p><p id="authplain">Siden er ikke kryptert, så andre på nettverket kan lese passordet.</p><label>Brukernavn<input id="authuser" autocomplete="off" spellcheck="false"></label><label>Passord<input id="authpass" type="password" autocomplete="off"></label><div><button type="button" id="authno">Avbryt</button><button class="go">Logg inn</button></div></form></div>
 <div id="menus" hidden></div>
+<div id="box" hidden><form role="alertdialog" aria-modal="true" aria-labelledby="boxtitle" aria-describedby="boxwhat boxtext"><i id="boxsign"></i><h2 id="boxtitle"></h2><p id="boxwhat"></p><p id="boxtext"></p><label id="boxmute"><input type="checkbox">Ikke vis flere meldinger fra denne siden</label><div><button type="button" id="boxno"></button><button type="button" id="boxyes"></button></div></form></div>
 <div id="wins"><button id="min" tabindex="-1" aria-label="Minimer" title="Minimer"></button><button id="max" tabindex="-1"></button><button id="shut" tabindex="-1" aria-label="Lukk" title="Lukk"></button></div>
 <script src="ui.js"></script>
 <script src="menu.js"></script>
+<script src="box.js"></script>

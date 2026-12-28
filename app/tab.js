@@ -26,7 +26,7 @@ class Tab {
   constructor(ui, url, title = '', room = 0) {
     Object.assign(this, {
       ui, room, session: ui.session(room), id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, home: '', homeIcon: '', crashed: false,
-      auth: null, login: null, loginName: null, dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0,
+      auth: null, login: null, loginName: null, dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0, redo: null, leaving: 0, spoken: 0, quiet: false,
     });
     this.resetTraffic();
     this.track(url);
@@ -92,7 +92,29 @@ class Tab {
     this.crashed = false;
     if (!this.wc) { this.url = url; this.history = null; }
     this.create(false);
-    this.wc.loadURL(url).catch(() => {});
+    this.move(() => this.wc.loadURL(url).catch(() => {}));
+  }
+
+  /** Forlater siden. Stopper siden det for å spørre, og svaret er ja, gjøres det om igjen. */
+  move(run) { this.redo = { run, time: Date.now() }; run(); }
+
+  /** Siden vil spørre før den forlates. Det må avgjøres med en gang, så siden blir stående til brukeren har svart. */
+  async leave(e, wc) {
+    const at = Date.now(), { redo } = this;
+    if (at < this.leaving) { this.leaving = 0; return e.preventDefault(); }
+    if (!(await this.ui.leave(this)) || this.wc !== wc) return;
+    this.leaving = Date.now() + 5000;
+    if (redo && at - redo.time < 5000) redo.run();
+    else for (const f of wc.mainFrame.framesInSubtree) try { f.send('leave', at); } catch {}
+  }
+
+  /** alert og confirm. Siden står stille til `done` er kalt. */
+  async dialog({ frame, dialogType: kind, messageText: text }, done) {
+    if (this.quiet || kind === 'prompt') return done(false, '');
+    const origin = frame?.origin || originOf(this.url), host = /^https?:/.test(origin) ? new URL(origin).host : '';
+    const r = await this.ui.speak(this, { kind: 'page', title: host ? `${host} sier` : 'Siden sier', text: String(text).slice(0, 4000), yes: 'OK', no: kind === 'alert' ? '' : 'Avbryt', ready: true, mute: this.spoken++ > 0 });
+    this.quiet = r.mute;
+    done(r.yes, '');
   }
 
   /** Åpner visningen igjen hvis fanen hviler. */
@@ -111,6 +133,7 @@ class Tab {
     const wc = this.wc;
     if (!wc) return;
     this.answer();
+    this.ui.unasked(this);
     const nav = wc.navigationHistory;
     this.history = keepHistory ? { entries: nav.getAllEntries(), index: nav.getActiveIndex() } : null;
     // Siden blir skjult i vinduet til den er helt lukket. Tas den ut før, krasjer motoren hvis siden har fokus.
@@ -150,6 +173,10 @@ class Tab {
     on('did-start-navigation', (d) => {
       if (!d.isMainFrame || d.isSameDocument) return;
       this.answer(); // siden spørsmålet gjaldt, er på vei bort
+      this.ui.unasked(this, 'leave');
+      this.redo = null;
+      this.spoken = this.leaving = 0;
+      this.quiet = false;
       this.resetTraffic();
       this.dirty = wc.usesMedia = false;
       this.ui.navigated(this);
@@ -210,7 +237,13 @@ class Tab {
     on('context-menu', (_, p) => this.ui.contextMenu(this, p));
     on('found-in-page', (_, r) => this.ui.found(r));
     on('zoom-changed', (_, dir) => this.zoom(dir === 'in' ? 1 : -1));
-    on('will-prevent-unload', (e) => { if (this.ui.leave()) e.preventDefault(); });
+    on('will-prevent-unload', (e) => this.leave(e, wc));
+    // Uten dette viser motoren meldinger fra siden i sin egen boks, uten å si hvem de er fra.
+    if (wc.listenerCount('-run-dialog')) {
+      wc.removeAllListeners('-run-dialog');
+      wc.on('-run-dialog', (info, done) => { if (this.view === view) this.dialog(info, done); else done(false, ''); });
+      on('-cancel-dialogs', () => this.ui.unasked(this, 'page'));
+    }
 
     wc.setWindowOpenHandler((d) => {
       const wanted = Date.now() - this.touched < 1500;

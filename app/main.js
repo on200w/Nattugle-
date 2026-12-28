@@ -74,10 +74,20 @@ const theme = () => op('theme', { dark: dark() });
 const memory = () => Math.round(app.getAppMetrics().reduce((n, p) => n + (p.memory.privateBytes ?? p.memory.workingSetSize), 0) / 1024);
 
 /** Et spørsmål der det trygge svaret er forvalgt. */
-async function ask(title, text, { yes = 'Ja', no = 'Nei' } = {}) {
-  const r = await dialog.showMessageBox(win, { type: 'warning', title: 'Nattugle', message: title, detail: text, buttons: [yes, no], defaultId: 1, cancelId: 1, noLink: true });
-  return r.response === 0;
-}
+const boxes = require('./ask')({
+  active: () => active,
+  changed: (b) => {
+    if (!win || win.isDestroyed()) return;
+    hideMenu();
+    stack();
+    push();
+    if (b) focusBox(); else if (win.isFocused()) focusPage();
+  },
+});
+const { ask } = boxes;
+/** Gir tastaturet til boksen som venter på svar. Den er tegnet når meldingen kommer frem. */
+function focusBox() { ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'boxfocus' })); }
+function focusPage() { if (boxes.now()) focusBox(); else current()?.wc?.focus(); }
 
 // ---- det som vises ----
 
@@ -95,7 +105,7 @@ function push() {
     if (!ui || win.isDestroyed() || ui.webContents.isDestroyed()) return;
     const s = store.settings, t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
     ui.webContents.send('ui', {
-      t: 'state', max: win.isMaximized(), front: win.isFocused(), css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
+      t: 'state', max: win.isMaximized(), front: win.isFocused(), css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, box: boxes.shown(), auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
       // Et område uten egen farge bruker uthevingsfargen, ikke fargen til området som vises.
       rooms: allRooms().map((r) => ({ ...r, color: r.color || op('theme', { dark: dark(), room: r.id }).accent })), room: store.room,
       tabs: tabsIn().map((x) => ({ id: x.id, label: x.label, icon: x.pinned ? x.homeIcon : x.icon, letter: x.letter, awake: !!x.wc, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
@@ -138,7 +148,7 @@ function layout() {
 
 /** Legger grensesnittet øverst når forslagslisten skal ligge over siden, ellers siden øverst. */
 function stack() {
-  if ((raised || menu || current()?.auth) && !full) win.contentView.addChildView(ui);
+  if (boxes.now() || ((raised || menu || current()?.auth) && !full)) win.contentView.addChildView(ui);
   else if (current()?.view) win.contentView.addChildView(current().view);
 }
 
@@ -225,7 +235,8 @@ const tabUi = {
   contextMenu: (t, p) => menus.page(t, p, { x: p.x + inset.left, y: p.y + inset.top, flip: p.x + inset.left }),
   found: (r) => ui.webContents.send('ui', { t: 'found', at: r.activeMatchOrdinal, of: r.matches }),
   authEnd: () => { stack(); push(); },
-  leave: () => dialog.showMessageBoxSync(win, { type: 'question', title: 'Nattugle', message: 'Vil du forlate siden?', detail: 'Det du har skrevet, er kanskje ikke lagret.', buttons: ['Forlat siden', 'Bli'], defaultId: 1, cancelId: 1, noLink: true }) === 0,
+  leave: (t) => { boxes.drop(t.id, 'leave'); return boxes.inTab(t.id, { kind: 'leave', title: 'Vil du forlate siden?', text: 'Det du har skrevet, er kanskje ikke lagret.', yes: 'Forlat siden', no: 'Bli', sign: 'page', warn: true }).then((r) => r.yes); },
+  speak: (t, o) => boxes.inTab(t.id, o), unasked: (t, kind) => boxes.drop(t.id, kind),
   async icon(t, urls) {
     const page = t.url;
     for (const u of urls.slice(0, 3)) {
@@ -273,6 +284,8 @@ function activate(id) {
   if (moved) applyTheme(); // området kan ha sin egen farge
   ui.webContents.send('ui', { t: 'switched' });
   if (t.url.startsWith(pageUrl('start'))) focusField(); else t.wc?.focus();
+  boxes.changed();
+  if (boxes.now()) focusBox();
 }
 
 /** Lukker en fane. En favoritt blir stående, men siden i den lukkes, med mindre den skal bort (`gone`). */
@@ -426,7 +439,7 @@ function go(text) {
   push();
 }
 
-const focusField = () => { if (full) return; ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'field' })); }; // etter `push`, så feltet kjenner den nye fanen
+const focusField = () => { if (full || boxes.now()) return; ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'field' })); }; // etter `push`, så feltet kjenner den nye fanen
 
 function fullscreen(on, page = false) {
   if (page) pageFull = on;
@@ -440,22 +453,22 @@ function reload(hard) {
   if (!t?.wc) return t?.wake();
   if (t.loading) t.wc.stop();
   else if (t.failed) t.load(t.url);
-  else if (hard) t.wc.reloadIgnoringCache();
-  else t.wc.reload();
+  else t.move(() => (hard ? t.wc.reloadIgnoringCache() : t.wc.reload()));
 }
 
 function act(id) {
+  if (boxes.modal()) return;
   const t = current(), wc = t?.wc, s = store.settings;
   const actions = {
     newtab: () => open(s.newtab_home ? home() : pageUrl('start')), close: () => closeTab(active), reopen: () => { const i = closed.findLastIndex((p) => p.room === store.room); if (i >= 0) open(closed.splice(i, 1)[0].url); },
     secret: () => openSecret(), nextroom: () => stepRoom(1), prevroom: () => stepRoom(-1), rooms: () => openPage('rooms'), welcome: () => openPage('welcome'), bookmarks: () => openPage('bookmarks'),
     next: () => step(1), prev: () => step(-1), pin: () => t && pin(t), mute: () => t?.mute(!t.muted), address: focusField,
-    back: () => wc?.navigationHistory.goBack(), forward: () => wc?.navigationHistory.goForward(), reload: () => reload(false), hardreload: () => reload(true), home: () => t?.load(home()),
+    back: () => wc && t.move(() => wc.navigationHistory.goBack()), forward: () => wc && t.move(() => wc.navigationHistory.goForward()), reload: () => reload(false), hardreload: () => reload(true), home: () => t?.load(home()),
     bookmark: () => { if (t && isWeb(t.url)) { op('mark', { url: t.url, title: t.title }); push(); } },
     marksbar: () => set('marks_bar', s.marks_bar === 'always' ? 'never' : 'always'), sidetabs: () => set('side_tabs', !s.side_tabs), sidehide: () => s.side_tabs && set('side_hide', !s.side_hide),
     history: () => openPage('history'), passwords: () => openPage('passwords'), extensions: () => openPage('extensions'), downloads: () => openPage('downloads'), settings: () => openPage('settings'), nytt: () => openPage('nytt'),
     hide: () => { if (wc && isWeb(t.url)) { picking = t.id; wc.focus(); t.post({ t: 'picker', code: op('picker') }); } },
-    shield: () => { if (t && isWeb(t.url)) { op('flip', { list: 'allow', url: t.url }); settingsChanged(); wc?.reload(); } },
+    shield: () => { if (t && isWeb(t.url)) { op('flip', { list: 'allow', url: t.url }); settingsChanged(); reload(false); } },
     fullscreen: () => fullscreen(!full), find: () => { if (!full) { ui.webContents.focus(); ui.webContents.send('ui', { t: 'find' }); } }, print: () => wc?.print({}, () => {}),
     devtools: () => wc?.toggleDevTools(), zoomin: () => t?.zoom(1), zoomout: () => t?.zoom(-1), zoom0: () => t?.zoom(0),
   };
@@ -474,6 +487,13 @@ function combo(i) {
 
 function key(e, i, t) {
   if (i.type !== 'keyDown') return;
+  // Mens en boks venter på svar, går tastene dit. Gjelder den bare fanen, virker hurtigtastene som før.
+  if (boxes.now() && (t ? t.id === active : boxes.modal())) {
+    const quick = i.control || i.alt || /^F\d/.test(i.key);
+    if (boxes.modal() ? (t || quick) && !(i.alt && i.key === 'F4') : !quick) e.preventDefault();
+    if (t) focusBox();
+    if (boxes.modal() || !quick) return;
+  }
   if (menu && !['Control', 'Alt', 'Shift', 'Meta'].includes(i.key)) {
     const steps = ['ArrowDown', 'ArrowUp'].includes(i.key);
     // Skriver brukeren videre, er forslagene i veien.
@@ -640,7 +660,7 @@ async function passwordPage(t, m) {
   if (m.t === 'password-delete' && x) { passwords.remove(room, x.id); tell(); }
   if (m.t === 'password-never') { passwords.never(room, String(m.origin), false); tell(); }
   if (m.t === 'password-import') tell({ added: passwords.add(room, m.list) });
-  if (m.t === 'password-export' && await ask('Lagre passordene i en fil?', 'Filen er ikke kryptert. Alle som får tak i den, kan lese passordene dine. Slett den når du er ferdig med den.', { yes: 'Lagre fil', no: 'Avbryt' })) {
+  if (m.t === 'password-export' && await ask('Lagre passordene i en fil?', 'Filen er ikke kryptert. Alle som får tak i den, kan lese passordene dine. Slett den når du er ferdig med den.', { yes: 'Lagre fil', no: 'Avbryt', sign: 'key', warn: true })) {
     const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), 'Nattugle-passord.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
     if (r.filePath) try { fs.writeFileSync(r.filePath, passwords.csv(room)); say('Passordene er lagret i filen.'); } catch { say('Filen kunne ikke lagres.'); }
   }
@@ -652,12 +672,12 @@ ipcMain.on('ui', (e, m) => {
   const t = tabs.find((x) => x.id === m.id), at = { x: m.x, y: m.y, w: m.w };
   ({
     ready: push, inset: () => { inset = { left: m.left, top: m.top, gap: m.gap }; layout(); }, raise: () => { raised = m.on; stack(); },
-    act: () => act(m.act), go: () => { if (m.new) open(op('resolve', { q: m.text })); else go(m.text); }, page: () => current()?.wc?.focus(),
+    act: () => act(m.act), go: () => { if (m.new) open(op('resolve', { q: m.text })); else go(m.text); }, page: focusPage, box: () => boxes.answer(m),
     tab: () => activate(m.id), close: () => closeTab(m.id), move: () => moveTab(m.id, m.to), pin: () => t && pin(t), mute: () => t?.mute(!t.muted), width: () => set('side_width', Math.round(m.value)),
     mark: () => { const b = op('marks')[m.i]; if (b) { if (m.new) open(b.url, { background: true }); else go(b.url); } },
     find: () => { const wc = current()?.wc; if (!m.text) return wc?.stopFindInPage('clearSelection'); wc?.findInPage(m.text, { forward: !m.back, findNext: !m.next }); },
     note: () => { const a = m.go ? note?.act : m.other && note?.act2; note = null; push(); if (a) (typeof a === 'function' ? a() : a === 'restart' ? (update.restart(), quit()) : act(a)); },
-    win: () => { if (!m.typing) current()?.wc?.focus(); if (m.act === 'min') win.minimize(); else if (m.act === 'max') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); } else win.close(); },
+    win: () => { if (!m.typing) focusPage(); if (m.act === 'min') win.minimize(); else if (m.act === 'max') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); } else win.close(); },
     auth: () => t?.answer(m.user, m.password),
     'menu-pick': () => hideMenu(m.n),
     'menu-close': () => {
@@ -729,7 +749,7 @@ function createWindow() {
   for (const n of ['minimize', 'restore']) win.on(n, () => ui.webContents.send('ui', { t: 'cool' }));
   for (const n of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(n, saveWindow);
   win.on('leave-full-screen', () => { if (full) { full = pageFull = false; showActive(); } });
-  win.on('focus', () => { tellStandard(); if (!ui.webContents.isFocused()) current()?.wc?.focus(); });
+  win.on('focus', () => { tellStandard(); if (!ui.webContents.isFocused()) focusPage(); });
   win.on('session-end', () => crash.done()); // Windows slås av
   win.on('app-command', (_, c) => { if (c === 'browser-backward') act('back'); if (c === 'browser-forward') act('forward'); });
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); quit(); } });
@@ -738,10 +758,15 @@ function createWindow() {
 /** Skjemaet på nettsiden. Det etter # sendes ikke til tjeneren, og siden viser det før brukeren sender noe. */
 const reportUrl = (crashed = '') => `https://on200w.github.io/Nattugle-/#problemer?${new URLSearchParams({ ...(crashed && { krasj: crashed }), om: `Nattugle ${app.getVersion()}, Windows ${process.getSystemVersion()} ${process.arch}${crash.gpuOff ? ', uten skjermkort' : ''}` })}`;
 
+let closing = false;
 async function quit() {
-  if (quitting) return;
-  if (net.downloads.active() && !(await ask('Vil du lukke Nattugle?', 'En nedlasting er ikke ferdig, og vil bli avbrutt.', { yes: 'Lukk', no: 'Avbryt' }))) { if (!tabsIn().length) open(pageUrl('start')); return; }
+  if (quitting || closing) return;
+  closing = net.downloads.active();
+  const go = !closing || await ask('Vil du lukke Nattugle?', 'En nedlasting er ikke ferdig, og vil bli avbrutt.', { yes: 'Lukk', no: 'Avbryt', sign: 'downloads', warn: true, first: true });
+  closing = false;
+  if (!go) { if (!tabsIn().length) open(pageUrl('start')); return; }
   quitting = true;
+  net.downloads.tidy();
   saveWindow();
   const last = sessionNow();
   win.hide();
@@ -761,7 +786,7 @@ async function updateFilters() {
 
 async function clearData() {
   const id = store.room, where = store.settings.rooms.length > 1 ? ` i arbeidsområdet ${roomNow().name}` : '';
-  if (await ask('Slett nettleserdata?', `Dette sletter historikk, informasjonskapsler og hurtiglager${where}. Du blir logget ut av alle nettsteder${where && ' der'}. Bokmerkene beholdes.`, { yes: 'Slett', no: 'Avbryt' })) { await net.room(id).clearAll(); say('Nettleserdataene er slettet.'); }
+  if (await ask('Slett nettleserdata?', `Dette sletter historikk, informasjonskapsler og hurtiglager${where}. Du blir logget ut av alle nettsteder${where && ' der'}. Bokmerkene beholdes.`, { yes: 'Slett', no: 'Avbryt', sign: 'trash', warn: true })) { await net.room(id).clearAll(); say('Nettleserdataene er slettet.'); }
 }
 
 async function savePage(t) {

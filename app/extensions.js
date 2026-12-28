@@ -107,7 +107,7 @@ function setup(ui) {
       },
       requestPermissions: (ext, p) => {
         const more = wants({ permissions: p.permissions, host_permissions: p.origins });
-        return !more.length || ui.ask(`Gi ${ext.name} flere tillatelser?`, `Utvidelsen vil også kunne:\n\n${more.map((x) => `• ${x}`).join('\n')}`, { yes: 'Tillat', no: 'Ikke tillat' });
+        return !more.length || ui.ask(`Gi ${ext.name} flere tillatelser?`, `Utvidelsen vil også kunne:\n\n${more.map((x) => `• ${x}`).join('\n')}`, { yes: 'Tillat', no: 'Ikke tillat', sign: 'extensions' });
       },
     });
     ses.registerPreloadScript({ id: 'nattugle-utvidelser', type: 'frame', filePath: path.join(__dirname, 'extension-preload.js') });
@@ -211,7 +211,7 @@ function setup(ui) {
       const { entry, write } = unpack(id, packed || await fetchFrom(crxUrl(id), room));
       ui.say('');
       const text = [entry.allowed.length ? `Den vil kunne:\n\n${entry.allowed.map((x) => `• ${x}`).join('\n')}` : 'Den ber ikke om noen spesielle tillatelser.', ...(entry.blocks ? ['Nattugle blokkerer reklame selv. Det denne utvidelsen skal blokkere, virker derfor trolig ikke her.'] : []), 'Installer bare utvidelser du stoler på.'].join('\n\n');
-      if (!(await ui.ask(`Installere ${entry.name}?`, text, { yes: 'Installer', no: 'Avbryt' }))) return 'nei';
+      if (!(await ui.ask(`Installere ${entry.name}?`, text, { yes: 'Installer', no: 'Avbryt', sign: 'extensions' }))) return 'nei';
       write();
       const x = { ...entry, on: true, pinned: true };
       list.push(x);
@@ -264,7 +264,7 @@ function setup(ui) {
     const { entry, write } = unpack(x.id, packed);
     if (!newer(entry.version, x.version)) return false;
     const more = entry.allowed.filter((a) => !x.allowed.includes(a));
-    if (more.length && !(await ui.ask(`Oppdatere ${x.name}?`, `Den nye versjonen vil også kunne:\n\n${more.map((a) => `• ${a}`).join('\n')}\n\nSvarer du nei, beholdes den gamle versjonen.`, { yes: 'Oppdater', no: 'Behold den gamle' }))) return false;
+    if (more.length && !(await ui.ask(`Oppdatere ${x.name}?`, `Den nye versjonen vil også kunne:\n\n${more.map((a) => `• ${a}`).join('\n')}\n\nSvarer du nei, beholdes den gamle versjonen.`, { yes: 'Oppdater', no: 'Behold den gamle', sign: 'extensions' }))) return false;
     write();
     unload(x.id);
     Object.assign(x, entry);
@@ -294,7 +294,7 @@ function setup(ui) {
   }
   async function askRemove(id) {
     const x = find(id);
-    if (!x || !(await ui.ask(`Fjerne ${x.name}?`, 'Utvidelsen og alt den har lagret i Nattugle, blir slettet.', { yes: 'Fjern', no: 'Avbryt' }))) return false;
+    if (!x || !(await ui.ask(`Fjerne ${x.name}?`, 'Utvidelsen og alt den har lagret i Nattugle, blir slettet.', { yes: 'Fjern', no: 'Avbryt', sign: 'extensions', warn: true }))) return false;
     await remove(id);
     return true;
   }

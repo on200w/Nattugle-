@@ -15,7 +15,7 @@ app.process().stderr.on('data', (d) => { if (/Kjernen|Error:/.test(d)) console.l
 const main = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => { setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } }); }), [f.toString(), arg]);
 const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c, true), code);
 await until(() => main((n) => !!n.state().tabs.length));
-await main((_, __, e) => { e.dialog.showMessageBox = async () => ({ response: 0 }); });
+await main((n) => { n.answer = () => true; });
 let bad = 0;
 const SITES = ['https://www.youtube.com/watch?v=Jhg45kqunuE', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.vg.no/', 'https://www.dagbladet.no/'];
 async function round(what) {
