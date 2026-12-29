@@ -67,11 +67,6 @@ nav b{font:700 22px Bricolage,sans-serif;margin-right:auto}
 figure{margin:0}
 figure img{border-radius:12px;box-shadow:0 24px 60px #0006}
 figcaption{margin-top:12px;font-size:15px;color:var(--dus)}
-.gul{background:var(--gul);color:var(--dyp)}
-.gul a{color:var(--dyp)}
-.gul :focus-visible{outline-color:var(--dyp)}
-.gul .knapp{background:var(--natt);color:var(--lys)}
-.gul .knapp:hover{background:var(--skog)}
 .last{display:grid;gap:12px;justify-items:start}
 .guide{width:min(720px,calc(100vw - 32px));max-height:min(860px,calc(100dvh - 32px));padding:0 clamp(20px,4vw,40px) clamp(24px,4vw,40px);border:1px solid #2f604c;border-radius:18px;background:var(--natt);color:var(--lys);overflow:auto;overscroll-behavior:contain}
 .guide::backdrop{background:#030b08cc}
@@ -112,7 +107,6 @@ html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
 .side>div{display:grid;gap:22px}
 .grenser{margin:32px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 64px}
 .grenser b{display:block;font-size:18px}
-#omrader img{box-shadow:0 20px 48px #0004}
 summary{cursor:pointer;width:max-content;max-width:100%;padding:12px 20px;border-radius:12px;font-weight:700;box-shadow:inset 0 0 0 1.5px #6f9583}
 summary:hover{background:var(--dyp)}
 details[open] summary{margin-bottom:22px}
@@ -221,16 +215,16 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <div><h3>Varsler og popup-vinduer</h3><p>Nettsteder får ikke sende varsler eller åpne egne vinduer med mindre du slår det på.</p></div>
     <div><h3>Farlige nedlastinger</h3><p>Du blir spurt før programfiler lastes ned, og advart tydeligere mot navn som <span style="white-space:nowrap">«faktura.pdf.exe»</span>.</p></div>
     <div><h3>Reklame inne i YouTube-videoer</h3><p>Hoppes over med utvidelsen SponsorBlock. Du installerer den med ett klikk på velkomstsiden.</p></div>
-    <div><h3>Faner du ikke bruker</h3><p>Legges i dvale etter 15 minutter, eller før hvis nettleseren bruker mye minne. En måne viser hvilke. De lastes på nytt når du åpner dem.</p></div>
+    <div><h3>Faner du ikke bruker</h3><p>Legges i dvale etter 15 minutter, og lastes på nytt når du åpner dem. Har maskinen 8&nbsp;GB minne eller mindre, slår minnesparing seg på av seg selv, så det skjer tidligere.</p></div>
   </div>
 </div></section>
 
-<section class="b gul" id="omrader"><div class="i to">
+<section class="b" id="omrader"><div class="i to">
   <div class="tekst">
     <h2>Hold jobb og privat fra hverandre</h2>
     <p>Et arbeidsområde har sine egne faner, innlogginger, bokmerker og historikk. Du kan være logget inn med jobbkontoen i ett og din egen i et annet.</p>
     <p>Skal ikke besøket huskes? Trykk Ctrl+Skift+N for inkognito, eller ⇧⌘N på Mac. Historikk, informasjonskapsler og innlogginger derfra slettes når du lukker det.</p>
-    <p>Bytt med prikkene nederst, og legg nettstedene du bruker mest som favoritter øverst.</p>
+    <p>Deler du maskin med noen, kan du låse et område med PIN eller passord. Låsen skjuler innholdet i Nattugle, men krypterer ikke dataene på disken.</p>
   </div>
   <figure><picture><source media="(max-width:600px)" srcset="bilder/arbeidsomrader-mobil.webp" width="860" height="1020"><img src="bilder/arbeidsomrader.webp" width="1380" height="1020" loading="lazy" alt="Nattugle med faner på venstre side og menyen for arbeidsområder åpen. Den viser Privat og Jobb."></picture></figure>
 </div></section>
@@ -238,10 +232,11 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 <section class="b vern" id="tilpass"><div class="i to snu">
   <div class="tekst">
     <h2>Du bestemmer hvordan den ser ut</h2>
+    <p>Gjør startsiden til din egen med snarveier, et notat, bakgrunn og en av 28 klokker.</p>
     <p>Velg blant ferdige farger eller lag dine egne. Legg fanene øverst eller på siden, flytt knappene i verktøylinjen og bytt hurtigtaster. Har du liten skjerm, kan fanene på siden skjule seg til du fører musen til kanten.</p>
     <p class="dus">Trykk <b>Ctrl + komma</b>, eller <b>⌘ + komma</b> på Mac, for å åpne innstillingene.</p>
   </div>
-  <figure><picture><source media="(max-width:600px)" srcset="bilder/innstillinger-mobil.webp" width="720" height="760"><img src="bilder/innstillinger.webp" width="1150" height="886" loading="lazy" alt="Innstillingene i Nattugle med lyst og mørkt tema og ferdige fargesett."></picture></figure>
+  <figure><picture><source media="(max-width:600px)" srcset="bilder/startside-mobil.webp" width="508" height="576"><img src="bilder/startside.webp" width="1120" height="772" loading="lazy" alt="Startsiden i Nattugle med klokke, søkefelt og snarveier. Ved siden av velger du mellom klokker som bladtavle, prikker, ring og tiden med ord."></picture></figure>
 </div></section>
 
 <section class="b" id="bytte"><div class="i to">
@@ -266,7 +261,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 
 <section class="b" id="last-ned"><div class="i">
   <h2>Last ned Nattugle</h2>
-  <p>Nyeste utgivelse er <span data-v>0.16.0</span>. Nattugle er gratis, og koden er åpen.</p>
+  <p>Nattugle er gratis, og koden er åpen.</p>
   <div class="filer">
     <div class="fil" id="last-ned-windows">
       <h3>Windows</h3>
@@ -276,7 +271,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
         <div>
           <h4>PC med 64-bit Windows</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
-          <p class="dus">Filen er på <span data-mb>119</span>&nbsp;MB.</p>
+          <p class="dus">Versjon <span data-v>0.16.0</span>, <span data-mb>119</span>&nbsp;MB</p>
           <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-windows" data-sjekk="sjekk" aria-label="Slik sjekker du filen for Windows">Slik sjekker du</button></div><code data-sha>6400923ef7b0d53877d20069e584e676347cec9506cac0e50756796bc12a55a8</code></div>
         </div>
       </div>
@@ -290,13 +285,13 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
         <div>
           <h4>Mac med M1 eller nyere</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Last ned for M1</a>
-          <p class="dus">Filen er på <span data-mb-arm64>114</span>&nbsp;MB.</p>
+          <p class="dus">Versjon <span data-v-arm64>0.16.0</span>, <span data-mb-arm64>114</span>&nbsp;MB</p>
           <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for M1">Slik sjekker du</button></div><code data-sha-arm64>bce7e491917129a293887ca08391b144c1989b60fbea71d2a6d4a773092f4e8a</code></div>
         </div>
         <div>
           <h4>Eldre Mac med Intel</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-x64.dmg">Last ned for Intel</a>
-          <p class="dus">Filen er på <span data-mb-x64>120</span>&nbsp;MB.</p>
+          <p class="dus">Versjon <span data-v-x64>0.16.0</span>, <span data-mb-x64>120</span>&nbsp;MB</p>
           <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for Intel">Slik sjekker du</button></div><code data-sha-x64>549c3bee5de1c92442e4c2b86c715cc11631da3c61186001c0ee29e3a3bf42e3</code></div>
         </div>
       </div>
@@ -465,11 +460,15 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     try { await navigator.clipboard.writeText(tekst()); svar('Kopiert. Lim den inn i en melding til den som tipset deg.'); } catch { svar('Nettleseren lot oss ikke kopiere. Merk teksten i feltet og kopier den selv.'); }
   };
   // Nedlastingen peker alltid på nyeste utgivelse, så tallene hentes derfra. Uten svar står tallene fra da siden ble laget.
-  fetch('https://api.github.com/repos/on200w/Nattugle-/releases/latest').then((r) => (r.ok ? r.json() : null)).then((u) => {
+  // Mac kan ligge etter Windows, og da følger de forrige Mac-filene med videre. En fil har derfor versjonen til den eldste utgivelsen med samme sum.
+  const hent = (del) => fetch('https://api.github.com/repos/on200w/Nattugle-/releases' + del).then((r) => (r.ok ? r.json() : Promise.reject()));
+  Promise.all([hent('/latest'), hent('?per_page=30')]).then(([nyeste, utgivelser]) => {
+    const tall = (u) => u.tag_name.replace(/^v/, '');
     for (const [navn, slutt] of [['installer.exe', ''], ['Mac-arm64.dmg', '-arm64'], ['Mac-x64.dmg', '-x64']]) {
-      const f = u?.assets.find((a) => a.name === `Nattugle-Chromium-${navn}`), sha = /^sha256:([0-9a-f]{64})$/.exec(f?.digest)?.[1];
+      const fil = (u) => u.assets.find((a) => a.name === `Nattugle-Chromium-${navn}`), f = fil(nyeste), sha = /^sha256:([0-9a-f]{64})$/.exec(f?.digest)?.[1];
       if (!sha) continue;
-      alle(`sha${slutt}`, sha); alle('v', u.tag_name.replace(/^v/, '')); alle(`mb${slutt}`, Math.round(f.size / 1e6));
+      const fra = utgivelser.filter((u) => fil(u)?.digest === f.digest).sort((a, b) => a.published_at.localeCompare(b.published_at))[0] || nyeste;
+      alle(`sha${slutt}`, sha); alle(`v${slutt}`, tall(fra)); alle(`mb${slutt}`, Math.round(f.size / 1e6));
     }
   }).catch(() => {});
 }
