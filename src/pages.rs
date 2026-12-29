@@ -39,7 +39,8 @@ struct News {
     /// Bare en ny motor. Legges til av tools/motor.mjs.
     #[serde(default)]
     engine: bool,
-    points: Vec<(String, String)>,
+    /// Overskrift, tekst og navnet på et bilde i app/nytt, når nyheten endrer utseendet. Bildene lages av tools/nytt-bilder.mjs.
+    points: Vec<Vec<String>>,
 }
 
 fn news() -> Vec<News> {
@@ -176,13 +177,25 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             &[&data(serde_json::json!({"marks": st.marks().collect::<Vec<_>>()})), include_str!("bookmarks.js")].concat(),
         ),
         "nytt" => {
-            // `fra` er versjonen brukeren hadde. Uten den vises alt.
+            // `fra` er versjonen brukeren hadde. Uten den er siden åpnet fra menyen, og viser den nyeste versjonen,
+            // eller de nyeste til og med den første som er mer enn en ny motor.
             let from = query.strip_prefix("fra=").map(version);
-            let new: String = news()
+            let all = news();
+            let latest = all.iter().position(|n| !n.engine).map_or(all.len(), |i| i + 1);
+            let new: String = all
                 .iter()
-                .filter(|n| from.is_none_or(|f| version(&n.v) > f))
-                .map(|n| {
-                    let points: String = n.points.iter().map(|(title, text)| format!("<li><b>{}</b><span>{}</span></li>", esc(title), esc(&own(text)))).collect();
+                .enumerate()
+                .filter(|(i, n)| from.map_or(*i < latest, |f| version(&n.v) > f))
+                .map(|(_, n)| {
+                    let points: String = n
+                        .points
+                        .iter()
+                        .map(|p| {
+                            let part = |i: usize| p.get(i).map_or("", |x| x.as_str());
+                            let image = if part(2).is_empty() { String::new() } else { format!("<img src=\"nattugle://app/nytt/{}\" alt=\"\">", esc(part(2))) };
+                            format!("<li><b>{}</b><span>{}</span>{image}</li>", esc(part(0)), esc(&own(part(1))))
+                        })
+                        .collect();
                     format!("<section><h2>Versjon {}</h2><ul>{points}</ul></section>", esc(&n.v))
                 })
                 .collect();

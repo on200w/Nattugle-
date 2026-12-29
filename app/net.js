@@ -252,6 +252,10 @@ function setup(ui) {
       if (logo) {
         try { return new Response(fs.readFileSync(path.join(__dirname, 'logoer', `${logo}.png`)), { headers: { 'Content-Type': 'image/png' } }); } catch { return new Response('', { status: 404 }); }
       }
+      const image = /^nattugle:\/\/app\/nytt\/([a-z-]+)$/.exec(req.url)?.[1];
+      if (image) {
+        try { return new Response(fs.readFileSync(path.join(__dirname, 'nytt', `${image}.webp`)), { headers: { 'Content-Type': 'image/webp' } }); } catch { return new Response('', { status: 404 }); }
+      }
       const html = op('page', { url: req.url, dark: ui.dark() });
       return new Response(html ?? '', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP } });
     });

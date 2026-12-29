@@ -193,3 +193,4 @@ option::checkmark{content:"";width:5px;height:10px;margin:-3px 3px 0 5px;border:
 .nytt li{padding:12px 16px;margin:0 0 8px;border-radius:12px;background:var(--field)}
 .nytt li b{display:block;margin:0 0 2px}
 .nytt li span{color:var(--dim)}
+.nytt li img{display:block;width:100%;height:auto;margin:10px 0 4px;border-radius:8px}
