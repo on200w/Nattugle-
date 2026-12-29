@@ -1,0 +1,19 @@
+# Midlertidig: kjører app-prøven mange ganger på Windows for å finne en heng som kom én gang i «Gi ut» 52542834607.
+name: Leter etter heng
+on: { push: { branches: [maaling-heng] } }
+permissions: { contents: read }
+jobs:
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/klargjor
+      - run: |
+          ok=0; feil=0
+          for i in 1 2 3 4 5 6; do
+            if timeout 280 node tests/app.mjs > "logg$i.txt" 2>&1; then ok=$((ok+1)); else feil=$((feil+1)); echo "--- runde $i"; grep -v "^ok" "logg$i.txt" | tail -25; echo "siste ok: $(grep "^ok" "logg$i.txt" | tail -1)"; fi
+          done
+          echo "RESULTAT bestått $ok, feil $feil"; [ $feil = 0 ]
