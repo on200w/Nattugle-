@@ -50,7 +50,8 @@ nav a.last-ned{background:var(--gul);color:var(--dyp);font-weight:700;margin:0 6
 nav a.last-ned:hover{background:#ffd868}
 .hopp{position:absolute;left:-999px;z-index:2;padding:10px 18px;background:var(--gul);color:var(--dyp);font-weight:700}
 .hopp:focus{left:12px;top:12px}
-nav b{font:700 22px Bricolage,sans-serif;margin-right:auto}
+nav b{font:700 22px Bricolage,sans-serif;margin-right:auto;white-space:nowrap}
+.beta{margin-left:9px;padding:2px 8px 3px;border-radius:7px;box-shadow:inset 0 0 0 1.5px var(--gul);color:var(--gul);font:600 13px/1.4 "Segoe UI",system-ui,sans-serif;vertical-align:3px}
 .helt{position:relative;flex:1;display:flex;align-items:center;padding:24px max(5vw,20px) 110px}
 .helt .i{width:100%}
 .helt .tekst{max-width:560px;display:grid;gap:22px;justify-items:start}
@@ -155,7 +156,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
  nav a{padding:8px 9px;white-space:nowrap}nav b{font-size:20px}
 }
 @media(max-width:600px){.stor{display:none}.fil .maskiner{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:430px){nav{gap:0;padding-left:12px}nav a{font-size:15px;padding:9px 7px}nav b{font-size:19px}}
+@media(max-width:430px){nav{gap:0;padding-left:12px}nav a{font-size:15px;padding:9px 7px}nav b{font-size:19px}nav a[href="#problemer"]{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -184,7 +185,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
       <g fill="#ffc93c"><path d="M88 244q8-9 16 0v20q-8 9-16 0ZM106 246q8-9 16 0v20q-8 9-16 0ZM136 246q8-9 16 0v20q-8 9-16 0ZM154 244q8-9 16 0v20q-8 9-16 0Z"/></g>
     </g>
   </svg>
-  <nav aria-label="Hovedmeny"><b>Nattugle</b><a href="#vern">Vern</a><a href="#omrader">Arbeidsområder</a><a href="#tilpass">Tilpasning</a><a href="#bytte">Bytte</a><a class="mobil last-ned" href="#last-ned">Last ned</a><a class="mobil" href="#problemer">Tilbakemelding</a><a href="https://github.com/on200w/Nattugle-">Kildekode</a></nav>
+  <nav aria-label="Hovedmeny"><b>Nattugle<span class="beta">Beta</span></b><a href="#vern">Vern</a><a href="#omrader">Arbeidsområder</a><a href="#tilpass">Tilpasning</a><a href="#bytte">Bytte</a><a class="mobil last-ned" href="#last-ned">Last ned</a><a class="mobil" href="#problemer">Tilbakemelding</a><a href="https://github.com/on200w/Nattugle-">Kildekode</a></nav>
   <div class="helt"><div class="i"><div class="tekst">
     <h1>Nettleseren som holder øye med annonser, sporing og svindel</h1>
     <p>Nattugle er en lett nettleser for Windows og Mac, bygget på Chromium. Vernet er innebygd, og nesten alt er på fra første start.</p>
@@ -192,7 +193,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
       <a class="knapp" href="#last-ned-windows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.5v10.5H1zM12.5 1H23v10.5H12.5zM1 12.5h10.5V23H1zM12.5 12.5H23V23H12.5z"/></svg>Last ned for Windows</a>
       <a class="knapp" data-mac href="#last-ned-mac"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Last ned for Mac</a>
     </div>
-    <small>Gratis og med åpen kildekode. Dette er en tidlig versjon, <span data-v>0.17.1</span>.</small>
+    <small>Gratis og med åpen kildekode. Dette er en betaversjon, <span data-v>0.17.1</span>.</small>
   </div></div></div>
 </header>
 <main id="innhold">
@@ -266,7 +267,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <div class="fil" id="last-ned-windows">
       <h3>Windows</h3>
       <p>Windows&nbsp;10 eller&nbsp;11. Nattugle installeres bare for deg, så du trenger ikke administratortilgang.</p>
-      <p class="varsel"><b>Dette er en tidlig versjon.</b> Noe kan svikte, så <a href="#problemer">meld fra</a> hvis du finner noe som ikke virker. Feil blir rettet i nye versjoner, som kommer av seg selv.</p>
+      <p class="varsel"><b>Dette er en betaversjon.</b> Noe kan svikte, så <a href="#problemer">meld fra</a> hvis du finner noe som ikke virker. Feil blir rettet i nye versjoner, som kommer av seg selv.</p>
       <div class="maskiner">
         <div>
           <h4>PC med 64-bit Windows</h4>
