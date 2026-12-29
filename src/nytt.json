@@ -1,4 +1,8 @@
 [
+  {"v": "0.17.0", "points": [
+    ["Nedlastinger fortsetter der de slapp", "Store filer fortsetter etter at Nattugle har vært lukket, og når nettet har vært borte. Er lenken utløpt, laster du bare ned filen på nytt fra nettstedet, så brukes det som alt er hentet."],
+    ["Mer kontroll", "Nattugle spør før et nettsted laster ned mange filer på en gang, og viser hvilken side som fyller skjermen i fullskjerm. Utvidelser får bare det de har bedt om."]
+  ]},
   {"v": "0.16.1", "points": [
     ["Ryddigere meny", "Hovedmenyen er halvparten så lang. Søk, utskrift og zoom ligger under Denne siden, og oppdatering, minne, nyheter og tilbakemelding under Om og hjelp. Ingenting er borte, og hurtigtastene er de samme.", "ryddig-meny"]
   ]},

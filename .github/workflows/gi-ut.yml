@@ -31,6 +31,8 @@ jobs:
         timeout-minutes: 6
       - run: node tests/laas.mjs
         timeout-minutes: 6
+      - run: node tests/sikkerhet.mjs
+        timeout-minutes: 5
       # Utvidelser kan slutte å svare på Mac-ene hos GitHub. Mac-utgaven er merket som ustabil, så det stopper den ikke.
       # Feil med passord, eller i det utvidelser har lov til, stopper den.
       - run: node tests/passord-og-utvidelser.mjs
@@ -86,6 +88,8 @@ jobs:
       - run: node tests/sikkerhet.mjs
         timeout-minutes: 4
       - run: node tests/nedlasting.mjs
+        timeout-minutes: 5
+      - run: node tests/nedlasting-omstart.mjs
         timeout-minutes: 5
       - run: node tests/passord-og-utvidelser.mjs
         timeout-minutes: 5
