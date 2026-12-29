@@ -30,9 +30,10 @@ jobs:
       - run: node tests/bokser.mjs
         timeout-minutes: 6
       # Utvidelser kan slutte å svare på Mac-ene hos GitHub. Mac-utgaven er merket som ustabil, så det stopper den ikke.
+      # Feil med passord, eller i det utvidelser har lov til, stopper den.
       - run: node tests/passord-og-utvidelser.mjs
         timeout-minutes: 6
-        continue-on-error: true
+        env: { UTVIDELSER_KAN_SVIKTE: 1 }
       - run: npm run dist:mac
         timeout-minutes: 12
       - run: node tests/mac-installert.mjs
