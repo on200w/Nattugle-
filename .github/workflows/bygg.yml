@@ -28,6 +28,7 @@ jobs:
         env: { SHOTS: bilder }
       - run: node tests/passord-og-utvidelser.mjs
         env: { SHOTS: bilder }
+      - run: node tests/utvidelser-samtidig.mjs
       - run: npm run dist
       - run: node tests/installert.mjs
         env: { SHOTS: bilder }
@@ -55,6 +56,7 @@ jobs:
       - run: node tests/app.mjs
       - run: node tests/bokser.mjs
       - run: node tests/passord-og-utvidelser.mjs
+      - run: node tests/utvidelser-samtidig.mjs
       - run: node tests/lukke.mjs && node tests/krasj.mjs
       - run: npm run dist:mac ${{ matrix.bygg }}
       - run: node tests/mac-installert.mjs

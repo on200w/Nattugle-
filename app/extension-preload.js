@@ -7,11 +7,32 @@ if (process.type === 'service-worker' || location.protocol === 'chrome-extension
   contextBridge.executeInMainWorld({
     func: (send) => {
       if (!globalThis.chrome?.runtime?.id) return;
-      // Mange utvidelser tegner ikonet sitt mens bakgrunnsdelen starter. Uten et skjermkort som svarer, stopper den der og
-      // kommer aldri i gang. Bildet skal uansett leses tilbake med en gang, så det tegnes av prosessoren.
-      if (globalThis.ServiceWorkerGlobalScope && globalThis.OffscreenCanvas) {
-        const { getContext } = OffscreenCanvas.prototype;
-        OffscreenCanvas.prototype.getContext = function (type, options) { return getContext.call(this, type, type === '2d' ? { ...options, willReadFrequently: true } : options); };
+      // Mens skriptet til bakgrunnsdelen kjører for første gang, holder motoren en lås som hovedtråden kan stå og vente på.
+      // Den første tegningen på et lerret venter på hovedtråden, så da stopper begge for godt. Derfor huskes tegningene
+      // imens, og gjøres i samme rekkefølge rett etterpå. Kontekstens egenskaper settes også med en gang, så de kan leses.
+      let drawn = Promise.resolve();
+      if (globalThis.ServiceWorkerGlobalScope && globalThis.OffscreenCanvasRenderingContext2D) {
+        const wait = [], fresh = new Set(), undo = [];
+        const swap = (o, name, make) => { const d = Object.getOwnPropertyDescriptor(o, name); if (!d?.configurable) return; undo.push(() => Object.defineProperty(o, name, d)); Object.defineProperty(o, name, { ...d, ...make(d) }); };
+        const later = (ctx, f) => { fresh.add(ctx); wait.push(f); };
+        const flush = () => {
+          while (undo.length) undo.pop()();
+          for (const c of fresh) c.reset(); // egenskapene er alt satt, og skal følge tegningene på nytt
+          for (const f of wait.splice(0)) try { f(); } catch {}
+          fresh.clear();
+        };
+        drawn = new Promise((r) => setTimeout(() => { flush(); r(); }));
+        const P = OffscreenCanvasRenderingContext2D.prototype, C = OffscreenCanvas.prototype;
+        const now = new Set(['constructor', 'canvas', 'measureText', 'createImageData', 'createLinearGradient', 'createRadialGradient', 'createConicGradient', 'createPattern', 'getContextAttributes', 'isContextLost', 'getLineDash', 'getTransform', 'isPointInPath', 'isPointInStroke']);
+        for (const name of Object.getOwnPropertyNames(P)) if (!now.has(name)) swap(P, name, (d) => {
+          if (d.set) return { set(v) { d.set.call(this, v); later(this, () => d.set.call(this, v)); } };
+          if (name === 'getImageData') return { value(x, y, w, h, o) { const to = new ImageData(Math.abs(w), Math.abs(h), o); later(this, () => to.data.set(d.value.call(this, x, y, w, h, o).data)); return to; } };
+          return typeof d.value === 'function' ? { value(...a) { later(this, () => d.value.apply(this, a)); } } : {};
+        });
+        for (const name of ['width', 'height']) swap(C, name, (d) => ({ set(v) { d.set.call(this, v); wait.push(() => d.set.call(this, v)); } }));
+        swap(C, 'convertToBlob', (d) => ({ value(...a) { return drawn.then(() => d.value.apply(this, a)); } }));
+        swap(C, 'transferToImageBitmap', (d) => ({ value() { flush(); return d.value.call(this); } })); // må ha bildet nå
+        swap(globalThis, 'createImageBitmap', (d) => ({ value(...a) { return drawn.then(() => d.value.apply(globalThis, a)); } }));
       }
       const event = () => ({ addListener() {}, removeListener() {}, hasListener: () => false, hasListeners: () => false });
       const answer = (value) => (...a) => { const f = a.at(-1); if (typeof f === 'function') return void queueMicrotask(() => f(value)); return Promise.resolve(value); };
@@ -24,6 +45,7 @@ if (process.type === 'service-worker' || location.protocol === 'chrome-extension
         const draw = async (d) => { const c = new OffscreenCanvas(d.width, d.height); c.getContext('2d').putImageData(d, 0, 0); return `data:image/png;base64,${btoa(String.fromCharCode(...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())))}`; };
         a.setIcon = (details, done) => {
           const p = (async () => {
+            await drawn;
             const { tabId, path, imageData } = details, sizes = imageData && Object.entries(imageData instanceof ImageData ? { [imageData.width]: imageData } : imageData);
             await send(chrome.runtime.id, 'browserAction.setIcon', { tabId, ...(sizes ? { imageData: Object.fromEntries(await Promise.all(sizes.map(async ([k, v]) => [k, await draw(v)]))) } : { path }) });
           })().catch(() => {});
