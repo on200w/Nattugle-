@@ -1,8 +1,6 @@
 'use strict';
 // Holder minnebruken nede på svake maskiner, og når PC-en er i ferd med å gå tom for minne.
-const fs = require('node:fs');
 const os = require('node:os');
-const path = require('node:path');
 
 const MB = 1024 * 1024;
 /** Maskiner med 8 GB eller mindre. Windows oppgir litt under det som står på esken, og noen maskiner litt over. */
@@ -15,11 +13,6 @@ function machine() {
 }
 
 const on = (saver, total) => saver === 'on' || (saver !== 'off' && total <= WEAK);
-
-/** Valget slik det sto på disken. Motoren må vite det før innstillingene ellers er lest. */
-function saved(dir) {
-  try { return JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8').replace(/^\uFEFF/, '')).saver; } catch { return 'auto'; }
-}
 
 /**
  * Hvor lenge en fane får ligge ubrukt (minutter), hvor mye Nattugle får bruke (MB), og om maskinen nå har lite ledig.
@@ -36,4 +29,4 @@ function limits({ saver, sleep_minutes: minutes, memory_limit: limit }, { total,
   };
 }
 
-module.exports = { machine, on, saved, limits };
+module.exports = { machine, on, limits };
