@@ -183,7 +183,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                         .iter()
                         .map(|p| {
                             let part = |i: usize| p.get(i).map_or("", |x| x.as_str());
-                            let image = if part(2).is_empty() { String::new() } else { format!("<img src=\"nattugle://app/nytt/{}\" alt=\"\" loading=lazy>", esc(part(2))) };
+                            let image = if part(2).is_empty() { String::new() } else { format!("<img src=\"nattugle://app/nytt/{}?__BILDE__\" alt=\"\" loading=lazy>", esc(part(2))) };
                             format!("<li><b>{}</b><span>{}</span>{image}</li>", esc(part(0)), esc(&own(part(1))))
                         })
                         .collect();

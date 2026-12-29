@@ -4,14 +4,14 @@ description: Henter verktøy og pakker, og bygger filtermotoren
 runs:
   using: composite
   steps:
-    - uses: actions/cache@v4
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: |
           ~/.cargo/registry
           target
         key: rust-${{ hashFiles('Cargo.lock') }}
         restore-keys: rust-
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
       with: { node-version: 24, cache: npm }
     - run: rustup target add wasm32-unknown-unknown && npm ci && npm ci --prefix app && npm run core
       shell: bash

@@ -6,7 +6,8 @@ function status(x) {
   if (x.state !== 'progressing') return `${states[x.state] || x.state}${x.state === 'completed' ? ', ' + mb(x.got) : ''}`;
   if (x.waiting) return 'Venter på svar';
   const size = x.total ? `${mb(x.got)} av ${mb(x.total)}` : mb(x.got);
-  if (x.stuck) return `Mistet forbindelsen · ${size}`;
+  if (x.problem === 'lenke') return `Lenken er utløpt. Last ned filen på nytt fra nettstedet, så fortsetter den her · ${size}`;
+  if (x.problem) return `Mistet forbindelsen, prøver igjen · ${size}`;
   if (x.paused) return `På pause · ${size}`;
   return [size, x.speed && `${mb(x.speed)}/s`, x.speed && x.total && left((x.total - x.got) / x.speed), x.parts > 1 && `${x.parts} deler`].filter(Boolean).join(' · ');
 }

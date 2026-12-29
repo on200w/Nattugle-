@@ -11,6 +11,8 @@ const { Download } = require('./split');
 const KINDS = { subFrame: 'subdocument', stylesheet: 'stylesheet', script: 'script', image: 'image', font: 'font', object: 'object', xhr: 'xmlhttprequest', ping: 'ping', cspReport: 'csp_report', media: 'media', webSocket: 'websocket' };
 const URLS = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
 const STORE = 'https://chromewebstore.google.com';
+const OWN_IMAGE = /^nattugle:\/\/app\/(nytt\/[a-z-]+|logo\/[a-p]{32}|background)$/;
+const imageKey = crypto.randomUUID();
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
 /** `ui`: { tabOf(webContentsId), tabs(room), ask(title, text, opts), shut(room), changed(), downloads(), started(x), settingsChanged(), dark() } */
@@ -36,11 +38,77 @@ function setup(ui) {
   // Vis navnet uten tegn som kan snu leseretningen, og uten tegn Windows ikke tillater.
   const clean = (n) => n.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[<>:"/\\|?*]/g, '_').replace(/[. ]+$/, '') || 'nedlasting';
 
+  // Store nedlastinger fortsetter etter at Nattugle har vært lukket. Fra inkognito huskes ingenting, og heller ikke når alt skal slettes ved lukking.
+  const FILE = 'nedlastinger.json', wanted = () => store.settings.split_downloads;
+  const keeps = (x) => !x.waiting && !x.secret && !store.settings.clear_on_exit;
+  const entry = (x, d) => d && { room: x.room, name: x.name, from: x.from, file: x.file, ...d };
+  let saver = null, saving = Promise.resolve(), closing = false, last = '';
+  const write = (all) => {
+    const text = JSON.stringify(all), f = store.file(FILE);
+    if (text === last || (text === '[]' && !fs.existsSync(f))) return;
+    try { fs.writeFileSync(f + '.tmp', text, { flush: true }); fs.renameSync(f + '.tmp', f); last = text; } catch (e) { console.error(e); }
+  };
+  /** Hvert tiende sekund mens noe hentes, og når noe endres, så en krasj koster lite. */
+  const save = () => {
+    saving = saving.then(async () => {
+      if (closing) return;
+      const all = (await Promise.all(list.filter((x) => x.item && keeps(x)).map(async (x) => entry(x, await x.item.saved())))).filter(Boolean);
+      if (closing) return;
+      write(all);
+      if (all.length && !saver) saver = setInterval(save, 10000);
+      if (!all.length) { clearInterval(saver); saver = null; }
+    }).catch(console.error);
+  };
+  const watch = (x) => { x.item.on('updated', () => ui.downloads()); x.item.on('save', save); if (x.item.own) save(); };
+  /** Nedlastingen er slutt. */
+  const settle = (x, state) => {
+    Object.assign(x, { state, got: x.item.getReceivedBytes(), item: null });
+    // Merker filen som hentet fra nettet, så systemet er forsiktig når den åpnes.
+    if (state === 'completed' && process.platform === 'win32') fs.writeFile(`${x.file}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${isWeb(x.url) && !x.secret ? x.url.replace(/[\r\n]/g, '') : 'about:internet'}\r\n`, () => {});
+    if (state === 'completed' && MAC) quarantine(x.file);
+    save();
+    ui.downloads();
+  };
+
   const downloads = {
-    list: (room) => list.filter((x) => x.room === room).map((x) => (x.item ? { id: x.id, name: x.name, from: x.from, state: 'progressing', waiting: x.waiting, paused: x.item.isPaused(), stuck: x.item.isStuck, speed: x.item.speed, parts: x.item.count, got: x.item.getReceivedBytes(), total: x.item.getTotalBytes() } : { id: x.id, name: x.name, from: x.from, state: x.state, got: x.got })),
+    list: (room) => list.filter((x) => x.room === room).map((x) => (x.item ? { id: x.id, name: x.name, from: x.from, state: 'progressing', waiting: x.waiting, paused: x.item.isPaused(), problem: x.item.problem, speed: x.item.speed, parts: x.item.count, got: x.item.getReceivedBytes(), total: x.item.getTotalBytes() } : { id: x.id, name: x.name, from: x.from, state: x.state, got: x.got })),
     active: (room) => list.filter((x) => x.item && (room === undefined || x.room === room)).length,
-    /** Fjerner halve filer, og filer som fortsatt venter på svar, når Nattugle lukkes. */
-    tidy() { for (const x of list) x.item?.tidy(); for (const x of list) if (x.item && x.hold) try { x.item.cancel(); fs.rmSync(x.hold, { force: true }); } catch {} },
+    /** Så mange går tapt hvis Nattugle lukkes nå. */
+    lost: () => list.filter((x) => x.item && !(keeps(x) && x.item.lasting)).length,
+    /** Når Nattugle lukkes: det som kan fortsette neste gang, huskes. Resten slettes. */
+    async close() {
+      closing = true;
+      clearInterval(saver);
+      await saving;
+      const kept = await Promise.all(list.filter((x) => x.item).map(async (x) => entry(x, await x.item.park(keeps(x)))));
+      for (const x of list) if (x.hold) try { fs.rmSync(x.hold, { force: true }); } catch {}
+      write(kept.filter(Boolean));
+    },
+    /** Fortsetter nedlastingene fra forrige gang. Gir antallet i arbeidsområder som ikke er låst. */
+    async restore() {
+      let old = [];
+      try { old = JSON.parse(fs.readFileSync(store.file(FILE), 'utf8')); } catch {}
+      if (!Array.isArray(old)) return 0;
+      let n = 0;
+      for (const o of old.reverse()) {
+        try {
+          if (!path.isAbsolute(o.temp) || !o.temp.endsWith('.nattugle') || !isWeb(o.url)) continue;
+          if (!store.settings.rooms.some((r) => r.id === o.room)) { fs.rmSync(o.temp, { force: true }); continue; }
+          if (!fs.existsSync(o.temp) || !o.left.length || !o.left.every(([a, b]) => a >= 0 && a < b && b <= o.total)) continue;
+          const ses = room(o.room).session, headers = { ...o.headers, 'User-Agent': ui.ownName(o.url) || ses.getUserAgent() };
+          if (store.settings.gpc) Object.assign(headers, { 'Sec-GPC': '1', DNT: '1' });
+          if (o.cookie) { const c = (await ses.cookies.get({ url: o.url })).map((k) => `${k.name}=${k.value}`).join('; '); if (c) headers.Cookie = c; }
+          const x = { id: nextId++, room: o.room, item: null, name: o.name, from: o.from, file: fs.existsSync(o.file) ? free(path.dirname(o.file), path.basename(o.file)) : o.file, hold: '', url: o.url };
+          x.item = new Download(null, x.file, { sent: headers, wanted, saved: { url: o.url, total: o.total, etag: o.etag, modified: o.modified, temp: o.temp, left: o.left, paused: o.paused } });
+          list.unshift(x);
+          x.item.once('done', (state) => settle(x, state));
+          watch(x);
+          if (!o.paused && !ui.shut(o.room)) n++;
+        } catch (e) { console.error(e); }
+      }
+      ui.downloads();
+      return n;
+    },
     act(room, id, what) {
       const x = list.find((y) => y.id === id && y.room === room);
       if (!x) return;
@@ -120,11 +188,12 @@ function setup(ui) {
     ses.webRequest.onSendHeaders(URLS, (d) => {
       if (!['mainFrame', 'subFrame', 'other'].includes(d.resourceType)) return;
       sent.delete(d.url);
-      sent.set(d.url, d.method === 'GET' && Object.fromEntries(Object.entries(d.requestHeaders).filter(([k]) => SAME.includes(k.toLowerCase()))));
+      sent.set(d.url, d.method === 'GET' && { headers: Object.fromEntries(Object.entries(d.requestHeaders).filter(([k]) => SAME.includes(k.toLowerCase()))) });
       if (sent.size > 20) sent.delete(sent.keys().next().value);
     });
     ses.webRequest.onHeadersReceived(URLS, (d, done) => {
-      const h = d.responseHeaders;
+      const h = d.responseHeaders, asked = sent.get(d.url);
+      if (asked && h) asked.ranges = Object.entries(h).some(([k, v]) => k.toLowerCase() === 'accept-ranges' && /bytes/i.test(v));
       if (!h || !Object.keys(h).some((k) => k.toLowerCase() === 'set-cookie') || !foreign(d)) return done({});
       drop(h, 'set-cookie');
       done({ responseHeaders: h });
@@ -132,7 +201,7 @@ function setup(ui) {
 
     // ---- tillatelser ----
 
-    const FREE = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'keyboardLock', 'speaker-selection']);
+    const FREE = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'speaker-selection']);
     const NAMES = { media: 'kameraet eller mikrofonen', geolocation: 'posisjonen din', 'clipboard-read': 'det du har kopiert', midi: 'musikkutstyr (MIDI)', midiSysex: 'musikkutstyr (MIDI)', notifications: 'varsler' };
     const answers = new Map(); // til Nattugle lukkes
     const media = (d) => { const t = d?.mediaTypes || []; return t.length === 1 ? (t[0] === 'video' ? 'kameraet' : 'mikrofonen') : t.length ? 'kameraet og mikrofonen' : NAMES.media; };
@@ -163,46 +232,66 @@ function setup(ui) {
 
     ses.on('will-download', async (e, native, wc) => {
       if (ui.shut(room)) return e.preventDefault(); // en side som ikke vises, skal ikke hente filer
+      // Én handling fra brukeren gir tre filer uten videre. Vil siden hente flere, blir brukeren spurt én gang.
+      const tab = wc && !wc.isDestroyed() ? ui.tabOf(wc.id) : null;
+      if (tab && tab.burst?.since !== tab.touched) tab.burst = { since: tab.touched, count: 0, answer: null, no: false };
+      const burst = tab?.burst, many = !!burst && ++burst.count > 3;
+      if (many && (burst.no || burst.count > 50)) return e.preventDefault();
       const raw = native.getFilename(), name = clean(raw), url = native.getURL();
       const from = hostOf(url) || hostOf(wc && !wc.isDestroyed() ? wc.getURL() : '');
-      const x = { id: nextId++, room, item: null, name, from, file: free(app.getPath('downloads'), name), hold: '' };
+      const x = { id: nextId++, room, item: null, name, from, file: free(app.getPath('downloads'), name), hold: '', url, secret: room === store.SECRET };
       const scam = op('is_scam', { url }) || (wc && !wc.isDestroyed() && op('is_scam', { url: wc.getURL() })), risk = op('file_risk', { name: raw });
-      const wary = scam || (risk !== 'none' && store.settings.check_downloads);
+      const risky = scam || (risk !== 'none' && store.settings.check_downloads), wary = risky || many;
       // En liten fil rekker å bli ferdig før brukeren har svart. Til da har den et navn Windows ikke kjører.
       const hold = wary ? `${x.file}.venter` : x.file, answered = Promise.withResolvers();
       if (!wary) answered.resolve(true);
       if (wary) x.hold = hold;
       native.setSavePath(hold);
-      const known = sent.get(url), item = x.item = new Download(native, hold, { sent: () => known, wanted: () => store.settings.split_downloads });
+      const known = sent.get(url), item = x.item = new Download(native, hold, { sent: known?.headers, ranges: known?.ranges, wanted });
       x.waiting = !!wary;
       list.unshift(x);
       const tell = () => ui.downloads();
-      item.on('updated', tell);
+      watch(x);
       item.once('done', async (state) => {
-        const got = item.getReceivedBytes(), still = { isPaused: () => true, tidy() {}, count: 0, speed: 0, getReceivedBytes: () => got, getTotalBytes: () => got, cancel() {} };
+        const got = item.getReceivedBytes(), still = { isPaused: () => true, park: async () => null, saved: async () => null, count: 0, speed: 0, getReceivedBytes: () => got, getTotalBytes: () => got, cancel() {} };
         if (wary) {
           x.item = still;
           if (!(await answered.promise)) state = 'cancelled';
           try { if (state === 'completed') fs.renameSync(hold, x.file); else fs.rmSync(hold, { force: true }); } catch { state = 'interrupted'; }
         }
-        Object.assign(x, { state, got, item: null });
-        // Merker filen som hentet fra nettet, så systemet er forsiktig når den åpnes.
-        if (state === 'completed' && process.platform === 'win32') fs.writeFile(`${x.file}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${isWeb(url) && room !== store.SECRET ? url.replace(/[\r\n]/g, '') : 'about:internet'}\r\n`, () => {});
-        if (state === 'completed' && MAC) quarantine(x.file);
-        tell();
+        settle(x, state);
       });
       if (wary) {
         item.pause();
         const why = scam ? 'Siden den kommer fra, står på en liste over svindel og skadelig programvare.'
           : risk === 'disguised' ? 'Navnet får filen til å se ut som noe annet enn et program. Det er et vanlig triks for å lure folk.'
             : `Dette er en programfil. Den kan gjøre endringer på ${PC} når du åpner den. Last den bare ned hvis du kjenner avsenderen.`;
-        const ok = await ui.ask('Vil du laste ned filen?', `Fra ${from}\n\n${why}`, { what: name, yes: 'Last ned likevel', no: 'Avbryt', sign: 'downloads', warn: true });
+        let ok = true;
+        if (many) {
+          burst.answer ||= ui.ask('Laste ned flere filer?', `${hostOf(wc.getURL()) || from} vil laste ned flere filer på en gang.`, { yes: 'Last ned', no: 'Avbryt', sign: 'downloads' });
+          ok = await burst.answer;
+          if (!ok) burst.no = true;
+        }
+        if (ok && risky) ok = await ui.ask('Vil du laste ned filen?', `Fra ${from}\n\n${why}`, { what: name, yes: 'Last ned likevel', no: 'Avbryt', sign: 'downloads', warn: true });
         answered.resolve(ok);
         x.waiting = false;
         // Er den alt ferdig, er det ingenting å fortsette eller avbryte.
-        if (x.item === item) { if (ok) item.resume(); else item.cancel(); }
+        if (x.item === item && !ok) item.cancel();
         if (!ok) return tell();
-      } else item.begin();
+      }
+      // Den samme filen står alt halvferdig, med en lenke som ikke virker lenger eller på pause: fortsett den med den nye lenken.
+      const half = x.item === item && known && list.find((y) => y !== x && y.room === room && y.name === name && y.item?.own && !y.item.count && y.item.getTotalBytes() === native.getTotalBytes());
+      if (half) {
+        item.pause();
+        if (await half.item.renew({ url, headers: known.headers, etag: native.getETag(), modified: native.getLastModifiedTime() })) {
+          Object.assign(half, { from, url });
+          if (x.item === item) item.cancel();
+          list.splice(list.indexOf(x), 1);
+          ui.started(half);
+          return tell();
+        }
+      }
+      if (x.item === item) { if (item.isPaused()) item.resume(); else item.begin(); }
       ui.started(x);
       tell();
     });
@@ -212,8 +301,8 @@ function setup(ui) {
     const root = (url) => op('site', { url }).root;
     let leftover = [], timer = null;
 
-    function forgetLater(origins) {
-      if (room === store.SECRET || !store.settings.forget_sites || !origins.length) return; // inkognito slettes samlet
+    function forgetLater(origins = []) {
+      if (room === store.SECRET || !store.settings.forget_sites || !(origins.length || leftover.length)) return; // inkognito slettes samlet
       leftover.push(...origins);
       clearTimeout(timer);
       timer = setTimeout(forgetNow, 1500);
@@ -227,7 +316,11 @@ function setup(ui) {
       leftover = [];
       for (const site of new Set(gone.map((g) => g[0]))) {
         if (!store.settings.logins.includes(site) || store.settings.not_keep.includes(site)) continue;
+        // Spørsmålet nevner nettstedet, så er området låst, venter det til brukeren har låst opp.
+        const later = () => { if (!ui.shut(room)) return false; const wait = gone.filter((g) => g[0] === site); leftover.push(...wait.map((g) => g[1])); gone = gone.filter((g) => g[0] !== site); return true; };
+        if (later()) continue;
         const keep = await ui.ask('Husk innloggingen?', `Du har logget inn på ${site}. Vil du fortsatt være innlogget neste gang?\n\nSvarer du nei, glemmer Nattugle nettstedet hver gang du lukker det.`, { yes: 'Husk meg', no: 'Glem', sign: 'key' });
+        if (!keep && later()) continue; // låsen svarte, ikke brukeren
         op('remember', { list: keep ? 'keep' : 'not_keep', site });
         ui.settingsChanged();
       }
@@ -260,19 +353,22 @@ function setup(ui) {
     // ---- nettleserens egne sider ----
 
     ses.protocol.handle('nattugle', (req) => {
-      if (req.url === pageUrl('background')) {
+      // Bildene har en adresse bare Nattugles egne sider får vite, og sidene kan bare åpnes som sider.
+      const [address, given] = req.url.split('?');
+      if (OWN_IMAGE.test(address) ? given !== imageKey : !(req.headers.get('accept') || '').includes('text/html')) return new Response('', { status: 404 });
+      if (address === pageUrl('background')) {
         try { return new Response(fs.readFileSync(store.file('background.jpg')), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' } }); } catch { return new Response('', { status: 404 }); }
       }
-      const logo = /^nattugle:\/\/app\/logo\/([a-p]{32})$/.exec(req.url)?.[1];
+      const logo = /^nattugle:\/\/app\/logo\/([a-p]{32})$/.exec(address)?.[1];
       if (logo) {
         try { return new Response(fs.readFileSync(path.join(__dirname, 'logoer', `${logo}.png`)), { headers: { 'Content-Type': 'image/png' } }); } catch { return new Response('', { status: 404 }); }
       }
-      const image = /^nattugle:\/\/app\/nytt\/([a-z-]+)$/.exec(req.url)?.[1];
+      const image = /^nattugle:\/\/app\/nytt\/([a-z-]+)$/.exec(address)?.[1];
       if (image) {
         try { return new Response(fs.readFileSync(path.join(__dirname, 'nytt', `${image}.webp`)), { headers: { 'Content-Type': 'image/webp' } }); } catch { return new Response('', { status: 404 }); }
       }
       const html = op('page', { url: req.url, dark: ui.dark() });
-      return new Response(html ?? '', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP } });
+      return new Response(html?.replaceAll('__BILDE__', imageKey) ?? '', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP } });
     });
 
     return {

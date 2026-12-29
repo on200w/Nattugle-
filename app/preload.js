@@ -9,7 +9,7 @@ const on = (f) => { ipcRenderer.on('page', (_, m) => f(m)); };
 function inject(code) {
   const key = 'n' + crypto.getRandomValues(new Uint32Array(3)).join('');
   contextBridge.executeInMainWorld({
-    func: (k, port) => Object.defineProperty(window, k, { value: port, configurable: true }),
+    func: (k, port) => { window[k] = port; }, // ikke Object.defineProperty, som siden kan ha byttet ut
     args: [key, { post, on }],
   });
   webFrame.executeJavaScript(code.replaceAll('__NATTUGLE_PORT__', key)).catch(() => {});

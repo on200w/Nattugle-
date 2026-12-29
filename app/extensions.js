@@ -7,6 +7,7 @@ const { app, ipcMain } = require('electron');
 const crx = require('./crx');
 const { isWeb, originOf, pageUrl } = require('./tab');
 const { MAC, PC } = require('./mac');
+const { guard } = require('./extension-guard');
 
 const STORE = 'https://chromewebstore.google.com', ID = /^[a-p]{32}$/;
 const isExt = (u) => u.startsWith('chrome-extension://');
@@ -114,6 +115,7 @@ function setup(ui) {
     });
     ses.registerPreloadScript({ id: 'nattugle-utvidelser', type: 'frame', filePath: path.join(__dirname, 'extension-preload.js') });
     ses.registerPreloadScript({ id: 'nattugle-utvidelser-sw', type: 'service-worker', filePath: path.join(__dirname, 'extension-preload.js') });
+    lib.guard = guard(lib, ses);
     const { router } = lib.api.tabs.ctx, update = router.getHandler('tabs.update').callback;
     router.handle('tabs.update', (e, ...a) => { const p = a.find((x) => x && typeof x === 'object'); if (p?.url && !allowed(new URL(p.url, e.extension.url).href)) throw new Error('Invalid URL'); return update(e, ...a); });
     router.handle('contextMenus.update', ({ extension }, id, props) => { const item = lib.api.contextMenus.menus.get(extension.id)?.get(id); if (item) Object.assign(item, props); });
@@ -348,7 +350,9 @@ function setup(ui) {
   /** Et klikk på knappen: vinduet til utvidelsen, eller det den ellers gjør. */
   function click(id, t, rect) {
     const lib = t?.wc && rooms.get(t.room);
-    if (lib) lib.api.browserAction.activateClick({ eventType: 'click', extensionId: id, tabId: t.wc.id, anchorRect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.w), height: Math.round(rect.h) } });
+    if (!lib) return;
+    lib.guard.grant(id, t.wc.id, t.url);
+    lib.api.browserAction.activateClick({ eventType: 'click', extensionId: id, tabId: t.wc.id, anchorRect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.w), height: Math.round(rect.h) } });
   }
   const openOptions = (id) => { const x = find(id); if (x?.options && x.on) ui.open(`chrome-extension://${id}/${x.options}`); };
 

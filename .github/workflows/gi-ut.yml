@@ -18,8 +18,8 @@ jobs:
     timeout-minutes: 35
     permissions: { contents: read }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 24, cache: npm }
       - run: rustup target add wasm32-unknown-unknown && npm ci && npm ci --prefix app && npm run core
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
@@ -40,7 +40,7 @@ jobs:
         timeout-minutes: 12
       - run: node tests/mac-installert.mjs
         timeout-minutes: 10
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: mac, path: "dist/*.dmg\ndist/*.zip\ndist/latest-mac.yml", if-no-files-found: error, compression-level: 0, retention-days: 3 }
   # Utgaven for Intel er merket som ustabil. Den prøves for seg, og holder ikke igjen Windows og nyere Mac.
   mac-intel:
@@ -49,9 +49,9 @@ jobs:
     timeout-minutes: 45
     permissions: { contents: read }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/klargjor
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: mac, path: dist }
       - run: node tests/mac-installert.mjs
         timeout-minutes: 20
@@ -62,8 +62,8 @@ jobs:
     permissions: { contents: read }
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 24, cache: npm }
       - run: |
           set -e
@@ -83,6 +83,8 @@ jobs:
         timeout-minutes: 5
       - run: node tests/laas.mjs
         timeout-minutes: 6
+      - run: node tests/sikkerhet.mjs
+        timeout-minutes: 4
       - run: node tests/nedlasting.mjs
         timeout-minutes: 5
       - run: node tests/passord-og-utvidelser.mjs
@@ -95,7 +97,7 @@ jobs:
         timeout-minutes: 5
       - run: node tests/oppdatering.mjs
         timeout-minutes: 6
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: windows, path: "dist/Nattugle-Chromium-installer.exe\ndist/Nattugle-Chromium-installer.exe.blockmap\ndist/latest.yml", if-no-files-found: error, compression-level: 0, retention-days: 3 }
   utgivelse:
     needs: windows
@@ -103,10 +105,10 @@ jobs:
     timeout-minutes: 10
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: windows, path: dist }
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with: { subject-path: dist/Nattugle-Chromium-installer.exe }
       - run: gh release download --pattern 'Nattugle-Chromium-Mac-*' --pattern latest-mac.yml --dir dist
       - run: bash tools/gi-ut.sh
@@ -116,12 +118,12 @@ jobs:
     timeout-minutes: 10
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: windows, path: dist }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { name: mac, path: dist }
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with: { subject-path: dist/Nattugle-Chromium-Mac-* }
       - run: bash tools/gi-ut.sh
   si-fra:
@@ -130,7 +132,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - env: { GH_TOKEN: '${{ github.token }}', UTE: '${{ needs.utgivelse.result }}' }
         run: |
           v=$(node -p "require('./app/package.json').version")

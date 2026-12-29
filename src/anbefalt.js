@@ -18,7 +18,7 @@ function popular(box, have, count = POPULAR.length) {
     b.setAttribute('aria-label', `${b.textContent}: ${name}`);
     b.onclick = () => { b.disabled = true; b.textContent = 'Henter …'; send({ t: 'ext-add', id }); };
     title.textContent = name; small.textContent = about;
-    logo.src = `/logo/${id}`; logo.alt = '';
+    logo.src = `/logo/${id}?__BILDE__`; logo.alt = '';
     text.append(title, small); who.className = 'who'; who.append(logo, text); row.className = 'row'; row.append(who, b);
     return row;
   }));
