@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 import { screenshot } from './skjermbilde.mjs';
+import { launch } from './styr.mjs';
 
 const require = createRequire(import.meta.url);
-const { _electron } = createRequire(process.env.PW || import.meta.url)('playwright');
 const root = path.resolve(import.meta.dirname, '..'), dir = mkdtempSync(path.join(tmpdir(), 'nattugle-')), data = path.join(dir, 'data');
 const shots = process.env.SHOTS && path.resolve(process.env.SHOTS);
 let bad = 0;
@@ -86,16 +86,12 @@ mkdirSync(data, { recursive: true });
 writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ welcomed: true, restore: true, forget_sites: false }));
 let app;
 async function start() {
-  app = await _electron.launch({
-    executablePath: require('electron'),
-    args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--password-store=basic', '--no-proxy-server', `--host-resolver-rules=MAP *:443 127.0.0.1:${tls.address().port}`, `--ignore-certificate-errors-spki-list=${pin}`, path.join(root, 'app')],
-    env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: data, LOCALAPPDATA: path.join(dir, 'tom'), APPDATA: path.join(dir, 'tom'), NATTUGLE_TEST: '1' },
-  });
-  app.process().stderr.on('data', (d) => { if (/Error:|at .*app\//.test(d)) console.log(String(d).slice(0, 1500)); });
-  await until(() => app.evaluate(() => !!globalThis.nattugle?.state().tabs.length), 20000);
-  await app.evaluate(() => { globalThis.asked = []; globalThis.answer = 0; globalThis.nattugle.answer = (o) => { globalThis.asked.push(o); return globalThis.answer === 0; }; });
+  app = launch([...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--password-store=basic', '--no-proxy-server', `--host-resolver-rules=MAP *:443 127.0.0.1:${tls.address().port}`, `--ignore-certificate-errors-spki-list=${pin}`],
+    { NATTUGLE_DATA: data, LOCALAPPDATA: path.join(dir, 'tom'), APPDATA: path.join(dir, 'tom') });
+  await until(() => main((n) => n.state().tabs.length), 30000);
+  await main((n) => { globalThis.asked = []; globalThis.answer = 0; n.answer = (o) => { globalThis.asked.push(o); return globalThis.answer === 0; }; });
 }
-const main = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => { setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } }); }), [f.toString(), arg]);
+const main = (f, arg) => app.main(f, arg);
 const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c), code);
 const ui = (code) => main((n, c) => n.state().ui.webContents.executeJavaScript(c), code);
 const url = () => main((n) => n.state().tabs.find((t) => t.id === n.state().active)?.url);
@@ -297,9 +293,8 @@ await visit('https://ny.test/');
 check('utvidelsen virker i alle områder, med egne data', await until(async () => /"utvidelse":"1.2"/.test(await marks()) && /lagret":\{\}/.test(await marks())), await marks());
 await main((n) => n.goRoom(0));
 
-const gone = new Promise((r) => app.process().once('exit', r));
 await main((x) => { setTimeout(() => x.state().win.close(), 50); });
-await Promise.race([gone, sleep(6000)]);
+if (!(await Promise.race([app.gone, sleep(6000)]))) { console.log('  | lukket ikke på 6 s'); app.kill(); await app.gone; }
 await start();
 check('passordene er der etter omstart', (await saved()).includes('https://konto.test ola hemmelig-2'), await saved());
 await visit('https://ny.test/');
@@ -318,7 +313,7 @@ await visit('https://ny.test/');
 check('utvidelsen kan fjernes helt', (await marks()) === '{}' && !existsSync(path.join(data, 'utvidelser', id)), await marks());
 await main((n, r) => { n.passwords.add(r, [{ url: 'https://jobb.test', user: 'j', password: 'j' }]); return n.removeRoom(r); }, jobb);
 check('et slettet område tar passordene med seg', !(await saved(jobb)).length);
-await app.close().catch(() => {});
+app.kill();
 tls.close();
 console.log(bad ? `${bad} feil` : 'Alt bestått');
 process.exit(bad ? 1 : 0);
