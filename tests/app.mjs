@@ -26,7 +26,9 @@ async function until(f, ms = 6000) { const end = Date.now() + ms; for (;;) { let
 
 const doc = (body) => `<!doctype html><meta charset=utf-8><title>Prøve</title>${body}`;
 const canvas = `<script>const c=document.createElement('canvas');c.width=60;c.height=20;const g=c.getContext('2d');g.fillStyle='#369';g.fillRect(0,0,60,20);g.fillText('hei',5,12);window.pic=c.toDataURL();window.pic2=c.toDataURL()</script>`;
+const BIG = readFileSync(path.resolve(import.meta.dirname, '../assets/logo/nattugle-512.png'));
 const PAGES = {
+  'ikon.test/': doc('<link rel=icon href=/liten>'), 'stort.test/': doc('<link rel=icon href=https://ikon.test/stor>'),
   'www.avis.test/': doc(`${canvas}<p id=main class=content>Innhold</p><div id=ad class=above-header-advert>annonse</div><iframe id=f src="https://googleads.g.doubleclick.net/pagead/ads?x=1"></iframe>
     <script>window.seen=Object.getOwnPropertyNames(window).filter(k=>/^n\\d{10,}/.test(k)||k==='nattugle')</script>
     <script src="/app.js"></script><script src="https://www.google-analytics.com/analytics.js"></script><script src="https://www.googletagservices.com/tag/js/gpt.js" onload="window.standin=1"></script>
@@ -58,6 +60,8 @@ function serve(q, r) {
   const url = new URL(q.url, 'http://' + q.headers.host), key = url.hostname + url.pathname;
   seen.push({ key, search: url.search, headers: q.headers, method: q.method, tls: !!q.socket.encrypted });
   if (/^laas/.test(url.hostname)) return q.headers.authorization === `Basic ${Buffer.from('ugle:natt').toString('base64')}` ? r.writeHead(200, { 'Content-Type': 'text/html' }).end('inne') : r.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Lager"', 'Content-Type': 'text/html' }).end('nektet');
+  if (key === 'ikon.test/liten') return r.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg"/>');
+  if (key === 'ikon.test/stor') return r.writeHead(200, { 'Content-Type': 'image/png' }).end(BIG);
   if (url.pathname === '/app.js') return r.writeHead(200, { 'Content-Type': 'text/javascript' }).end('window.ran=(window.ran||0)+1');
   if (key === 'ukjent.com/bilde') return r.writeHead(200, { 'Set-Cookie': 'spor=1; Secure; SameSite=None', 'Content-Type': 'image/gif' }).end();
   if (key.endsWith('/fil')) return r.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${url.searchParams.get('navn')}"` }).end('innhold');
@@ -113,7 +117,7 @@ const main = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => {
 }), [f.toString(), arg]);
 /** app.close() i Playwright kan avbryte et kall i kjernen, og da henger prøven. Vinduet lukkes derfor fra køen. */
 const stop = async () => { const gone = new Promise((r) => app.process().once('exit', r)); await main((x) => { setTimeout(() => x.state().win.close(), 50); }).catch(() => {}); await Promise.race([gone, sleep(8000)]); };
-const state = () => main((n) => { const { tabs, active } = n.state(); return { active, tabs: tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, label: t.label, awake: !!t.wc, blocked: t.blocked, dirty: t.dirty })) }; });
+const state = () => main((n) => { const { tabs, active } = n.state(); return { active, tabs: tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, label: t.label, awake: !!t.wc, icon: t.icon, blocked: t.blocked, dirty: t.dirty })) }; });
 const page = (code) => main((n, c) => n.state().tabs.find((t) => t.id === n.state().active).wc.executeJavaScript(c), code);
 const ui = (code) => main((n, c) => n.state().ui.webContents.executeJavaScript(c), code);
 const url = async () => { const s = await state(); return s.tabs.find((t) => t.id === s.active)?.url; };
@@ -674,6 +678,14 @@ await stop();
   check('nyheter som endrer utseendet, har bilde', await until(() => page('document.images.length>=5&&[...document.images].every((i)=>i.complete&&i.naturalWidth>400)')), await page('[...document.images].map((i)=>i.src+" "+i.naturalWidth)'));
   await page('document.querySelector("#vis").click()');
   check('den kan slås av', await until(() => main((x) => x.settings().news === false)));
+  const icons = async () => (await state()).tabs.filter((t) => /ikon|stort/.test(t.url)).map((t) => [t.awake, t.icon.slice(0, 18), t.icon.length < 40e3].join());
+  await main((x) => { x.open('https://ikon.test/', { background: true }); x.open('https://stort.test/', { background: true }); });
+  const had = ['data:image/svg+xml', 'data:image/png;bas'];
+  check('faner får ikonet til nettstedet, og store krympes', await until(async () => (await icons()).join(' ') === had.map((i) => `true,${i},true`).join(' ')), await icons());
+  await main((x) => { x.open('nattugle://app/start'); });
+  await again();
+  check('faner i dvale har ikonet også etter omstart', (await icons()).join(' ') === had.map((i) => `false,${i},true`).join(' '), await icons());
+  await main((x) => { for (const t of x.state().tabs.filter((t) => /ikon|stort/.test(t.url))) x.close(t.id); });
   await stop(); before(); app = await start(path.join(dir, 'ny')); await until(async () => (await state()).tabs.length > 0); await sleep(700);
   check('og vises da ikke', !(await news()).length, await news());
   await stop(); rmSync(file); writeFileSync(path.join(dir, 'ny', 'settings.json'), JSON.stringify({ welcomed: true, restore: false })); app = await start(path.join(dir, 'ny'));

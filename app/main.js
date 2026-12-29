@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
-const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, powerMonitor, protocol, screen, session, clipboard, Menu } = require('electron');
+const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol, screen, session, clipboard, Menu } = require('electron');
 const store = require('./store');
 const { Tab, internal, isWeb, originOf, pageUrl } = require('./tab');
 const importer = require('./import');
@@ -244,9 +244,12 @@ const tabUi = {
       try {
         if (!/^(https?|data):/.test(u)) continue;
         const r = await t.session.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
-        const type = r.headers.get('content-type')?.split(';')[0] || 'image/x-icon', b = Buffer.from(await r.arrayBuffer());
+        const type = r.headers.get('content-type')?.split(';')[0] || 'image/x-icon', raw = Buffer.from(await r.arrayBuffer());
+        // Store bilder krympes, for ikonet vises i 16 punkter og lagres med fanene.
+        const big = raw.length > 8e3 && raw.length <= 2e6 && /png|jpe?g/.test(type) ? nativeImage.createFromBuffer(raw) : null;
+        const b = big && !big.isEmpty() ? big.resize({ width: 64, quality: 'best' }).toPNG() : raw;
         if (!r.ok || !b.length || b.length > 200e3 || !type.startsWith('image/')) continue;
-        if (t.url === page || new URL(t.url).origin === new URL(page).origin) t.setIcon(`data:${type};base64,${b.toString('base64')}`);
+        if (t.url === page || new URL(t.url).origin === new URL(page).origin) t.setIcon(`data:${b === raw ? type : 'image/png'};base64,${b.toString('base64')}`);
         return;
       } catch {}
     }
@@ -716,8 +719,9 @@ ipcMain.on('ui', (e, m) => {
 
 const sessionNow = () => {
   const kept = tabs.filter((t) => t.room !== SECRET), at = store.room === SECRET ? lastIn.get(base)?.[0] : active;
+  const small = (icon) => (icon.length < 80e3 ? icon : '');
   return {
-  tabs: kept.map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, room: t.room, ...(t.pinned && { home: t.home, icon: t.homeIcon.length < 80e3 ? t.homeIcon : '' }) })), active: Math.max(0, kept.findIndex((t) => t.id === at)), room: store.room === SECRET ? base : store.room,
+  tabs: kept.map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, room: t.room, ...(t.pinned && { home: t.home }), icon: small(t.pinned ? t.homeIcon : t.icon) })), active: Math.max(0, kept.findIndex((t) => t.id === at)), room: store.room === SECRET ? base : store.room,
   leftover: net.room(0).leftover(), leftovers: Object.fromEntries(store.settings.rooms.filter((r) => r.id).map((r) => [r.id, net.room(r.id).leftover()])),
 };
 };
@@ -885,7 +889,7 @@ app.whenReady().then(async () => {
   const known = new Set(store.settings.rooms.map((r) => r.id)), old = (s.tabs || []).filter((p) => known.has(p.room || 0) && !ownFile(p.url || '') && !(p.url || '').startsWith(pageUrl('nytt')));
   if (known.has(s.room)) store.room = s.room; else store.room = store.settings.rooms[0].id;
   const keep = store.settings.restore ? old : old.filter((p) => p.pinned);
-  for (const p of keep) { const t = new Tab(tabUi, p.url, p.title, p.room || 0); if (p.pinned) { t.keep(p.home || p.url, p.icon || ''); t.icon = t.homeIcon; } tabs.push(t); }
+  for (const p of keep) { const t = new Tab(tabUi, p.url, p.title, p.room || 0); t.icon = p.icon || ''; if (p.pinned) t.keep(p.home || p.url); tabs.push(t); }
   for (const id of known) {
     const closedNow = old.filter((p) => (p.room || 0) === id && !keep.includes(p) && isWeb(p.url)).map((p) => new URL(p.url).origin);
     net.room(id).forgetLater([...((id ? s.leftovers?.[id] : s.leftover) || []), ...closedNow]);

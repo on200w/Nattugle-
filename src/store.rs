@@ -278,7 +278,7 @@ pub struct Page {
     pub folder: String,
 }
 
-/// En fane i økten. En favoritt husker også adressen den hører hjemme på, og ikonet.
+/// En fane i økten. Ikonet huskes, så det vises mens fanen er i dvale. En favoritt husker også adressen den hører hjemme på.
 #[derive(Serialize, Deserialize, Default)]
 pub struct Tab {
     #[serde(flatten)]
