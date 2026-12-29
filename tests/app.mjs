@@ -112,9 +112,25 @@ app.process().stderr.on('data', (d) => { if (/Error:|at .*app\//.test(d)) consol
  * Kjører i hovedprosessen med Nattugles egne handlinger tilgjengelig. Feilsøkeren kan avbryte kode som er i gang,
  * også et kall i kjernen, så handlingen legges i køen i stedet.
  */
-const main = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => {
+const ask = (f, arg) => app.evaluate((e, [src, x]) => new Promise((ok, no) => {
   setTimeout(async () => { try { ok(await (0, eval)(`(${src})`)(globalThis.nattugle, x, e)); } catch (err) { no(err); } });
 }), [f.toString(), arg]);
+/** Et kall som aldri får svar, stopper prøven her og viser hva som henger, i stedet for at alt venter til tiden er ute. */
+const main = async (f, arg) => {
+  let timer;
+  const late = new Promise((ok) => { timer = setTimeout(ok, 60e3, 'sent'); }), answer = ask(f, arg);
+  answer.catch(() => {});
+  const r = await Promise.race([answer.then((v) => ({ v })), late]);
+  clearTimeout(timer);
+  if (r !== 'sent') return r.v;
+  const short = (p) => Promise.race([p.catch((e) => String(e)), sleep(5000).then(() => 'svarer ikke')]);
+  console.log('HENGER', f.toString().slice(0, 300), JSON.stringify(arg)?.slice(0, 200));
+  console.log('hovedprosessen:', await short(app.evaluate(() => process.uptime())));
+  console.log('fanene:', JSON.stringify(await short(ask((n) => n.state().tabs.map((t) => [t.url, t.id === n.state().active, t.wc && { url: t.wc.getURL(), loading: t.wc.isLoading(), main: t.wc.isLoadingMainFrame(), waiting: t.wc.isWaitingForResponse(), crashed: t.wc.isCrashed() }])))));
+  console.log('siden:', await short(ask((n) => n.state().tabs.find((t) => t.id === n.state().active).wc.mainFrame.executeJavaScript('document.readyState'))));
+  app.process().kill('SIGKILL');
+  process.exit(1);
+};
 /** app.close() i Playwright kan avbryte et kall i kjernen, og da henger prøven. Vinduet lukkes derfor fra køen. */
 const stop = async () => { const gone = new Promise((r) => app.process().once('exit', r)); await main((x) => { setTimeout(() => x.state().win.close(), 50); }).catch(() => {}); await Promise.race([gone, sleep(8000)]); };
 const state = () => main((n) => { const { tabs, active } = n.state(); return { active, tabs: tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, label: t.label, awake: !!t.wc, icon: t.icon, blocked: t.blocked, dirty: t.dirty })) }; });
