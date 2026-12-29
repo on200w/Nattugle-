@@ -16,6 +16,7 @@ const PATHS = {
   key: '<circle cx="5.2" cy="10.8" r="2.8"/><path d="m7.3 8.7 6-6M11 5l2 2M9.2 6.8l1.4 1.4"/>', extensions: '<path d="M6 3.8a1.6 1.6 0 0 1 3.2 0v.7h2.6a.7.7 0 0 1 .7.7v2.4h-.6a1.6 1.6 0 0 0 0 3.2h.6v2a.7.7 0 0 1-.7.7H3.7a.7.7 0 0 1-.7-.7v-2.4h.6a1.5 1.5 0 0 0 0-3H3V5.200a.7.7 0 0 1 .7-.7H6Z"/>',
   tuck: '<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M6.5 3v10"/>',
   licenses: '<path d="M4 1.8h5.5L12.5 5v9.2H4ZM9.2 2v3.2h3.1M6 8h4.5M6 10.8h4.5"/>',
+  help: '<circle cx="8" cy="8" r="5.8"/><path d="M6.3 6.5a1.75 1.75 0 1 1 2.6 1.5c-.6.35-.9.7-.9 1.3M8 11.3v.1"/>', zoomout: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5M5.3 7h3.4"/>',
   flag: '<path d="M4 14V2.5h7.5L10 5.5l1.5 3H4"/>',
   folder: '<path d="M2 4.5h4.5L8 6h6v7H2Z"/>', up: '<path d="m4 10 4-4 4 4"/>', down: '<path d="m4 6 4 4 4-4"/>', more: '<path d="m4 4 4 4-4 4M8.5 4l4 4-4 4"/>',
 };

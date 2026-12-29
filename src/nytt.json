@@ -1,4 +1,7 @@
 [
+  {"v": "0.16.1", "points": [
+    ["Ryddigere meny", "Hovedmenyen er halvparten så lang. Søk, utskrift og zoom ligger under Denne siden, og oppdatering, minne, nyheter og tilbakemelding under Om og hjelp. Ingenting er borte, og hurtigtastene er de samme.", "ryddig-meny"]
+  ]},
   {"v": "0.16.0", "points": [
     ["Lås et arbeidsområde", "Sett PIN eller passord på et område, så kan ikke andre som bruker nettleseren se fanene, bokmerkene, historikken eller passordene der. Det låses når du går til et annet område, eller med Alt+L. Du finner det i menyen for områder.", "laas"],
     ["Gjør startsiden til din egen", "Trykk på Tilpass nederst til høyre på startsiden. Velg hva som vises og i hvilken rekkefølge, legg til egne snarveier, en hilsen og et notat, og velg bakgrunn.", "startside"],

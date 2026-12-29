@@ -556,8 +556,14 @@ await shot('meny');
 const inRooms = await pickItem('Arbeidsområder');
 await shot('undermeny');
 const inMarks = await ui(`(() => { const e = [...document.querySelector('.menu').children].find((e) => e.textContent.startsWith('Bokmerker')); e.dispatchEvent(new PointerEvent('pointermove')); })()`).then(() => ui(menuTree)).then((x) => x[1]);
-check('hovedmenyen har områder, mapper og velkomst', inRooms.join() === 'Privat,Jobb,Sett PIN eller passord …,Nytt eller endre …' && inMarks.includes('Andre bokmerker') && all.includes('Velkomstsiden'), [all, inRooms, inMarks]);
-await pickItem('Se etter ny versjon');
+check('hovedmenyen har områder, mapper og velkomst', inRooms.join() === 'Privat,Jobb,Sett PIN eller passord …,Nytt eller endre …' && inMarks.includes('Andre bokmerker'), [all, inRooms, inMarks]);
+const inside = {};
+for (const n of ['Historikk', 'Denne siden', 'Om og hjelp']) inside[n] = await pickItem(n);
+await shot('meny-hjelp');
+check('det som brukes ofte, står rett i menyen, og resten samlet under', all.length <= 14 && ['Ny fane', 'Nedlastinger', 'Passord', 'Utvidelser', 'Innstillinger'].every((n) => all.includes(n))
+  && ['Vis historikken', 'Åpne lukket fane igjen', 'Slett nettleserdata …'].every((n) => inside.Historikk.includes(n)) && ['Søk på siden', 'Skriv ut …', 'Skjul et element på siden', 'Zoom inn', 'Zoom ut', 'Vanlig størrelse'].every((n) => inside['Denne siden'].includes(n))
+  && ['Nytt i Nattugle', 'Meld feil eller send forslag', 'Velkomstsiden', 'Se etter ny versjon', 'Oppdater filterlistene nå', 'Frigjør minne nå', 'Lisenser'].every((n) => inside['Om og hjelp'].includes(n)), [all, inside]);
+await pickItem('Om og hjelp', 'Se etter ny versjon');
 check('spørsmål om ny versjon får svar', await until(async () => (await ui('document.querySelector("#note span").textContent')).startsWith('Oppdateringer virker bare')));
 
 // Dvale fra fanemenyen
@@ -611,7 +617,7 @@ check('spørsmål om ny versjon får svar', await until(async () => (await ui('d
   await main((x) => { x.machine.free = 8192; x.op('set', { key: 'saver', value: 'tull' }); });
   check('en ukjent verdi blir automatisk', (await main((x) => x.settings().saver)) === 'auto');
   await visit2('https://andre.test/');
-  await openMenu('menu-main'); await pickItem('Frigjør minne nå');
+  await openMenu('menu-main'); await pickItem('Om og hjelp', 'Frigjør minne nå');
   check('frigjør minne fra menyen', await until(async () => (await state()).tabs.every((t) => (t.id === now || t.dirty) === t.awake)), await state());
   await main((x) => { x.op('set', { key: 'sleep_minutes', value: 15 }); for (const u of ['https://andre.test/', 'https://bar.test/']) for (const t of x.state().tabs.filter((t) => t.url === u && !t.wc)) x.close(t.id); });
 }

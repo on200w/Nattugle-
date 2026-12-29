@@ -69,6 +69,8 @@ await ui('document.querySelector("#boxno").click()'); await sleep(400);
 
 await ui('window.app.send("menu-main", { x: 330, y: 44 })'); await sleep(500);
 await save('meny', [180, 0, 560, 330]);
+await ui(`[...document.querySelectorAll('.menu .item')].find((e) => e.textContent.startsWith('Om og hjelp')).dispatchEvent(new PointerEvent('pointermove'))`); await sleep(400);
+await save('ryddig-meny', [25, 30, 640, 625]);
 await ui('Menus.close(true)');
 
 await main((n) => { const s = n.state(); n.activate(s.tabs[2].id); }); await sleep(300);
