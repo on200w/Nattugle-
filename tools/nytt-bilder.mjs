@@ -19,8 +19,16 @@ process.env.DISPLAY = DISPLAY;
 const site = (title, text) => `<!doctype html><meta charset=utf-8><title>${title}</title><body style="margin:0;font:17px/1.6 system-ui;background:#f6f4ee;color:#23302a"><header style="height:170px;background:linear-gradient(160deg,#87b7a4,#2f6a55)"></header><main style="padding:26px 40px"><h1 style="margin:0 0 8px">${title}</h1><p>${text}`;
 const SITES = { 'tur.test': site('Fjellturer', 'Ti turer for en lang helg, med kart og overnatting.'), 'mat.test': site('Oppskrifter', 'Suppe til kalde dager.'), 'nytt.test': site('Lokalavisen', 'Biblioteket holder søndagsåpent.') };
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', `${dir}/k.pem`, '-out', `${dir}/c.pem`, '-days', '2', '-subj', '/CN=nattugle'], { stdio: 'ignore' });
+/** En stor fil som kommer sakte nok til at bildet rekkes, og kan hentes i deler. */
+function film(q, r) {
+  const total = 640e6, from = +(/^bytes=(\d+)/.exec(q.headers.range || '')?.[1] ?? 0), part = Buffer.alloc(4e5);
+  let left = (+(/-(\d+)$/.exec(q.headers.range || '')?.[1] ?? total - 1) + 1) - from;
+  r.writeHead(q.headers.range ? 206 : 200, { 'Content-Type': 'video/mp4', 'Content-Disposition': 'attachment', 'Content-Length': left, 'Accept-Ranges': 'bytes', ETag: '"film"', ...(q.headers.range && { 'Content-Range': `bytes ${from}-${from + left - 1}/${total}` }) });
+  const t = setInterval(() => { r.write(part.subarray(0, Math.min(left, part.length))); left -= part.length; if (left <= 0) { clearInterval(t); r.end(); } }, 100);
+  r.on('close', () => clearInterval(t));
+}
 const pin = createHash('sha256').update(execFileSync('openssl', ['pkey', '-pubout', '-outform', 'DER', '-in', `${dir}/k.pem`])).digest('base64');
-const web = createServer({ key: readFileSync(`${dir}/k.pem`), cert: readFileSync(`${dir}/c.pem`) }, (q, r) => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(SITES[q.headers.host.split(':')[0]] || '')).listen(0, '127.0.0.1');
+const web = createServer({ key: readFileSync(`${dir}/k.pem`), cert: readFileSync(`${dir}/c.pem`) }, (q, r) => q.url.endsWith('.mp4') ? film(q, r) : r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(SITES[q.headers.host.split(':')[0]] || '')).listen(0, '127.0.0.1');
 await sleep(100);
 
 const data = path.join(dir, 'data');
@@ -79,4 +87,9 @@ await own('extensions', '#popular');
 await save('utvidelser', [0, 0, 900, 460]);
 await own('settings', '#presets');
 await save('fargesett', [0, 0, 900, 460]);
+await visit('https://tur.test/');
+await page(`location.href = 'https://tur.test/fjelltur.mp4'`).catch(() => {});
+await main((n) => n.act('downloads')); await until(() => page('/deler/.test(document.body.textContent)')); await sleep(5000);
+await ui('document.querySelector("#note .x")?.click()'); await sleep(600);
+await save('nedlasting', [0, 0, 900, 300]);
 app.kill(); await app.gone; web.close(); process.exit();

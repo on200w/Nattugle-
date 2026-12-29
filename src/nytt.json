@@ -1,4 +1,8 @@
 [
+  {"v": "0.15.0", "points": [
+    ["Raskere nedlasting", "Store filer hentes i flere deler samtidig når nettstedet tillater det. Du kan slå det av i innstillingene."],
+    ["Sett nedlastinger på pause", "Siden Nedlastinger har fått Pause og Fortsett, og viser fart og tid igjen.", "nedlasting"]
+  ]},
   {"v": "0.14.2", "points": [
     ["Utvidelser starter igjen", "Utvidelser som tegner sitt eget ikon, kunne låse seg mens de startet, særlig når du har flere. Det er rettet."],
     ["Nattugle for Mac er ustabil", "Utvidelser kan fortsatt slutte å svare på Mac. Meld gjerne fra om feil, og si hvilken Mac du har."]

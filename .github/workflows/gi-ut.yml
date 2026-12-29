@@ -78,7 +78,11 @@ jobs:
         timeout-minutes: 5
       - run: node tests/bokser.mjs
         timeout-minutes: 5
+      - run: node tests/nedlasting.mjs
+        timeout-minutes: 5
       - run: node tests/passord-og-utvidelser.mjs
+        timeout-minutes: 5
+      - run: node tests/utvidelser-samtidig.mjs
         timeout-minutes: 5
       - run: npm run dist
         timeout-minutes: 8
