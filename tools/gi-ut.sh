@@ -2,6 +2,8 @@
 # Lager utgivelsen av filene i dist/. Kalles av gi-ut.yml. Er versjonen ute allerede, byttes Mac-filene i den, hvis de er av samme versjon.
 set -euo pipefail
 v=$(node -p "require('./app/package.json').version")
+# Er den ute, gjelder Windows-filen som ligger der, ikke en som er bygget på nytt.
+ute=; if gh release view "v$v" > /dev/null 2>&1; then ute=1; gh release download "v$v" --pattern Nattugle-Chromium-installer.exe --dir dist --clobber; fi
 mac=$(sed -n 's/^version: *//p' dist/latest-mac.yml)
 (cd dist && sha256sum Nattugle-Chromium-installer.exe Nattugle-Chromium-Mac-*.dmg | tee SHA256SUMS.txt)
 {
@@ -13,7 +15,7 @@ mac=$(sed -n 's/^version: *//p' dist/latest-mac.yml)
   cat dist/SHA256SUMS.txt
   printf '```\n\nFilene er ikke signert med et betalt sertifikat, så Windows og macOS advarer. Slik kontrollerer du dem: https://on200w.github.io/Nattugle-/#kontroll\n'
 } > tekst.md
-if gh release view "v$v" > /dev/null 2>&1; then
+if [ "$ute" ]; then
   [ "$mac" = "$v" ] || exit 0
   # latest-mac.yml til slutt, så ingen får vite om en fil som ikke er der.
   gh release upload "v$v" dist/Nattugle-Chromium-Mac-* --clobber
