@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Lager utgivelsen av filene i dist/. Kalles av gi-ut.yml. Er versjonen ute allerede, byttes Mac-filene i den, hvis de er av samme versjon.
+set -euo pipefail
+v=$(node -p "require('./app/package.json').version")
+mac=$(sed -n 's/^version: *//p' dist/latest-mac.yml)
+(cd dist && sha256sum Nattugle-Chromium-installer.exe Nattugle-Chromium-Mac-*.dmg | tee SHA256SUMS.txt)
+{
+  node -p "const n = JSON.parse(fs.readFileSync('src/nytt.json')).find((x) => x.v === '$v'); (n ? n.points.map(([a, b]) => '- **' + a + '.** ' + b).join('\n') : 'Sikkerhetsrettelser i motoren.') + '\n'"
+  printf 'Windows: last ned `Nattugle-Chromium-installer.exe`.\nMac med M1 eller nyere: `Nattugle-Chromium-Mac-arm64.dmg`.'
+  [ -e dist/Nattugle-Chromium-Mac-x64.dmg ] && printf ' Mac med Intel: `Nattugle-Chromium-Mac-x64.dmg` (ustabil).'
+  [ "$mac" = "$v" ] || printf '\n\n**Mac-filene her er fortsatt versjon %s.** Denne versjonen er foreløpig bare klar for Windows.' "$mac"
+  printf '\nInstallerte versjoner oppdaterer seg selv.\n\nSHA-256:\n```\n'
+  cat dist/SHA256SUMS.txt
+  printf '```\n\nFilene er ikke signert med et betalt sertifikat, så Windows og macOS advarer. Slik kontrollerer du dem: https://on200w.github.io/Nattugle-/#kontroll\n'
+} > tekst.md
+if gh release view "v$v" > /dev/null 2>&1; then
+  [ "$mac" = "$v" ] || exit 0
+  # latest-mac.yml til slutt, så ingen får vite om en fil som ikke er der.
+  gh release upload "v$v" dist/Nattugle-Chromium-Mac-* --clobber
+  gh release upload "v$v" dist/SHA256SUMS.txt dist/latest-mac.yml --clobber
+  gh release edit "v$v" --notes-file tekst.md
+else
+  gh release create "v$v" dist/Nattugle-Chromium-installer.exe dist/Nattugle-Chromium-installer.exe.blockmap dist/latest.yml dist/Nattugle-Chromium-Mac-* dist/latest-mac.yml dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Nattugle $v" --notes-file tekst.md
+fi

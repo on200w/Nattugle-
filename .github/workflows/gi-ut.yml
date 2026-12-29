@@ -1,4 +1,6 @@
 # Gir ut versjonen som står i app/package.json, så installerte Nattugler henter den selv.
+# Windows venter ikke på Mac: versjonen gis ut når Windows består, med Mac-filene fra forrige utgivelse, så lenkene og
+# oppdateringene på Mac virker som før. Når Mac består, byttes de. Feiler Mac, kan «Re-run failed jobs» prøve igjen.
 # Starter når eieren trykker «Run workflow» på hovedgrenen, eller når oppdater.yml har tatt inn en sikkerhetsrettelse i motoren.
 name: Gi ut
 on:
@@ -13,7 +15,7 @@ jobs:
   mac:
     if: github.ref == 'refs/heads/main'
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 35
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@v4
@@ -48,10 +50,11 @@ jobs:
         with: { name: mac, path: dist }
       - run: node tests/mac-installert.mjs
         timeout-minutes: 20
-  utgivelse:
-    needs: mac
+  windows:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 45
+    permissions: { contents: read }
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -81,30 +84,46 @@ jobs:
         timeout-minutes: 5
       - run: node tests/oppdatering.mjs
         timeout-minutes: 6
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "dist/Nattugle-Chromium-installer.exe\ndist/Nattugle-Chromium-installer.exe.blockmap\ndist/latest.yml", if-no-files-found: error, compression-level: 0, retention-days: 3 }
+  utgivelse:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: dist }
+      - uses: actions/attest-build-provenance@v2
+        with: { subject-path: dist/Nattugle-Chromium-installer.exe }
+      - run: gh release download --pattern 'Nattugle-Chromium-Mac-*' --pattern latest-mac.yml --dir dist
+      - run: bash tools/gi-ut.sh
+  utgivelse-mac:
+    needs: [utgivelse, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: dist }
       - uses: actions/download-artifact@v4
         with: { name: mac, path: dist }
-      - run: cd dist && sha256sum Nattugle-Chromium-installer.exe Nattugle-Chromium-Mac-*.dmg | tee SHA256SUMS.txt
       - uses: actions/attest-build-provenance@v2
-        with: { subject-path: "dist/Nattugle-Chromium-installer.exe\ndist/Nattugle-Chromium-Mac-*" }
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          v=$(node -p "require('./app/package.json').version")
-          node -p "const n = JSON.parse(fs.readFileSync('src/nytt.json')).find((x) => x.v === '$v'); (n ? n.points.map(([a, b]) => '- **' + a + '.** ' + b).join('\n') : 'Sikkerhetsrettelser i motoren.') + '\n'" > tekst.md
-          {
-            printf 'Windows: last ned `Nattugle-Chromium-installer.exe`.\nMac med M1 eller nyere: `Nattugle-Chromium-Mac-arm64.dmg`. Mac med Intel: `Nattugle-Chromium-Mac-x64.dmg` (ustabil).\nInstallerte versjoner oppdaterer seg selv.\n\nSHA-256:\n```\n'
-            cat dist/SHA256SUMS.txt
-            printf '```\n\nFilene er ikke signert med et betalt sertifikat, så Windows og macOS advarer. Slik kontrollerer du dem: https://on200w.github.io/Nattugle-/#kontroll\n'
-          } >> tekst.md
-          gh release create "v$v" dist/Nattugle-Chromium-installer.exe dist/Nattugle-Chromium-installer.exe.blockmap dist/latest.yml dist/Nattugle-Chromium-Mac-*.dmg dist/Nattugle-Chromium-Mac-*.zip dist/latest-mac.yml dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Nattugle $v" --notes-file tekst.md
+        with: { subject-path: dist/Nattugle-Chromium-Mac-* }
+      - run: bash tools/gi-ut.sh
   si-fra:
-    needs: [mac, utgivelse]
-    if: failure() && github.actor == 'github-actions[bot]'
+    needs: [windows, utgivelse, utgivelse-mac]
+    if: ${{ !cancelled() && github.actor == 'github-actions[bot]' && needs.utgivelse-mac.result != 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - env: { GH_TOKEN: '${{ github.token }}' }
+      - env: { GH_TOKEN: '${{ github.token }}', UTE: '${{ needs.utgivelse.result }}' }
         run: |
           v=$(node -p "require('./app/package.json').version")
-          printf 'Den nye motoren ligger på main, men Nattugle %s ble ikke gitt ut. Se [kjøringen](https://github.com/%s/actions/runs/%s), og kjør [Gi ut](https://github.com/%s/actions/workflows/gi-ut.yml) når feilen er rettet.\n' "$v" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_REPOSITORY" > sak.md
-          gh issue create --title "Nattugle $v ble ikke gitt ut" --body-file sak.md
+          if [ "$UTE" = success ]; then title="Nattugle $v kom ikke ut for Mac"; hva='er gitt ut for Windows, men besto ikke prøvene på Mac, som har den forrige versjonen til feilen er rettet'
+          else title="Nattugle $v ble ikke gitt ut"; hva='ligger på main med ny motor, men ble ikke gitt ut'; fi
+          printf 'Nattugle %s %s. Se [kjøringen](https://github.com/%s/actions/runs/%s), og kjør [Gi ut](https://github.com/%s/actions/workflows/gi-ut.yml) når feilen er rettet.\n' "$v" "$hva" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_REPOSITORY" > sak.md
+          gh issue create --title "$title" --body-file sak.md

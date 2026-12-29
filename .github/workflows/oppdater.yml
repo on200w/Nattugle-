@@ -1,5 +1,5 @@
 # Holder motoren fersk uten at noen må gjøre noe. Hver natt ser den etter en rettelse til Electron, som har Chromium i seg.
-# Finnes det en, prøves den på Windows og Mac. Består alt, heves versjonen, og «Gi ut» startes. Den kjører prøvene en gang til.
+# Finnes det en, prøves den på Windows. Består alt, heves versjonen, og «Gi ut» startes. Den kjører prøvene en gang til, også på Mac.
 #   - Bare rettelser innen samme hovedversjon tas inn slik. En ny hovedversjon gir en sak, og eieren bestemmer.
 #   - Er det noe på main som ikke er gitt ut, stopper den og lager en sak. Uferdig arbeid skal ikke følge med.
 #   - Feiler en prøve, blir ingenting gitt ut, og den lager en sak.
@@ -46,26 +46,8 @@ jobs:
           if gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -qxF "$title"; then echo "Saken finnes fra før"; exit 0; fi
           printf 'Electron %s kan ha sikkerhetsrettelser, men main har endringer som ikke var med i %s. Gi ut dem først, så tas motoren inn neste natt.\n' "$NY" "$ute" > sak.md
           gh issue create --title "$title" --body-file sak.md
-  mac:
-    needs: se-etter
-    if: needs.se-etter.outputs.ny
-    runs-on: macos-26
-    timeout-minutes: 45
-    permissions: { contents: read }
-    env:
-      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      NY: ${{ needs.se-etter.outputs.ny }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: rustup target add wasm32-unknown-unknown && npm install --save-dev --save-exact "electron@$NY" && npm ci --prefix app && npm run core
-      - run: node tests/mac.mjs && npm test
-        timeout-minutes: 20
-      - run: npm run dist:mac && node tests/mac-installert.mjs
-        timeout-minutes: 20
   motor:
-    needs: [se-etter, mac]
+    needs: se-etter
     if: needs.se-etter.outputs.ny
     runs-on: windows-latest
     timeout-minutes: 45
@@ -114,7 +96,7 @@ jobs:
           gh workflow run gi-ut.yml --ref main
           echo "Nattugle $v med Electron $NY er prøvd og på vei ut." >> "$GITHUB_STEP_SUMMARY"
   si-fra:
-    needs: [se-etter, mac, motor]
+    needs: [se-etter, motor]
     if: failure() && needs.se-etter.outputs.ny
     runs-on: ubuntu-latest
     timeout-minutes: 5
