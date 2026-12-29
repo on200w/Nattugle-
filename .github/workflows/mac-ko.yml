@@ -1,0 +1,11 @@
+# Midlertidig: måler hvor lenge hver Mac-type må vente på maskin.
+name: Mac-kø
+on: { push: { branches: [mac-ko] } }
+permissions: { contents: read }
+jobs:
+  ko:
+    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15, macos-26, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    steps:
+      - run: sw_vers; uname -m
