@@ -1,4 +1,8 @@
 [
+  {"v": "0.14.2", "points": [
+    ["Utvidelser starter igjen", "Utvidelser som tegner sitt eget ikon, kunne låse seg mens de startet, særlig når du har flere. Det er rettet."],
+    ["Nattugle for Mac er ustabil", "Utvidelser kan fortsatt slutte å svare på Mac. Meld gjerne fra om feil, og si hvilken Mac du har."]
+  ]},
   {"v": "0.14.1", "points": [
     ["Eldre Mac", "Nattugle finnes nå også for Mac med Intel-prosessor. Den utgaven er ustabil, så meld gjerne fra om feil."],
     ["Bilder av det nye", "Nyheter som endrer utseendet, vises med bilde. Fra menyen ser du den nyeste versjonen, og en knapp viser de eldre."],

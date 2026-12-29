@@ -8,7 +8,7 @@ mac=$(sed -n 's/^version: *//p' dist/latest-mac.yml)
 (cd dist && sha256sum Nattugle-Chromium-installer.exe Nattugle-Chromium-Mac-*.dmg | tee SHA256SUMS.txt)
 {
   node -p "const n = JSON.parse(fs.readFileSync('src/nytt.json')).find((x) => x.v === '$v'); (n ? n.points.map(([a, b]) => '- **' + a + '.** ' + b).join('\n') : 'Sikkerhetsrettelser i motoren.') + '\n'"
-  printf 'Windows: last ned `Nattugle-Chromium-installer.exe`.\nMac med M1 eller nyere: `Nattugle-Chromium-Mac-arm64.dmg`.'
+  printf 'Windows: last ned `Nattugle-Chromium-installer.exe`.\nMac med M1 eller nyere: `Nattugle-Chromium-Mac-arm64.dmg` (ustabil).'
   [ -e dist/Nattugle-Chromium-Mac-x64.dmg ] && printf ' Mac med Intel: `Nattugle-Chromium-Mac-x64.dmg` (ustabil).'
   [ "$mac" = "$v" ] || printf '\n\n**Mac-filene her er fortsatt versjon %s.** Denne versjonen er foreløpig bare klar for Windows.' "$mac"
   printf '\nInstallerte versjoner oppdaterer seg selv.\n\nSHA-256:\n```\n'
