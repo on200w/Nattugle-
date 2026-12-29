@@ -1,0 +1,23 @@
+name: Maaling av minne
+on: { push: { branches: [maaling-ram] } }
+permissions: { contents: read }
+jobs:
+  ram:
+    strategy: { fail-fast: false, matrix: { start: [0, 1, 2] } }
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/klargjor
+      - run: node tests/ram.mjs ${{ matrix.start }}
+  prover:
+    strategy: { fail-fast: false, matrix: { hva: ['filer motor app', 'bokser passord-og-utvidelser', 'nedlasting vindu lukke krasj'] } }
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/klargjor
+      - run: cargo test
+      - run: for t in ${{ matrix.hva }}; do echo "== $t"; node tests/$t.mjs || exit 1; done
