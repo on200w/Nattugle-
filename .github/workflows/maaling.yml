@@ -1,0 +1,18 @@
+name: Maaling
+on: { push: { branches: [maaling] } }
+permissions: { contents: read }
+jobs:
+  intel:
+    strategy: { fail-fast: false, matrix: { nr: [1, 2, 3] } }
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/klargjor
+      - run: mkdir -p dist && curl -fsSL -o dist/Nattugle-Chromium-Mac-x64.dmg https://github.com/on200w/Nattugle-/releases/download/v0.16.0/Nattugle-Chromium-Mac-x64.dmg && shasum -a 256 dist/*.dmg && uptime
+      - run: node tests/mac-installert.mjs
+        timeout-minutes: 20
+      - if: always()
+        run: node tests/passord-og-utvidelser.mjs
+        env: { UTVIDELSER_KAN_SVIKTE: 1 }
+        timeout-minutes: 15
