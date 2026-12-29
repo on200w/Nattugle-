@@ -150,13 +150,14 @@ function setup(ui) {
   /**
    * Ser til at bakgrunnsdelen kommer i gang, for uten den gjør utvidelsen ingenting. Motoren starter den selv, og på
    * en treg maskin tar det mer enn et sekund. Ber vi om en start imens, blir den aldri ferdig, så her ventes det.
+   * Er den ikke i gang etter fem sekunder, har den stoppet for godt i motoren, og da hjelper det å laste utvidelsen igjen.
    */
   async function wake(ses, x, from) {
     const scope = `chrome-extension://${x.id}/`, loaded = () => ses.extensions.getExtension(x.id);
     const running = () => Object.values(ses.serviceWorkers.getAllRunning()).some((w) => w.scope === scope);
     if (!loaded()?.manifest.background?.service_worker) return;
-    for (let left = 2; ; left--) {
-      for (let asked = false; Date.now() - from < 12e3;) {
+    for (let left = 3; ; left--) {
+      for (let asked = false; Date.now() - Math.max(from, starts.get(ses)) < (starts.get(ses) < from ? 12e3 : 5e3);) {
         await new Promise((r) => setTimeout(r, 100));
         if (!loaded() || running()) return; // slått av eller fjernet imens, eller i gang
         if (!asked && Date.now() - from > 3000 && starts.get(ses) < from) { asked = true; ses.serviceWorkers.startWorkerForScope(scope).catch(() => {}); }
