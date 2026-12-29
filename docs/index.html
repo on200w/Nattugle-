@@ -261,7 +261,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 
 <section class="b" id="last-ned"><div class="i">
   <h2>Last ned Nattugle</h2>
-  <p>Nyeste utgivelse er <span data-v>0.16.0</span>. Nattugle er gratis, og koden er åpen.</p>
+  <p>Nattugle er gratis, og koden er åpen.</p>
   <div class="filer">
     <div class="fil" id="last-ned-windows">
       <h3>Windows</h3>
@@ -271,7 +271,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
         <div>
           <h4>PC med 64-bit Windows</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
-          <p class="dus">Filen er på <span data-mb>119</span>&nbsp;MB.</p>
+          <p class="dus">Versjon <span data-v>0.16.0</span>, <span data-mb>119</span>&nbsp;MB</p>
           <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-windows" data-sjekk="sjekk" aria-label="Slik sjekker du filen for Windows">Slik sjekker du</button></div><code data-sha>6400923ef7b0d53877d20069e584e676347cec9506cac0e50756796bc12a55a8</code></div>
         </div>
       </div>
@@ -285,13 +285,13 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
         <div>
           <h4>Mac med M1 eller nyere</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Last ned for M1</a>
-          <p class="dus">Filen er på <span data-mb-arm64>114</span>&nbsp;MB.</p>
+          <p class="dus">Versjon <span data-v-arm64>0.16.0</span>, <span data-mb-arm64>114</span>&nbsp;MB</p>
           <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for M1">Slik sjekker du</button></div><code data-sha-arm64>bce7e491917129a293887ca08391b144c1989b60fbea71d2a6d4a773092f4e8a</code></div>
         </div>
         <div>
           <h4>Eldre Mac med Intel</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-x64.dmg">Last ned for Intel</a>
-          <p class="dus">Filen er på <span data-mb-x64>120</span>&nbsp;MB.</p>
+          <p class="dus">Versjon <span data-v-x64>0.16.0</span>, <span data-mb-x64>120</span>&nbsp;MB</p>
           <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for Intel">Slik sjekker du</button></div><code data-sha-x64>549c3bee5de1c92442e4c2b86c715cc11631da3c61186001c0ee29e3a3bf42e3</code></div>
         </div>
       </div>
@@ -460,11 +460,15 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     try { await navigator.clipboard.writeText(tekst()); svar('Kopiert. Lim den inn i en melding til den som tipset deg.'); } catch { svar('Nettleseren lot oss ikke kopiere. Merk teksten i feltet og kopier den selv.'); }
   };
   // Nedlastingen peker alltid på nyeste utgivelse, så tallene hentes derfra. Uten svar står tallene fra da siden ble laget.
-  fetch('https://api.github.com/repos/on200w/Nattugle-/releases/latest').then((r) => (r.ok ? r.json() : null)).then((u) => {
+  // Mac kan ligge etter Windows, og da følger de forrige Mac-filene med videre. En fil har derfor versjonen til den eldste utgivelsen med samme sum.
+  const hent = (del) => fetch('https://api.github.com/repos/on200w/Nattugle-/releases' + del).then((r) => (r.ok ? r.json() : Promise.reject()));
+  Promise.all([hent('/latest'), hent('?per_page=30')]).then(([nyeste, utgivelser]) => {
+    const tall = (u) => u.tag_name.replace(/^v/, '');
     for (const [navn, slutt] of [['installer.exe', ''], ['Mac-arm64.dmg', '-arm64'], ['Mac-x64.dmg', '-x64']]) {
-      const f = u?.assets.find((a) => a.name === `Nattugle-Chromium-${navn}`), sha = /^sha256:([0-9a-f]{64})$/.exec(f?.digest)?.[1];
+      const fil = (u) => u.assets.find((a) => a.name === `Nattugle-Chromium-${navn}`), f = fil(nyeste), sha = /^sha256:([0-9a-f]{64})$/.exec(f?.digest)?.[1];
       if (!sha) continue;
-      alle(`sha${slutt}`, sha); alle('v', u.tag_name.replace(/^v/, '')); alle(`mb${slutt}`, Math.round(f.size / 1e6));
+      const fra = utgivelser.filter((u) => fil(u)?.digest === f.digest).sort((a, b) => a.published_at.localeCompare(b.published_at))[0] || nyeste;
+      alle(`sha${slutt}`, sha); alle(`v${slutt}`, tall(fra)); alle(`mb${slutt}`, Math.round(f.size / 1e6));
     }
   }).catch(() => {});
 }
