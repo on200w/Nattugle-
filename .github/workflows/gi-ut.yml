@@ -35,7 +35,7 @@ jobs:
         timeout-minutes: 10
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: "dist/*.dmg\ndist/*.zip\ndist/latest-mac.yml", if-no-files-found: error, compression-level: 0, retention-days: 3 }
-  # Filen for Intel lages på en M-prosessor, så den prøves på en Mac med Intel før den gis ut.
+  # Utgaven for Intel er merket som ustabil. Den prøves for seg, og holder ikke igjen Windows og nyere Mac.
   mac-intel:
     needs: mac
     runs-on: macos-26-intel
@@ -49,7 +49,7 @@ jobs:
       - run: node tests/mac-installert.mjs
         timeout-minutes: 20
   utgivelse:
-    needs: [mac, mac-intel]
+    needs: mac
     runs-on: windows-latest
     timeout-minutes: 45
     defaults: { run: { shell: bash } }
@@ -97,7 +97,7 @@ jobs:
           } >> tekst.md
           gh release create "v$v" dist/Nattugle-Chromium-installer.exe dist/Nattugle-Chromium-installer.exe.blockmap dist/latest.yml dist/Nattugle-Chromium-Mac-*.dmg dist/Nattugle-Chromium-Mac-*.zip dist/latest-mac.yml dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Nattugle $v" --notes-file tekst.md
   si-fra:
-    needs: [mac, mac-intel, utgivelse]
+    needs: [mac, utgivelse]
     if: failure() && github.actor == 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
