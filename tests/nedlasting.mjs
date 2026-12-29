@@ -72,7 +72,11 @@ const visit = async (u) => { await main((n, x) => n.go(x), u); await until(async
 const get = async (host, ext = 'bin') => { const at = Date.now(); await visit(`https://${host}/`); await page(`location.href='/fil.${ext}'`); await until(() => hosts[host]?.asked); await main((n) => n.act('newtab')); return at; };
 const row = (host) => list().then((l) => l.find((x) => x.name.startsWith(host)));
 const list = async () => { await main((n) => n.act('downloads')); await until(async () => (await url()) === 'nattugle://app/downloads'); return page('[...document.querySelectorAll(".row")].map((r)=>({name:r.querySelector("b").textContent,text:r.querySelector("small").textContent,buttons:[...r.querySelectorAll("button")].map((b)=>b.textContent)}))'); };
-const press = async (host, text) => { await list(); return page(`[...document.querySelectorAll(".row")].find((r)=>r.querySelector("b").textContent.startsWith("${host}")).querySelectorAll("button").forEach((b)=>{if(b.textContent==="${text}")b.click()})`); };
+const press = async (host, text) => {
+  await list();
+  const hit = await until(() => page(`(()=>{const b=[...([...document.querySelectorAll(".row")].find((r)=>r.querySelector("b").textContent.startsWith("${host}"))?.querySelectorAll("button")??[])].find((b)=>b.textContent==="${text}");b?.click();return !!b})()`));
+  if (!hit) check(`knappen «${text}» finnes for ${host}`, false, await row(host));
+};
 const whole = (host, ext = 'bin') => { const f = path.join(downloads, `${host}.${ext}`); return files().includes(`${host}.${ext}`) && sum(readFileSync(f)) === sum(FILE.subarray(0, RULES[host]?.size)); };
 const finished = (host, ext, ms = 30000) => until(async () => /^Ferdig/.test((await row(host))?.text) && whole(host, ext), ms);
 
