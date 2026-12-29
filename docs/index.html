@@ -163,7 +163,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
       <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
       <a class="knapp" data-mac href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Last ned for Mac</a>
     </div>
-    <small>Gratis. Versjon <span data-v>0.14.2</span>. Windows&nbsp;10 og&nbsp;11 (64-bit, <span data-mb>119</span> MB). Mac med M1 eller nyere og macOS&nbsp;13 (<span data-mb-arm64>114</span> MB), foreløpig versjon 0.14.0.<br>Eldre Mac med Intel-prosessor støttes ikke ennå.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
+    <small>Gratis. Versjon <span data-v>0.14.2</span>. Windows&nbsp;10 og&nbsp;11 (64-bit, <span data-mb>119</span> MB). Mac med M1 eller nyere og macOS&nbsp;13 (<span data-mb-arm64>114</span> MB).<br><a href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-x64.dmg">Har du en eldre Mac med Intel-prosessor?</a><br>Mac-utgavene er ustabile: Utvidelser kan slutte å svare, oftest på Intel, og de er ikke prøvd på en vanlig Mac ennå.<br>Dette er en tidlig versjon. <a href="#kontroll">Kontroller filen med SHA-256</a></small>
   </div></div></div>
 </header>
 <main>
@@ -244,13 +244,15 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   <p class="dus">Fingeravtrykket viser at filen er uendret, ikke hvem som har laget den. Hver utgivelse bygges derfor åpent på GitHub, som også lager et signert bevis på hvilken kildekode filen kommer fra. Har du GitHub CLI, sjekker du det med <code>gh attestation verify Nattugle-Chromium-installer.exe --repo on200w/Nattugle-</code></p>
   </div></details>
   <details id="sjekk-mac"><summary>Vis hvordan du kontrollerer filen på Mac</summary><div class="innhold">
-  <dl><dt>Mac med M1 eller nyere</dt><dd>Nattugle-Chromium-Mac-arm64.dmg, <code data-sha-arm64>f90b77d243179f35534311cd11778bb521612dd41546543d6be07bf6e18464b3</code></dd></dl>
+  <dl><dt>Mac med M1 eller nyere</dt><dd>Nattugle-Chromium-Mac-arm64.dmg, <code data-sha-arm64>2f5072b5ac555c2dd3cda3b7c1c79cc77c71f1bb2418a2c5f2e07b0f9d63c7ec</code></dd><dt>Mac med Intel</dt><dd>Nattugle-Chromium-Mac-x64.dmg, <code data-sha-x64>53cefc01673a6fea4a5846acce3a7ff3ea0c1ce1283a5526f6fc6d2cacb723df</code></dd></dl>
   <ol>
     <li>Åpne <b>Terminal</b>. Du finner den ved å trykke ⌘ + mellomrom og skrive navnet.</li>
     <li>Kopier linjen under, lim den inn og trykk Enter. Den gjelder Mac med M1 eller nyere og en fil i Nedlastinger.</li>
     <li>Slutter svaret med <b>OK</b>, er filen riktig. Står det <b>FAILED</b>, skal du ikke åpne den. Slett den og last ned på nytt.</li>
   </ol>
-  <div class="kode"><code id="linje-mac">echo "<span data-sha-arm64>f90b77d243179f35534311cd11778bb521612dd41546543d6be07bf6e18464b3</span>  $HOME/Downloads/Nattugle-Chromium-Mac-arm64.dmg" | shasum -a 256 -c</code><button id="kopier-mac" type="button">Kopier</button></div>
+  <div class="kode"><code id="linje-mac">echo "<span data-sha-arm64>2f5072b5ac555c2dd3cda3b7c1c79cc77c71f1bb2418a2c5f2e07b0f9d63c7ec</span>  $HOME/Downloads/Nattugle-Chromium-Mac-arm64.dmg" | shasum -a 256 -c</code><button id="kopier-mac" type="button">Kopier</button></div>
+  <p>Har du en Mac med Intel, bruker du denne:</p>
+  <div class="kode"><code id="linje-intel">echo "<span data-sha-x64>53cefc01673a6fea4a5846acce3a7ff3ea0c1ce1283a5526f6fc6d2cacb723df</span>  $HOME/Downloads/Nattugle-Chromium-Mac-x64.dmg" | shasum -a 256 -c</code><button id="kopier-intel" type="button">Kopier</button></div>
   </div></details>
   <p><a href="https://github.com/on200w/Nattugle-/releases/latest">Se utgivelsen på GitHub</a></p>
 </div></section>
@@ -328,7 +330,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     }
   }
   const alle = (navn, tekst) => document.querySelectorAll(`[data-${navn}]`).forEach((e) => { e.textContent = tekst; });
-  for (const [knapp, linje] of [['kopier', 'linje'], ['kopier-mac', 'linje-mac']]) {
+  for (const [knapp, linje] of [['kopier', 'linje'], ['kopier-mac', 'linje-mac'], ['kopier-intel', 'linje-intel']]) {
     const k = document.getElementById(knapp);
     k.onclick = async () => { await navigator.clipboard.writeText(document.getElementById(linje).textContent); k.textContent = 'Kopiert'; setTimeout(() => { k.textContent = 'Kopier'; }, 2000); };
   }
@@ -372,7 +374,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   };
   // Nedlastingen peker alltid på nyeste utgivelse, så tallene hentes derfra. Uten svar står tallene fra da siden ble laget.
   fetch('https://api.github.com/repos/on200w/Nattugle-/releases/latest').then((r) => (r.ok ? r.json() : null)).then((u) => {
-    for (const [navn, slutt] of [['installer.exe', ''], ['Mac-arm64.dmg', '-arm64']]) {
+    for (const [navn, slutt] of [['installer.exe', ''], ['Mac-arm64.dmg', '-arm64'], ['Mac-x64.dmg', '-x64']]) {
       const f = u?.assets.find((a) => a.name === `Nattugle-Chromium-${navn}`), sha = /^sha256:([0-9a-f]{64})$/.exec(f?.digest)?.[1];
       if (!sha) continue;
       alle(`sha${slutt}`, sha); alle('v', u.tag_name.replace(/^v/, '')); alle(`mb${slutt}`, Math.round(f.size / 1e6));
