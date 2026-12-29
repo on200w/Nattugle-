@@ -1,4 +1,8 @@
 [
+  {"v": "0.16.0", "points": [
+    ["Bedre på PC-er med lite minne", "Minnesparing legger ubrukte faner i dvale tidligere og holder minnebruken lavere. Den slår seg på av seg selv når PC-en har 8 GB eller mindre, og du kan slå den av eller på under Faner i innstillingene."],
+    ["Gir fra seg minne i tide", "Er PC-en nesten tom for minne, legger Nattugle fanene du ikke har brukt på lengst, i dvale. «Frigjør minne nå» i menyen gjør det med en gang."]
+  ]},
   {"v": "0.15.1", "points": [
     ["Velg stil på klokka", "Trykk på klokka på startsiden. Du kan velge mellom seks stiler, og bestemme størrelse, farge og om datoen vises.", "klokke"]
   ]},

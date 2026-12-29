@@ -10,6 +10,7 @@ const importer = require('./import');
 const standard = require('./standard');
 const extensions = require('./extensions');
 const { MAC, bundle, menuBar } = require('./mac');
+const saver = require('./saver');
 
 const { op, SECRET } = store;
 const LOCAL = process.env.LOCALAPPDATA || app.getPath('appData');
@@ -737,18 +738,29 @@ const idle = (t, wait) => t.id !== active && t.wc && !t.audio && !t.dirty && !t.
 
 const canRest = (t) => idle(t, -1);
 
+/** Minnet på maskinen. Prøvene bestemmer det selv, så de går likt på alle maskiner. */
+const TEST = process.env.NATTUGLE_TEST && !app.isPackaged ? { total: 16384, free: 8192 } : null;
+const machine = () => TEST || saver.machine();
+
 function tick() {
   store.save(sessionNow());
-  const { sleep_minutes: minutes, memory_limit: limit } = store.settings;
+  const now = machine(), { save, minutes, limit, tight } = saver.limits(store.settings, now), wait = save || tight ? 30e3 : 60e3;
   let asleep = minutes ? tabs.filter((t) => idle(t, minutes * 60e3)) : [];
-  // Over grensen tas én om gangen, den som er minst brukt. Neste runde ser hva det hjalp.
-  if (limit && !asleep.length && memory() > limit) asleep = tabs.filter((t) => idle(t, 60e3)).sort((a, b) => a.lastActive - b.lastActive).slice(0, 1);
+  // Over grensen, eller når maskinen har lite igjen, tas én om gangen, den som er minst brukt. Neste runde ser hva det hjalp.
+  if (!asleep.length && (tight || (limit && memory() > limit))) asleep = tabs.filter((t) => idle(t, wait)).sort((a, b) => a.lastActive - b.lastActive).slice(0, 1);
   for (const t of asleep) t.sleep();
   if (asleep.length) push();
 }
 
 /** Legger faner i dvale med en gang, når brukeren ber om det. De som ikke kan sove uten at noe går tapt, blir stående. */
 function rest(list) { for (const t of list) if (canRest(t)) t.sleep(); push(); }
+
+/** Fra menyen: alle faner som kan hvile, også i de andre arbeidsområdene. */
+function free() {
+  const list = tabs.filter(canRest), n = list.length;
+  rest(list);
+  say(`${n} ${n === 1 ? 'fane' : 'faner'} er lagt i dvale. Trykk på en av dem for å åpne den igjen.`);
+}
 
 function createWindow() {
   const w = store.settings.window, area = w && screen.getDisplayMatching({ x: w[0], y: w[1], width: w[2] - w[0], height: w[3] - w[1] }).workArea;
@@ -876,7 +888,7 @@ app.whenReady().then(async () => {
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, openSecret, endSecret, sendToRoom, open, go, close: closeTab, rest, canRest, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say('Nattugle bruker skjermkortet fra neste gang den starter.'); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, openSecret, endSecret, sendToRoom, open, go, close: closeTab, rest, canRest, idle: () => tabs.filter(canRest), free, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say('Nattugle bruker skjermkortet fra neste gang den starter.'); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   menuLine();
   applyTheme();
@@ -935,4 +947,4 @@ app.whenReady().then(async () => {
   app.exit(1);
 });
 
-if (process.env.NATTUGLE_TEST && !app.isPackaged) globalThis.nattugle = { crash, get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, openSecret, endSecret, goRoom, addRoom, removeRoom, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };
+if (TEST) globalThis.nattugle = { crash, machine: TEST, realMachine: saver.machine, get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, openSecret, endSecret, goRoom, addRoom, removeRoom, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

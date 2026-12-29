@@ -552,6 +552,37 @@ check('spørsmål om ny versjon får svar', await until(async () => (await ui('d
   await openMenu('menu-tab', { id: nap }); await pickItem('Legg alle andre i dvale');
   check('alle andre legges i dvale, men ikke halvskrevne skjemaer', await until(async () => (await here()).every((t) => t.awake === (t.now || t.dirty))), await here());
 }
+// Minnesparing
+{
+  const { limits, on } = require('../app/saver.js'), gb = (n) => n * 1024;
+  const plain = { saver: 'auto', sleep_minutes: 15, memory_limit: 1500 };
+  check('minnesparing slår seg på med 8 GB eller mindre', on('auto', gb(4)) && on('auto', gb(8)) && !on('auto', gb(12)) && on('on', gb(32)) && !on('off', gb(4)));
+  const weak = limits(plain, { total: gb(4), free: gb(2) }), strong = limits(plain, { total: gb(16), free: gb(8) });
+  check('sparingen setter lavere grenser', weak.minutes === 3 && weak.limit === 614 && !weak.tight && strong.minutes === 15 && strong.limit === 1500, [weak, strong]);
+  const own = limits({ saver: 'on', sleep_minutes: 1, memory_limit: 500 }, { total: gb(8), free: gb(4) }), never = limits({ saver: 'on', sleep_minutes: 0, memory_limit: 0 }, { total: gb(8), free: gb(4) });
+  check('men aldri slappere enn det brukeren har valgt', own.minutes === 1 && own.limit === 500 && never.minutes === 0 && never.limit === 1200, [own, never]);
+  check('lite ledig minne merkes på alle maskiner', limits(plain, { total: gb(16), free: 900 }).tight && limits(plain, { total: gb(4), free: 390 }).tight && !limits({ ...plain, saver: 'off' }, { total: gb(4), free: 100 }).tight);
+  const real = await main((x) => x.realMachine());
+  check('minnet på maskinen leses', real.total > 1000 && real.free > 100 && real.free <= real.total, real);
+
+  const now = (await state()).active;
+  for (const u of ['https://andre.test/', 'https://bar.test/']) await visit2(u);
+  async function visit2(u) { await main((n, x) => { const had = n.state().tabs.map((t) => t.id); n.open(x, { background: true }); return had; }, u).then((had) => until(() => main((n, [x, had]) => n.state().tabs.some((t) => !had.includes(t.id) && t.url === x && t.title && !t.loading), [u, had]))); }
+  await main((x) => { for (const t of x.state().tabs) t.lastActive -= 45e3; x.op('set', { key: 'sleep_minutes', value: 0 }); });
+  const before = await awake();
+  await main((x) => x.tick());
+  check('faner blir stående når maskinen har nok minne', (await awake()) === before, [before, await awake()]);
+  await main((x) => { x.machine.free = 300; x.tick(); });
+  check('er maskinen nesten tom for minne, hviler fanen som er minst brukt', (await awake()) === before - 1, [before, await awake()]);
+  await main((x) => { x.op('set', { key: 'saver', value: 'off' }); x.tick(); });
+  check('men ikke når sparingen er av', (await awake()) === before - 1);
+  await main((x) => { x.machine.free = 8192; x.op('set', { key: 'saver', value: 'tull' }); });
+  check('en ukjent verdi blir automatisk', (await main((x) => x.settings().saver)) === 'auto');
+  await visit2('https://andre.test/');
+  await openMenu('menu-main'); await pickItem('Frigjør minne nå');
+  check('frigjør minne fra menyen', await until(async () => (await state()).tabs.every((t) => (t.id === now || t.dirty) === t.awake)), await state());
+  await main((x) => { x.op('set', { key: 'sleep_minutes', value: 15 }); for (const u of ['https://andre.test/', 'https://bar.test/']) for (const t of x.state().tabs.filter((t) => t.url === u && !t.wc)) x.close(t.id); });
+}
 const folder = await openMenu('menu-marks', { folder: 'Dyr' });
 check('mappe på bokmerkelinjen', folder.join() === 'Rev,Alle bokmerker' || folder.join() === 'Ingen bokmerker ennå,Alle bokmerker', folder);
 await openMenu('menu-mark', { i: 1 });

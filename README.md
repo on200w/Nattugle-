@@ -92,6 +92,9 @@ andre programmer i Nattugle. HTML-filer på PC-en kan også åpnes, enten derfra
   De vises med en måne, og du kan også legge dem i dvale selv ved å høyreklikke på fanen.
   Faner med lyd, kamera, mikrofon eller påbegynte skjemaer røres ikke.
 - Gjenåpnede faner lastes først når du klikker på dem.
+- «Minnesparing» slår seg på av seg selv på maskiner med 8 GB eller mindre. Da hviler ubrukte faner etter 3 minutter, og
+  minnegrensen settes til 15 % av minnet på maskinen, mellom 500 og 1200 MB. Du kan slå den av eller på i innstillingene.
+- Er maskinen nesten tom for minne, legges den fanen du ikke har brukt på lengst, i dvale, også om Nattugle selv bruker lite.
 
 ## Hvis Nattugle krasjer
 
