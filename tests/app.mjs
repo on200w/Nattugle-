@@ -469,12 +469,12 @@ for (const [i, name] of ['vern', 'utvidelser', 'utseende', 'omrader', 'standard'
 if (name === 'utvidelser') check('utvidelsene har logo', await until(() => page('[...document.querySelectorAll("#exts img")].filter((i) => i.naturalWidth === 64).length === 6')));
 if (name === 'utvidelser') check('anbefalte utvidelser på velkomstsiden', (await page('[...document.querySelectorAll("#exts b")].map((b) => b.textContent).join()')).startsWith('SponsorBlock,') && (await page('document.querySelectorAll("#exts button:not(:disabled)").length')) === 6);
 if (name === 'standard') {
-  await main((_, __, e) => { globalThis.opened = []; globalThis.standard = '/annen'; e.app.getApplicationInfoForProtocol = async () => ({ path: globalThis.standard }); e.shell.openExternal = async (u) => { globalThis.opened.push(u); }; e.app.setAsDefaultProtocolClient = (p) => { globalThis.opened.push(p); return true; }; });
+  await main((_, __, e) => { globalThis.opened = []; globalThis.standard = '/annen'; e.app.isDefaultProtocolClient = () => globalThis.standard === process.execPath; e.app.getApplicationInfoForProtocol = async () => ({ path: globalThis.standard }); e.shell.openExternal = async (u) => { globalThis.opened.push(u); }; e.app.setAsDefaultProtocolClient = (p) => { globalThis.opened.push(p); return true; }; });
   await page('send({ t: "standard" })');
   await until(() => page('!!document.querySelector("#standard button")'));
   await page('document.querySelector("#standard button").click()');
   check('valget av standardnettleser går til systemet', await until(async () => (await main(() => globalThis.opened.join())) === (MAC ? 'http,https' : 'ms-settings:defaultapps?registeredAppUser=Nattugle')));
-  await main((x) => { globalThis.standard = process.platform === 'darwin' ? process.execPath.replace(/\.app\/.*/, '.app') : process.execPath; x.state().win.emit('focus'); });
+  await main((x) => { globalThis.standard = process.execPath; x.state().win.emit('focus'); });
   check('siden ser at Nattugle er valgt', await until(async () => (await page('document.querySelector("#standard").textContent')).startsWith('Nattugle er standardnettleseren')));
 }
 if (name === 'omrader') { await page('document.querySelector("#ideas button").click()'); check('område fra velkomstsiden', await until(async () => (await main((x) => x.settings().rooms.length)) === 3)); } }

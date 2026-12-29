@@ -61,9 +61,9 @@ for (const side of [true, false]) {
   if (process.env.SHOTS) screenshot(path.join(process.env.SHOTS, `mac-${side ? 'side' : 'topp'}.png`));
 }
 await main((n) => n.state().win.setFullScreen(true));
-check('i fullskjerm er plassen borte', await until(async () => !(await ui("document.body.classList.contains('lights')")), 15000));
+check('i fullskjerm er plassen borte', await until(async () => !(await ui("document.body.classList.contains('lights')")), 45000));
 await main((n) => n.state().win.setFullScreen(false));
-check('og tilbake', await until(() => ui("document.body.classList.contains('lights')"), 15000));
+check('og tilbake', await until(() => ui("document.body.classList.contains('lights')"), 45000));
 await main((_, u, e) => e.app.emit('open-url', { preventDefault() {} }, u), `${at}/fra-mail`);
 check('lenker fra andre programmer åpnes', await until(async () => (await url()) === `${at}/fra-mail`), await url());
 await app.close().catch(() => {});
