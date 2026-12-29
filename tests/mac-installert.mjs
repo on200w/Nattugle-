@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { screenshot } from './skjermbilde.mjs';
+import { seesUi } from './grensesnitt.mjs';
 
 const { build } = JSON.parse(readFileSync('package.json', 'utf8')), meta = readFileSync('app/package.json', 'utf8'), { version } = JSON.parse(meta), arch = process.arch;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,6 +94,7 @@ process.kill(+alive()[0], 'SIGTERM');
 must('og kan lukkes', await until(() => !alive().length, 20e3), alive().join());
 // Samme data som før: passordene skal kunne leses uten at macOS spør om noe.
 p = start(); await sleep(9000); shot('samme-data');
+await seesUi(must);
 must('nøkkelen er den samme', key() === k0);
 const log = existsSync(`${data}/feil.log`) ? readFileSync(`${data}/feil.log`, 'utf8') : '';
 must('ingen feil i loggen', !log, log);

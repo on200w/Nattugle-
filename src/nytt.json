@@ -1,4 +1,7 @@
 [
+  {"v": "0.17.1", "points": [
+    ["Faner, meny og adressefelt er tilbake", "I 0.17.0 var hele den øverste linjen tom i den ferdig installerte utgaven. Det er rettet. Fanene og innstillingene dine er som før."]
+  ]},
   {"v": "0.17.0", "points": [
     ["Nedlastinger fortsetter der de slapp", "Store filer fortsetter etter at Nattugle har vært lukket, og når nettet har vært borte. Er lenken utløpt, laster du bare ned filen på nytt fra nettstedet, så brukes det som alt er hentet."],
     ["Mer kontroll", "Nattugle spør før et nettsted laster ned mange filer på en gang, og viser hvilken side som fyller skjermen i fullskjerm. Utvidelser får bare det de har bedt om."]

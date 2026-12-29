@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { screenshot } from './skjermbilde.mjs';
+import { seesUi } from './grensesnitt.mjs';
 
 const { productName: name, nsis } = JSON.parse(readFileSync('package.json', 'utf8')).build;
 const setup = path.resolve('dist', nsis.artifactName.replace('${ext}', 'exe'));
@@ -32,7 +33,7 @@ must('lisensene ligger i egen mappe', existsSync(path.join(dir, 'resources', 'li
 const command = reg('Classes\\NattugleURL\\shell\\open\\command');
 must(`lenker åpnes med programmet (${command})`, command === `"${path.join(dir, name + '.exe')}" -- "%1"`);
 const data = mkdtempSync(path.join(tmpdir(), 'nattugle-'));
-const p = spawn(path.join(dir, name + '.exe'), [], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore' });
+const p = spawn(path.join(dir, name + '.exe'), ['--remote-debugging-port=9333'], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore' });
 let code = null;
 p.on('exit', (c) => { code = c; });
 const built = path.join(data, `filters-${JSON.parse(readFileSync('app/package.json', 'utf8')).version}.dat`), t0 = Date.now();
@@ -41,6 +42,7 @@ console.log('filtre etter', Math.round((Date.now() - t0) / 1000), 's:', readdirS
 if (existsSync(path.join(data, 'feil.log'))) console.log(readFileSync(path.join(data, 'feil.log'), 'utf8'));
 must('programmet kjører', code === null);
 must('filtrene er bygget', existsSync(built));
+await seesUi(must);
 if (process.env.SHOTS) screenshot(path.join(process.env.SHOTS, 'installert.png'));
 // Som når Windows åpner en lenke mens nettleseren kjører
 execFileSync(path.join(dir, name + '.exe'), ['--', 'https://example.com/?fra=windows'], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore', timeout: 30e3 });

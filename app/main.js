@@ -928,15 +928,26 @@ function free() {
   say(`${n} ${n === 1 ? 'fane' : 'faner'} er lagt i dvale. Trykk på en av dem for å åpne den igjen.`);
 }
 
+/** Grensesnittet har en egen adresse og en egen økt som ingen nettside deler. Med file:// ville den ferdige utgaven ikke fått lese det i app.asar. */
+const UI = 'nattugle://ui/', UI_FILES = { 'ui.html': 'text/html; charset=utf-8', 'ui.css': 'text/css; charset=utf-8', ...Object.fromEntries(['ui.js', 'menu.js', 'box.js'].map((f) => [f, 'text/javascript; charset=utf-8'])) };
+function uiSession() {
+  const ses = session.fromPartition('grensesnitt', { cache: false });
+  ses.protocol.handle('nattugle', (req) => {
+    const file = req.url.startsWith(UI) ? req.url.slice(UI.length) : '';
+    return Object.hasOwn(UI_FILES, file) ? new Response(fs.readFileSync(path.join(__dirname, file)), { headers: { 'Content-Type': UI_FILES[file] } }) : new Response('', { status: 404 });
+  });
+  return ses;
+}
+
 function createWindow() {
   const w = store.settings.window, area = w && screen.getDisplayMatching({ x: w[0], y: w[1], width: w[2] - w[0], height: w[3] - w[1] }).workArea;
   // En skjerm kan være koblet fra siden sist.
   const seen = w && w[2] - w[0] > 300 && w[0] < area.x + area.width - 80 && w[2] > area.x + 80 && w[1] >= area.y - 20 && w[1] < area.y + area.height - 80;
   win = new BaseWindow({ ...(seen ? { x: w[0], y: w[1], width: w[2] - w[0], height: w[3] - w[1] } : { width: 1280, height: 860 }), minWidth: 420, minHeight: 320, show: false, title: 'Nattugle', icon: path.join(__dirname, 'nattugle.ico'), titleBarStyle: 'hidden' });
-  ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui-preload.js'), sandbox: true, contextIsolation: true, transparent: true } });
+  ui = new WebContentsView({ webPreferences: { session: uiSession(), preload: path.join(__dirname, 'ui-preload.js'), sandbox: true, contextIsolation: true, transparent: true } });
   ui.setBackgroundColor('#00000000');
   win.contentView.addChildView(ui);
-  ui.webContents.loadFile(path.join(__dirname, 'ui.html'));
+  ui.webContents.loadURL(`${UI}ui.html`).catch(log);
   // Uten grensesnittet er vinduet ubrukelig, så det lastes igjen hvis prosessen dør.
   let again = 0;
   ui.webContents.on('render-process-gone', (_, d) => { if (d.reason !== 'clean-exit' && !quitting && again++ < 5) { hideMenu(); ui.webContents.reload(); } });
