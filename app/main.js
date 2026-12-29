@@ -761,7 +761,7 @@ function createWindow() {
   ui.webContents.on('before-input-event', (e, i) => key(e, i, null));
   ui.webContents.on('context-menu', (_, p) => { if (p.isEditable) menus.field(p); });
   if (seen && w[4]) win.maximize();
-  win.on('resize', () => { hideMenu(); layout(); });
+  win.on('resize', () => { hideMenu(); layout(); if (MAC) push(); });
   win.on('blur', () => { hideMenu(); push(); });
   for (const n of ['maximize', 'unmaximize', 'restore', 'focus']) win.on(n, push);
   for (const n of ['minimize', 'restore']) win.on(n, () => ui.webContents.send('ui', { t: 'cool' }));

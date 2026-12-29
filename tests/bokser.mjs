@@ -151,7 +151,8 @@ for (const mode of ['dark', 'light']) { await main((n, m, e) => { n.settings().m
 
 check('ingen av Windows sine egne bokser ble brukt', (await main(() => globalThis.native)) === 0);
 const ended = new Promise((r) => app.once('exit', () => r(true)));
-await main((n) => { setTimeout(() => n.state().win.close(), 50); }).catch(() => {});
+// På Mac lukkes et vindu først når overgangen fra fullskjerm er ferdig, og den stopper av og til på GitHubs maskiner. Der avsluttes programmet i stedet.
+await main((n, _, e) => { setTimeout(() => (process.platform === 'darwin' ? e.app.quit() : n.state().win.close()), 50); }).catch(() => {});
 check('Nattugle lukkes', await Promise.race([ended, sleep(8000)]));
 web.close();
 console.log(bad ? `${bad} feil` : 'Alt bestått');

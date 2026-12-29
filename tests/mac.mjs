@@ -60,10 +60,14 @@ for (const side of [true, false]) {
   check(`det er plass til de tre knappene (${side ? 'faner på siden' : 'faner øverst'})`, left >= 74, left);
   if (process.env.SHOTS) screenshot(path.join(process.env.SHOTS, `mac-${side ? 'side' : 'topp'}.png`));
 }
-await main((n) => n.state().win.setFullScreen(true));
-check('i fullskjerm er plassen borte', await until(async () => !(await ui("document.body.classList.contains('lights')")), 45000));
-await main((n) => n.state().win.setFullScreen(false));
-check('og tilbake', await until(() => ui("document.body.classList.contains('lights')"), 45000));
+// GitHubs Mac-er med Intel har ikke skjermkort, og der hender det at macOS aldri fullfører overgangen. Da sier prøven ingenting om Nattugle.
+const entered = await main((n) => new Promise((r) => { const { win } = n.state(); win.once('enter-full-screen', () => r(true)); setTimeout(() => r(false), 20000); win.setFullScreen(true); }));
+if (!entered && process.arch === 'x64') console.log('     macOS fullførte ikke overgangen til fullskjerm, så den er ikke prøvd her');
+else {
+  check('i fullskjerm er plassen borte', entered && await until(async () => !(await ui("document.body.classList.contains('lights')"))));
+  await main((n) => n.state().win.setFullScreen(false));
+  check('og tilbake', await until(async () => (await ui("document.body.classList.contains('lights')")) && !(await main((n) => n.state().win.isFullScreen())), 20000));
+}
 await main((_, u, e) => e.app.emit('open-url', { preventDefault() {} }, u), `${at}/fra-mail`);
 check('lenker fra andre programmer åpnes', await until(async () => (await url()) === `${at}/fra-mail`), await url());
 await app.close().catch(() => {});
