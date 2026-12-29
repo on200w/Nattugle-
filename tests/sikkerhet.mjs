@@ -12,7 +12,7 @@ const check = (name, ok, extra = '') => { console.log(ok ? 'ok  ' : 'FEIL', name
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(f, ms = 8000) { const end = Date.now() + ms; for (;;) { let v; try { v = await f(); } catch {} if (v || Date.now() > end) return v; await sleep(50); } }
 
-const told = new Map(); // det utvidelsene sier de fikk se
+const told = new Map(), answers = new Map(); // det utvidelsene sier de fikk se, og hvor mange ganger de har svart
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const web = createServer((q, r) => {
   if (q.url.startsWith('/henger')) return; // en side som aldri svarer
@@ -20,7 +20,7 @@ const web = createServer((q, r) => {
   if (q.url === '/stort.png') return r.writeHead(200, { 'Content-Type': 'image/png' }).end(readFileSync(path.join(import.meta.dirname, '../assets/logo/nattugle-512.png')));
   const named = /^\/med-ikon\/(\w+)/.exec(q.url)?.[1];
   if (named) return r.writeHead(200, { 'Content-Type': 'text/html' }).end(`<link rel=icon href="/${named}.png"><h1>ikon</h1>`);
-  if (q.url.startsWith('/sett/')) { let body = ''; q.on('data', (d) => { body += d; }); return q.on('end', () => { told.set(q.url.slice(6), JSON.parse(body)); r.end(); }); }
+  if (q.url.startsWith('/sett/')) { let body = ''; q.on('data', (d) => { body += d; }); return q.on('end', () => { const n = q.url.slice(6); told.set(n, JSON.parse(body)); answers.set(n, (answers.get(n) || 0) + 1); r.end(); }); }
   r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html><title>${q.headers.host}</title><h1>side</h1>`);
 }).listen(0, '127.0.0.1');
 await sleep(100);
@@ -118,8 +118,10 @@ check('små ikoner beholdes', (await icon('lite')).endsWith(PNG));
 await main((n, _, e) => e.session.defaultSession.cookies.set({ url: 'https://bank.test/', name: 'okt', value: 'hemmelig', httpOnly: true, secure: true }));
 await main((n, _, e) => e.session.defaultSession.cookies.set({ url: 'https://www.vg.test/', name: 'vg', value: 'avis', secure: true }));
 await visit(at('bank.test', '/konto'));
-await until(() => told.get('alt')?.cookies?.length === 2 && told.get('alt').events.some((e) => e.startsWith('kapsel')), 15000);
-await sleep(1500);
+// Svar som var på vei før siden var åpnet, beviser ingenting. Det andre svaret etterpå er spurt om etterpå.
+const before = new Map(answers);
+const complete = (a) => a.search?.length === 1 && a.cookies?.length === 2 && a.events.some((e) => e.startsWith('kapsel')) && a.events.some((e) => e.startsWith('fane') && e.includes('bank.test'));
+await until(() => ['ingen', 'bare-vg', 'alt'].every((n) => answers.get(n) >= (before.get(n) || 0) + 2) && complete(told.get('alt')), 30000);
 const none = told.get('ingen'), some = told.get('bare-vg'), all = told.get('alt');
 check('alle utvidelsene er i gang', !!none && !!some && !!all, [...told.keys()]);
 check('en uten tillatelser får ikke kapsler', none?.cookies === 'nektet' && none.one === 'nektet' && !JSON.stringify(none).includes('hemmelig'), none);
