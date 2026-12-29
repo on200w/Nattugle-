@@ -7,6 +7,12 @@ if (process.type === 'service-worker' || location.protocol === 'chrome-extension
   contextBridge.executeInMainWorld({
     func: (send) => {
       if (!globalThis.chrome?.runtime?.id) return;
+      // Mange utvidelser tegner ikonet sitt mens bakgrunnsdelen starter. Uten et skjermkort som svarer, stopper den der og
+      // kommer aldri i gang. Bildet skal uansett leses tilbake med en gang, så det tegnes av prosessoren.
+      if (globalThis.ServiceWorkerGlobalScope && globalThis.OffscreenCanvas) {
+        const { getContext } = OffscreenCanvas.prototype;
+        OffscreenCanvas.prototype.getContext = function (type, options) { return getContext.call(this, type, type === '2d' ? { ...options, willReadFrequently: true } : options); };
+      }
       const event = () => ({ addListener() {}, removeListener() {}, hasListener: () => false, hasListeners: () => false });
       const answer = (value) => (...a) => { const f = a.at(-1); if (typeof f === 'function') return void queueMicrotask(() => f(value)); return Promise.resolve(value); };
       const fill = (o, extra) => { if (o) for (const [k, v] of Object.entries(extra)) if (!(k in o)) try { o[k] = v; } catch {} };
