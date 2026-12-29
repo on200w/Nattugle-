@@ -112,7 +112,11 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             let mut body = String::new();
             body += concat!("<div class=logo>", include_str!("../assets/logo/nattugle-liten.svg"), "</div>");
             if set.start_clock {
-                body += "<p class=clock id=clock></p>";
+                body += &format!(
+                    "<a class=\"clock size{}{}\" id=clock href=\"nattugle://app/settings#klokke\" title=\"Endre klokka\"></a>",
+                    set.clock_size.clamp(0, 2),
+                    if set.clock_accent { " accent" } else { "" }
+                );
             }
             body += &format!("<form id=f><input id=q autocomplete=off aria-label=Søk placeholder=\"Søk med {} eller skriv en adresse\"></form>", esc(set.search_engine().0));
             let secret = st.room == crate::store::SECRET;
@@ -140,11 +144,16 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 if set.start_image && !secret { "start image" } else { "start" },
                 theme,
                 &body,
-                "f.onsubmit=e=>{e.preventDefault();if(q.value.trim())send({t:'go',q:q.value})};\
-                 const c=document.getElementById('clock');if(c){const u=()=>{const d=new Date;c.textContent=d.toLocaleTimeString('nb',{hour:'2-digit',minute:'2-digit'});setTimeout(u,60000-d%60000)};u()}",
+                &[
+                    &data(serde_json::json!({"style": set.clock_style, "date": set.clock_date})),
+                    include_str!("clock.js"),
+                    "f.onsubmit=e=>{e.preventDefault();if(q.value.trim())send({t:'go',q:q.value})};\
+                     const c=document.getElementById('clock');if(c){const u=()=>{c.setAttribute('aria-label',`Klokka er ${showClock(c,DATA.style,DATA.date)}. Endre klokka`);setTimeout(u,60000-Date.now()%60000)};u()}",
+                ]
+                .concat(),
             )
         }
-        "settings" => page("Innstillinger", "settings", theme, &own(include_str!("settings.html")), &[&settings_data(st), include_str!("presets.js"), &own(include_str!("standard.js")), include_str!("settings.js")].concat()),
+        "settings" => page("Innstillinger", "settings", theme, &own(include_str!("settings.html")), &[&settings_data(st), include_str!("presets.js"), include_str!("clock.js"), &own(include_str!("standard.js")), include_str!("settings.js")].concat()),
         "history" => {
             let rows: String = st.seen().rev().take(1000).map(row).collect();
             let body = if rows.is_empty() { "<p class=dim>Ingen historikk.</p>".into() } else { format!("<button id=c>Slett historikken</button><nav class=list>{rows}</nav>") };

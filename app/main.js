@@ -208,6 +208,8 @@ function set(key, value) {
   if (!op('set', { key, value })) return tellPages();
   settingsChanged();
   if (key === 'lists_off' || key === 'my_filters') refilter();
+  // Åpne startsider viser det nye med en gang.
+  if (/^(start|clock)_/.test(key)) for (const t of tabs) if (t.wc && t.id !== active && t.url === pageUrl('start')) t.wc.reload();
 }
 
 async function refilter() {

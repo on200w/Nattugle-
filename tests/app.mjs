@@ -278,6 +278,18 @@ for (let n = 0; n < 3 && !spelled; n++) {
 check('stavekontroll på norsk uten nettet', spelled, await main(() => globalThis.feil.slice(-1)));
 
 // Innstillinger og grensesnitt
+await main((x) => { x.open('nattugle://app/start', {}); });
+await until(() => page('!!document.querySelector("#clock .time")'));
+check('klokka viser tiden', /^\d\d:\d\d$/.test(await page('clock.textContent')) && (await page('clock.dataset.style')) === 'thin', await page('clock.outerHTML'));
+const clockTab = (await state()).active;
+await main((x) => { x.open('nattugle://app/settings#klokke', {}); });
+await until(() => page('document.querySelectorAll("#clocks button").length===6'));
+await page('document.querySelector("#clocks button[value=hands]").click();document.querySelector("[data-bool=clock_date]").click()');
+check('valgt klokke er merket', await until(() => page('document.querySelector("#clocks [aria-pressed=true]").value==="hands"')));
+await until(() => main((x) => x.settings().clock_date));
+await main((x, id) => { x.close(x.state().active); x.activate(id); }, clockTab);
+check('den åpne startsiden får den nye klokka', await until(() => page('!!document.querySelector("#clock svg .hour")&&/\\d+\\. \\p{L}+$/u.test(document.querySelector("#clock .date").textContent)')), await page('clock.outerHTML'));
+await main((x) => { for (const [key, value] of [['clock_style', 'thin'], ['clock_date', false]]) x.op('set', { key, value }); x.close(x.state().active); });
 await main((x) => x.act('settings'));
 await until(() => page('document.querySelectorAll("[data-bool]").length > 5'));
 const pick = (k, v) => page(`document.querySelector('[data-seg=${k}] button[value="${v}"]').click()`);

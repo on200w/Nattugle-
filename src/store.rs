@@ -32,6 +32,13 @@ pub struct Settings {
     pub newtab_home: bool,
     pub restore: bool,
     pub start_clock: bool,
+    /// "thin", "bold", "classic", "digital", "stack" eller "hands"
+    pub clock_style: String,
+    /// 0 = liten, 1 = vanlig, 2 = stor
+    pub clock_size: i32,
+    pub clock_date: bool,
+    /// Klokka får uthevingsfargen.
+    pub clock_accent: bool,
     pub start_count: bool,
     pub start_marks: bool,
     pub start_image: bool,
@@ -111,6 +118,10 @@ impl Default for Settings {
             newtab_home: false,
             restore: true,
             start_clock: true,
+            clock_style: "thin".into(),
+            clock_size: 1,
+            clock_date: false,
+            clock_accent: false,
             start_count: true,
             start_marks: true,
             start_image: false,

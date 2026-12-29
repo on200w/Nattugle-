@@ -1,4 +1,7 @@
 [
+  {"v": "0.15.1", "points": [
+    ["Velg stil på klokka", "Trykk på klokka på startsiden. Du kan velge mellom seks stiler, og bestemme størrelse, farge og om datoen vises.", "klokke"]
+  ]},
   {"v": "0.15.0", "points": [
     ["Raskere nedlasting", "Store filer hentes i flere deler samtidig når nettstedet tillater det. Du kan slå det av i innstillingene."],
     ["Sett nedlastinger på pause", "Siden Nedlastinger har fått Pause og Fortsett, og viser fart og tid igjen.", "nedlasting"]

@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "nattugle"
-version = "0.15.0"
+version = "0.15.1"
 dependencies = [
  "adblock",
  "addr",

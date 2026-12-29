@@ -33,7 +33,11 @@
 <div id=standard></div>
 <div class=row><div><b>Startside</b><small>La feltet stå tomt for å bruke Nattugles egen.</small></div><input type=text data-text=home placeholder="Nattugles startside" aria-label=Startside></div>
 <label class=row><div><b>Bruk startsiden også i nye faner</b></div><input type=checkbox data-bool=newtab_home></label>
-<label class=row><div><b>Klokke</b></div><input type=checkbox data-bool=start_clock></label>
+<label class=row id=klokke><div><b>Klokke på startsiden</b></div><input type=checkbox data-bool=start_clock></label>
+<div class="row top" data-if=start_clock><div><b>Stil på klokka</b></div><div id=clocks class=clocks></div></div>
+<div class=row data-if=start_clock><div><b>Størrelse på klokka</b></div><div class=seg data-seg=clock_size><button value=0>Liten</button><button value=1>Vanlig</button><button value=2>Stor</button></div></div>
+<label class=row data-if=start_clock><div><b>Klokke i uthevingsfargen</b></div><input type=checkbox data-bool=clock_accent></label>
+<label class=row data-if=start_clock><div><b>Vis datoen under klokka</b></div><input type=checkbox data-bool=clock_date></label>
 <label class=row><div><b>Antall blokkerte annonser</b></div><input type=checkbox data-bool=start_count></label>
 <label class=row><div><b>Bokmerker</b></div><input type=checkbox data-bool=start_marks></label>
 <div class=row><div><b>Bakgrunnsbilde</b><small>Bildet blir på denne PC-en.</small></div><div class=pick><input type=file id=img accept="image/*" hidden><button id=pickimg>Velg bilde …</button><button class=plain id=noimg>Fjern</button></div></div>
