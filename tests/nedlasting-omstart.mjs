@@ -105,16 +105,17 @@ await get('byttet.test');
 check('en annen fil med samme navn og størrelse lastes ned for seg', await until(() => whole('byttet.test (1).bin', sum(OTHER)), 20000), files());
 
 // Krasj
+const kept = () => JSON.parse(readFileSync(memory, 'utf8')).find((x) => x.name === 'pause.test.bin').left, missing = (left) => left.reduce((n, [a, b]) => n + b - a, 0), first = missing(kept());
 await press('pause.test', 'Fortsett');
 await until(() => hosts['pause.test'].open >= 6);
-await sleep(11000); // plassene lagres hvert tiende sekund
+check('plassene lagres underveis', await until(() => missing(kept()) < first - 1e6, 30000), [first, missing(kept())]);
 check('ikke ferdig før krasjet', !files().includes('pause.test.bin'));
 kill();
 await gone;
 Object.assign(hosts['pause.test'], { starts: [], speed: 5 });
-const { left } = JSON.parse(readFileSync(memory, 'utf8')).find((x) => x.name === 'pause.test.bin'), missing = left.reduce((n, [a, b]) => n + b - a, 0);
+const left = kept();
 await start();
-check('fortsetter etter en krasj', (await done('pause.test')) && missing < 40e6 - before['pause.test'] * 0.7 - 3e6 && hosts['pause.test'].starts[0] === left[0][0], [missing, before['pause.test'], left, hosts['pause.test'].starts, files()]);
+check('fortsetter etter en krasj', (await done('pause.test')) && left.slice(0, 10).every(([a]) => hosts['pause.test'].starts.includes(a)) && !hosts['pause.test'].starts.some((a) => !left.some(([b, c]) => a >= b && a < c)), [left, hosts['pause.test'].starts, files()]);
 
 // Avbryt fjerner alt, og ingenting kommer tilbake
 await press('byttet.test', 'Avbryt');
