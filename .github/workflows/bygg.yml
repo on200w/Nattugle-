@@ -60,6 +60,7 @@ jobs:
       - run: node tests/bokser.mjs
       - run: node tests/laas.mjs
       - run: node tests/nedlasting.mjs
+      - run: node tests/nedlasting-omstart.mjs
       - run: node tests/passord-og-utvidelser.mjs
         env: { UTVIDELSER_KAN_SVIKTE: 1 }
       - run: node tests/utvidelser-samtidig.mjs
@@ -110,6 +111,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/klargjor
       - run: node tests/nedlasting.mjs
+      - run: node tests/nedlasting-omstart.mjs
       - run: node tests/vindu.mjs
       - run: node tests/lukke.mjs
       - run: node tests/krasj.mjs

@@ -943,15 +943,15 @@ const reportUrl = (crashed = '') => `https://on200w.github.io/Nattugle-/#problem
 let closing = false;
 async function quit() {
   if (quitting || closing) return;
-  closing = net.downloads.active();
-  const go = !closing || await ask('Vil du lukke Nattugle?', 'En nedlasting er ikke ferdig, og vil bli avbrutt.', { yes: 'Lukk', no: 'Avbryt', sign: 'downloads', warn: true, first: true });
+  closing = net.downloads.lost();
+  const go = !closing || await ask('Vil du lukke Nattugle?', 'En nedlasting er ikke ferdig, og kan ikke fortsette senere.', { yes: 'Lukk', no: 'Avbryt', sign: 'downloads', warn: true, first: true });
   closing = false;
   if (!go) { if (!tabsIn().length) open(pageUrl('start')); return; }
   quitting = true;
-  net.downloads.tidy();
   saveWindow();
   const last = sessionNow();
   win.hide();
+  await net.downloads.close().catch(log);
   if (store.settings.clear_on_exit) { for (const r of store.settings.rooms) await net.room(r.id).clearAll().catch(console.error); last.leftover = []; last.leftovers = {}; }
   store.save(last);
   await passwords.done();
@@ -1073,6 +1073,7 @@ app.whenReady().then(async () => {
   else open(home());
   if (updated) crash.tell();
   if (crash.crashed || crash.weak) say(!crash.crashed ? 'Skjermkortet sviktet sist, så Nattugle bruker det ikke nå.' : crash.gpuOff ? 'Nattugle krasjet sist, og bruker derfor ikke skjermkortet nå.' : 'Nattugle krasjet sist. Fanene dine er her fortsatt.', () => open(reportUrl(crash.text)), 'Meld fra', 0);
+  net.downloads.restore().then((n) => { if (n && !note) say(n === 1 ? 'En nedlasting fortsetter der den slapp.' : `${n} nedlastinger fortsetter der de slapp.`, 'downloads', 'Vis'); }).catch(log);
   setInterval(tick, 10e3);
   setTimeout(() => filters.update(false).catch(console.error), 20e3);
   setInterval(() => filters.update(false).catch(console.error), 3600e3);

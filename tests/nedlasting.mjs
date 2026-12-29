@@ -90,8 +90,8 @@ if (process.platform === 'win32') check('Windows fyller ikke filen med nuller f�
 if (shots) screenshot(path.join(shots, 'nedlasting-i-deler.png'));
 check('stor fil hentes i flere deler og blir riktig', await finished('rask.test'), [hosts['rask.test'], await list()]);
 const split = Date.now() - at;
-check('siden viser fart, tid igjen og antall deler', /MB\/s · \d+ sek igjen · \d deler/.test(during.text) && during.buttons?.join() === 'Pause,Avbryt', during);
-check('aldri mer enn seks samtidig', hosts['rask.test'].most <= 7 && hosts['rask.test'].most >= 5, hosts['rask.test'].most); // den første avsluttes når delene er i gang
+check('siden viser fart, tid igjen og antall deler', /MB\/s · \d+ sek igjen · \d+ deler/.test(during.text) && during.buttons?.join() === 'Pause,Avbryt', during);
+check('aldri mer enn ti samtidig', hosts['rask.test'].most <= 11 && hosts['rask.test'].most >= 5, hosts['rask.test'].most); // den første avsluttes når delene er i gang
 check('delene sendes med samme kapsel og navn som siden', hosts['rask.test'].headers.length > 4 && hosts['rask.test'].headers.every((h) => h.cookie === 'hemmelig=42' && h['user-agent'] === hosts['rask.test'].headers[0]['user-agent'] && h.referer === hosts['rask.test'].headers[0].referer), hosts['rask.test'].headers.slice(0, 2));
 
 // Alt annet samtidig
@@ -147,7 +147,8 @@ check('vanlig nedlasting kan også settes på pause', await finished('vanlig-pau
 check('mister alt og henter seg inn igjen', await finished('brudd.test'), [hosts['brudd.test'], await row('brudd.test')]);
 check('avbrutt nedlasting etterlater ingenting', (await until(() => !hosts['avbryt.test'].open)) && (await until(() => !files().some((f) => f.includes('avbryt') || f.endsWith('.nattugle')))), files());
 
-// Lukking midt i
+// Lukking midt i, når alt skal slettes. Ellers fortsetter den, se nedlasting-omstart.mjs.
+await main((n) => n.op('set', { key: 'clear_on_exit', value: true }));
 await get('lukk.test');
 await until(() => files().some((f) => f.startsWith('lukk') && f.endsWith('.nattugle')));
 await main((n) => { setTimeout(() => n.state().win.close(), 50); });
