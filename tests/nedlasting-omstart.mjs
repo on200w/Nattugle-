@@ -67,6 +67,7 @@ const press = async (host, text) => { await list(); return until(() => page(`(()
 const whole = (name, want = right) => files().includes(name) && sum(readFileSync(path.join(downloads, name))) === want;
 const done = (host, ms = 45000) => until(() => whole(`${host}.bin`), ms);
 
+for (const h of ['deler.test', 'pause.test', 'byttet.test', 'utlopt.test']) of(h).speed = 0.1; // ingen skal bli ferdig før Nattugle lukkes, heller ikke på en treg maskin
 await start();
 for (const h of ['deler.test', 'en.test', 'pause.test', 'byttet.test', 'utlopt.test']) await get(h, h === 'utlopt.test' ? '?n=1' : '');
 await until(() => ['deler.test', 'pause.test', 'byttet.test', 'utlopt.test'].every((h) => hosts[h].open >= 6), 15000);
@@ -80,7 +81,7 @@ const saved = existsSync(memory) ? JSON.parse(readFileSync(memory, 'utf8')) : []
 check('fem nedlastinger huskes, uten kapsler', saved.length === 5 && !readFileSync(memory, 'utf8').includes('hemmelig'), saved.map((x) => x.name));
 check('bare de halve filene ligger igjen', files().length === 5 && files().every((f) => f.endsWith('.nattugle')), files());
 
-for (const h of Object.values(hosts)) { h.starts = []; h.cookies = []; h.sent = 0; }
+for (const h of Object.values(hosts)) { h.starts = []; h.cookies = []; h.sent = 0; h.speed = 1; }
 hosts['utlopt.test'].key = 2;
 hosts['byttet.test'].speed = 0.02; // skal ikke rekke å bli ferdig
 hosts['pause.test'].speed = 0.1;
