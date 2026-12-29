@@ -30,6 +30,7 @@ Store filer hentes i flere deler samtidig når nettstedet tillater det. Nedlasti
 | Alt+PageDown / Alt+PageUp, Alt+1–9 | Bytt arbeidsområde |
 | Ctrl+D / Ctrl+Skift+O | Lagre bokmerke / alle bokmerker |
 | Ctrl+H / Ctrl+J | Historikk / nedlastinger |
+| Alt+L | Lås arbeidsområder som har PIN eller passord |
 | Alt+S | Skjul fanene på siden til musepekeren er helt til venstre |
 | Ctrl+F, Ctrl+P, F11, F12 | Søk på siden, skriv ut, fullskjerm, utviklerverktøy |
 
@@ -45,6 +46,12 @@ snarveier, notat, bakgrunn og rekkefølge.
 Et arbeidsområde har sine egne faner, innlogginger, bokmerker, nedlastinger og historikk, så du kan være logget inn med
 jobbkontoen i ett og din egen i et annet. Innstillingene er felles. Klikk på navnet ved fanene for å bytte eller lage et
 nytt. Faner og lenker kan flyttes mellom områdene med høyreklikk, men innloggingen følger ikke med.
+
+Et område kan låses med PIN eller passord under Meny, Arbeidsområder. Det er låst når Nattugle starter, og låses når du går
+til et annet område, når PC-en låses, når det ikke er brukt på en stund, eller med Alt+L. Låsen skjuler faner, bokmerker,
+historikk, nedlastinger og lagrede passord for andre som bruker nettleseren. Den krypterer ikke dataene på disken, så den
+stopper ikke noen som leter i filene dine. Etter fem feil forsøk må man vente, og lenger for hvert nytt. Glemmer du koden,
+kan den ikke hentes frem, og området må slettes.
 
 Nederst i sidefeltet er det en prikk for hvert område. Øverst ligger favorittene, som er egne for hvert område: åpne et
 nettsted og trykk på stjernen, dra en fane dit, eller høyreklikk på den. En favoritt blir stående når du lukker siden, og

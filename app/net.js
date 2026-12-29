@@ -13,7 +13,7 @@ const URLS = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
 const STORE = 'https://chromewebstore.google.com';
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
-/** `ui`: { tabOf(webContentsId), tabs(room), ask(title, text, opts), changed(), downloads(), started(x), settingsChanged(), dark() } */
+/** `ui`: { tabOf(webContentsId), tabs(room), ask(title, text, opts), shut(room), changed(), downloads(), started(x), settingsChanged(), dark() } */
 function setup(ui) {
   /** Motoren følger ikke omdirigeringer til data-adresser, så erstatningene får egne, tilfeldige adresser. */
   const standIns = new Map();
@@ -143,6 +143,7 @@ function setup(ui) {
       try {
         if (FREE.has(kind)) return done(true);
         const from = hostOf(d.requestingUrl || wc?.getURL() || '');
+        if (ui.shut(room)) return done(false); // et låst område får ikke spørre om noe
         if (kind === 'openExternal') {
           const scheme = (d.externalURL || '').split(':')[0];
           // Disse har vært brukt til å kjøre kommandoer på Windows.
@@ -156,11 +157,12 @@ function setup(ui) {
         done(answers.get(key) && (kind !== 'media' || !MAC || await allowed(d)));
       } catch { done(false); }
     });
-    ses.setPermissionCheckHandler((_, kind, origin) => FREE.has(kind) || [...answers].some(([k, v]) => v && k.startsWith(`${hostOf(origin)} ${kind} `)));
+    ses.setPermissionCheckHandler((_, kind, origin) => FREE.has(kind) || !(kind === 'notifications' && ui.shut(room)) && [...answers].some(([k, v]) => v && k.startsWith(`${hostOf(origin)} ${kind} `)));
 
     // ---- nedlastinger ----
 
-    ses.on('will-download', async (_, native, wc) => {
+    ses.on('will-download', async (e, native, wc) => {
+      if (ui.shut(room)) return e.preventDefault(); // en side som ikke vises, skal ikke hente filer
       const raw = native.getFilename(), name = clean(raw), url = native.getURL();
       const from = hostOf(url) || hostOf(wc && !wc.isDestroyed() ? wc.getURL() : '');
       const x = { id: nextId++, room, item: null, name, from, file: free(app.getPath('downloads'), name), hold: '' };

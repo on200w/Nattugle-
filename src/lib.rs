@@ -153,7 +153,7 @@ impl Core {
                 serde_json::to_value(store::session(s("session"))).unwrap_or_default()
             }
             "save" => st.save().unwrap_or_default(),
-            "settings" => json!(st.settings),
+            "settings" => st.shown_settings(),
             "set" => {
                 let ok = st.settings.set(s("key"), m["value"].clone());
                 if ok {
@@ -284,6 +284,18 @@ impl Core {
                 st.touch();
                 Value::Null
             }
+            // Låsen på et arbeidsområde. Selve kontrollen gjøres i app/lock.js.
+            "lock_get" => st.settings.rooms.iter().find(|r| r.id as u64 == n("id")).map_or(Value::Null, |r| json!({"lock": r.lock, "tries": r.tries, "tried": r.tried})),
+            "lock_set" => st.set_lock(n("id") as u32, s("lock")).into(),
+            "lock_tried" => {
+                if let Some(r) = st.settings.rooms.iter_mut().find(|r| r.id as u64 == n("id")) {
+                    (r.tries, r.tried) = (n("tries") as u32, n("time"));
+                }
+                st.touch();
+                Value::Null
+            }
+            "room_open" => st.shut.remove(&(n("id") as u32)).into(),
+            "room_shut" => (st.settings.rooms.iter().any(|r| r.id as u64 == n("id") && !r.lock.is_empty()) && st.shut.insert(n("id") as u32)).into(),
             "room_remove" => st.remove_room(n("id") as u32).into(),
             "mark" => {
                 st.toggle_bookmark(s("url"), s("title"));
@@ -510,6 +522,43 @@ mod tests {
         assert_eq!(foreign(&mut c, "https://auth.bankid.no/"), false, "innlogging med BankID må virke");
         c.op("visit", &json!({"url": "https://www.ukjent.com/", "title": "", "time": 1}));
         assert_eq!(foreign(&mut c, "https://ukjent.com/"), false);
+    }
+
+    #[test]
+    fn locked_rooms_show_nothing() {
+        let mut c = core();
+        let see = |c: &mut Core, room: u64| {
+            let mut asks = vec![("suggest", json!({"room": room, "typed": "hemmelig", "complete": true})), ("marks", json!({"room": room})), ("bar", json!({"room": room})), ("site", json!({"room": room, "url": "https://hemmelig.no/"}))];
+            asks.extend(["history", "bookmarks", "start"].map(|p| ("page", json!({"room": room, "url": format!("{}{p}", pages::ORIGIN)}))));
+            asks.iter().map(|(n, a)| c.op(n, a).to_string()).filter(|x| x.contains("hemmelig.no\"") && !x.contains("marked") || x.contains("hemmelig.no/") || x.contains("\"marked\":true")).count()
+        };
+        c.op("room_add", &json!({"id": 5, "name": "Jobb"}));
+        c.op("visit", &json!({"room": 5, "url": "https://hemmelig.no/", "title": "Hemmelig side", "time": 1}));
+        c.op("mark", &json!({"room": 5, "url": "https://hemmelig.no/", "title": "hemmelig.no"}));
+        c.op("base", &json!({"id": 5}));
+        let secret = store::SECRET as u64;
+        assert_eq!(see(&mut c, 5), 7);
+        assert!(see(&mut c, secret) > 0);
+        assert_eq!(c.op("room_shut", &json!({"id": 5})), false, "uten kode kan området ikke låses");
+        c.op("lock_set", &json!({"id": 5, "lock": "pin kontrollverdi"}));
+        assert_eq!(c.op("room_shut", &json!({"id": 5})), true);
+        assert_eq!((see(&mut c, 5), see(&mut c, secret)), (0, 0));
+        // Kontrollverdien er bare med i det som lagres, aldri i det sidene får.
+        assert_eq!(c.op("settings", &json!({}))["rooms"][1], json!({"id": 5, "name": "Jobb", "color": "", "lock": "pin", "shut": true}));
+        for p in ["settings", "welcome", "rooms", "start"] {
+            assert!(!c.op("page", &json!({"url": format!("{}{p}", pages::ORIGIN)})).to_string().contains("kontrollverdi"), "{p}");
+        }
+        assert_eq!(c.op("set", &json!({"key": "rooms", "value": []})), false);
+        c.op("set", &json!({"key": "density", "value": 2}));
+        c.op("reset", &json!({}));
+        let saved = c.op("save", &json!({}))["settings.json"].to_string();
+        assert!(saved.contains("pin kontrollverdi"));
+        // Etter omstart er området låst igjen.
+        let mut c = core();
+        c.op("open", &json!({"settings": saved}));
+        assert_eq!(c.op("settings", &json!({}))["rooms"][1]["shut"], true);
+        assert_eq!(c.op("room_open", &json!({"id": 5})), true);
+        assert_eq!(c.op("settings", &json!({}))["rooms"][1]["shut"], false);
     }
 
     #[test]

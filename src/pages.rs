@@ -85,7 +85,7 @@ fn own(text: &str) -> String {
 /// Innstillingene slik siden trenger dem.
 fn settings_data(st: &Store) -> String {
     data(serde_json::json!({
-        "settings": st.settings,
+        "settings": st.shown_settings(),
         "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>(),
         "buttons": BUTTONS,
         "lists": block::LISTS.iter().filter(|l| !l.name.is_empty()).map(|l| (l.file, l.name)).collect::<Vec<_>>(),
@@ -137,7 +137,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
         }
         "settings" => page("Innstillinger", "settings", theme, &own(include_str!("settings.html")), &[&settings_data(st), include_str!("presets.js"), &own(include_str!("standard.js")), include_str!("settings.js")].concat()),
         "history" => {
-            let rows: String = st.seen().rev().take(1000).map(row).collect();
+            let rows: String = st.visible().rev().take(1000).map(row).collect();
             let body = if rows.is_empty() { "<p class=dim>Ingen historikk.</p>".into() } else { format!("<button id=c>Slett historikken</button><nav class=list>{rows}</nav>") };
             page("Historikk", "", theme, &format!("<h1>Historikk</h1>{body}"), "const c=document.getElementById('c');if(c)c.onclick=()=>send({t:'clear-history'})")
         }
@@ -149,16 +149,16 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 "welcome",
                 theme,
                 &own(include_str!("welcome.html")).replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
-                &[&data(serde_json::json!({"mac": keys::mac(), "settings": st.settings, "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), &own(include_str!("standard.js")), include_str!("anbefalt.js"), &own(include_str!("welcome.js"))].concat(),
+                &[&data(serde_json::json!({"mac": keys::mac(), "settings": st.shown_settings(), "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), &own(include_str!("standard.js")), include_str!("anbefalt.js"), &own(include_str!("welcome.js"))].concat(),
             )
         }
         "rooms" => page(
             "Arbeidsområder",
             "rooms",
             theme,
-            "<h1>Arbeidsområder</h1><p class=dim>Hvert område har egne faner, innlogginger, bokmerker og historikk. Innstillingene er felles.</p><div id=list></div>\
+            "<h1>Arbeidsområder</h1><p class=dim>Hvert område har egne faner, innlogginger, bokmerker og historikk. Innstillingene er felles.</p><div id=list></div><div id=autolock hidden></div>\
              <form id=add class=pick><input type=text id=fresh maxlength=30 placeholder=\"Navn på nytt område\" aria-label=\"Navn på nytt område\"><button>Lag nytt</button></form>",
-            &[&data(serde_json::json!({"rooms": st.settings.rooms, "room": st.room})), include_str!("rooms.js"), include_str!("rooms-page.js")].concat(),
+            &[&data(serde_json::json!({"rooms": st.rooms(), "room": st.room, "lock_leave": st.settings.lock_leave, "lock_minutes": st.settings.lock_minutes})), include_str!("rooms.js"), &own(include_str!("rooms-page.js"))].concat(),
         ),
         "bookmarks" => page(
             "Bokmerker",

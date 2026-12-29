@@ -198,6 +198,20 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 #auth button.go{background:var(--accent);color:var(--on)}
 
 /* Spørsmål og beskjeder. De som gjelder hele vinduet, dekker alt unntatt vindusknappene. De andre dekker bare siden. */
+#lock{grid-area:page;z-index:2;display:grid;place-items:center;padding:16px;margin:0 var(--gap,0px) var(--gap,0px) 0;border-radius:10px;background:var(--bg);overflow:auto}
+#lock form{display:grid;justify-items:center;width:min(300px,100%);text-align:center}
+#locksign{display:grid;place-items:center;width:56px;height:56px;margin-bottom:16px;border-radius:18px;background:color-mix(in srgb,var(--accent) 16%,var(--bg));color:var(--accent)}
+#locksign svg{width:26px;height:26px}
+#lock h2{margin:0 0 6px;font-size:20px;font-weight:600;overflow-wrap:anywhere}
+#lock p{margin:0;color:var(--dim);line-height:1.45}
+#lock input{width:100%;height:42px;margin-top:18px;padding:0 14px;font:inherit;font-size:17px;text-align:center;color:var(--fg);background:var(--field);border:1.5px solid var(--line);border-radius:11px;outline:0}
+#lock input:focus{border-color:var(--accent)}
+#lock #lockerror{min-height:22px;margin:8px 0;color:var(--fg);font-weight:600}
+#lock button{padding:9px 18px;border-radius:9px;color:var(--dim)}
+#lock button:hover{color:var(--fg)}
+#lock button.go{width:100%;height:40px;margin-bottom:8px;background:var(--accent);color:var(--on)}
+#lock :disabled{opacity:.55}
+.dotbtn.shut svg{width:13px;height:13px}
 #box{grid-area:page;z-index:3;display:grid;place-items:center;padding:16px;margin:0 var(--gap,0px) var(--gap,0px) 0;border-radius:10px;background:rgba(0,0,0,.45);overflow:auto;animation:dim .12s ease-out}
 #box.whole,.full #box{position:fixed;inset:0;margin:0;border-radius:0}
 #box form{-webkit-app-region:no-drag;outline:0;display:grid;grid-template-columns:40px 1fr;column-gap:14px;width:min(440px,100%);padding:22px;border-radius:14px;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 32px rgba(0,0,0,.3);animation:rise .12s ease-out}

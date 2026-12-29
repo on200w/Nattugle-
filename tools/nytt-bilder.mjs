@@ -100,4 +100,7 @@ await page(`location.href = 'https://tur.test/fjelltur.mp4'`).catch(() => {});
 await main((n) => n.act('downloads')); await until(() => page('/deler/.test(document.body.textContent)')); await sleep(5000);
 await ui('document.querySelector("#note .x")?.click()'); await sleep(600);
 await save('nedlasting', [0, 0, 900, 300]);
+await set('side_tabs', true);
+{ const id = await main((n) => n.addRoom('Jobb', '#5b8def')); await main((n, id) => { n.goRoom(id); n.op('lock_set', { id, lock: 'pin scrypt 32768 8 1 AA== AA==' }); n.act('lock'); }, id); await until(() => ui('!document.querySelector("#lock").hidden')); await sleep(600); await ui('for (const x of [1, 2, 3, 4]) document.execCommand("insertText", false, x)'); }
+await save('laas', [0, 0, 900, 510]);
 app.kill(); await app.gone; web.close(); process.exit();

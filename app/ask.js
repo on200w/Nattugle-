@@ -44,6 +44,8 @@ module.exports = (ui) => {
       b.done({ yes: !!m.yes, mute: !!m.mute });
       changed();
     },
+    /** Svarer nei på alt som gjelder hele vinduet, når arbeidsområdet låses. */
+    refuse() { const all = list.filter((b) => b.tab === undefined); list = list.filter((b) => b.tab !== undefined); for (const b of all) b.done({ yes: false, mute: false }); changed(); },
     /** Fjerner spørsmålene i en fane, når siden er borte. */
     drop(tab, kind) { list = list.filter((b) => b.tab !== tab || (kind && b.kind !== kind)); changed(); },
   };

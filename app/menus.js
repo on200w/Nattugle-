@@ -16,8 +16,13 @@ module.exports = (a) => {
   /** Et menyvalg med hurtigtasten brukeren har valgt. */
   const act = (label, id, extra = {}) => ({ label: short(label) + (op('keys')[id] ? `\t${op('keys')[id]}` : ''), click: () => a.act(id), ...extra });
   /** Arbeidsområdene, hvert med sin farge. */
-  const rooms = () => store.settings.rooms.map((r, i) => ({ label: short(r.name) + (i < 9 ? `\tAlt+${i + 1}` : ''), type: 'radio', checked: r.id === store.room, color: a.color(r), click: () => a.goRoom(r.id) }));
+  const rooms = () => store.settings.rooms.map((r, i) => ({ label: short(r.name) + (i < 9 ? `\tAlt+${i + 1}` : ''), type: 'radio', checked: r.id === store.room, color: a.color(r), locked: r.shut, click: () => a.goRoom(r.id) }));
   const secret = () => (store.room === store.SECRET ? { label: 'Lukk inkognito', sign: 'secret', click: () => a.endSecret() } : act('Åpne inkognito', 'secret', { sign: 'secret' }));
+  /** Lås nå, eller sett en lås på området som vises. */
+  const lock = () => {
+    const r = store.settings.rooms.find((x) => x.id === store.room);
+    return !r || r.shut ? [] : [act(r.lock ? `Lås ${r.name} nå` : 'Sett PIN eller passord …', 'lock', { sign: 'lock' })];
+  };
   const check = (label, checked, click) => ({ label, type: 'checkbox', checked, click });
   /** Bokmerkene i en mappe, med mappene under som undermenyer. `from` hopper over de første løse. */
   const marks = (folder = '', from = 0, all = op('marks')) => {
@@ -31,7 +36,7 @@ module.exports = (a) => {
   };
   const others = (label, click) => {
     const list = store.settings.rooms.filter((r) => r.id !== store.room);
-    return list.length ? [{ label, submenu: list.map((r) => ({ label: short(r.name), color: a.color(r), click: () => click(r.id) })) }] : [];
+    return list.length ? [{ label, submenu: list.map((r) => ({ label: short(r.name), color: a.color(r), locked: r.shut, click: () => click(r.id) })) }] : [];
   };
 
   return {
@@ -43,6 +48,7 @@ module.exports = (a) => {
       ...(store.room === store.SECRET ? [{ label: 'Inkognito', type: 'radio', checked: true, color: '#b79bff', click: () => {} }] : []),
       line,
       secret(),
+      ...lock(),
       act('Nytt eller endre arbeidsområder …', 'rooms'),
     ], at),
 
@@ -124,12 +130,16 @@ module.exports = (a) => {
       ], at);
     },
 
-    main: (at) => show([
+    main: (at) => show(a.shut() ? [
+      ...rooms(), line, secret(), line,
+      { label: 'Se etter ny versjon', sign: 'update', click: () => a.checkUpdate() },
+      { label: `Nattugle ${app.getVersion()}, Chromium ${process.versions.chrome}`, enabled: false },
+    ] : [
       act('Ny fane', 'newtab', { sign: 'newtab' }),
       secret(),
       act('Åpne lukket fane igjen', 'reopen', { sign: 'reopen' }),
       line,
-      { label: 'Arbeidsområder', sign: 'rooms', submenu: [...rooms(), line, act('Nytt eller endre …', 'rooms')] },
+      { label: 'Arbeidsområder', sign: 'rooms', submenu: [...rooms(), line, ...lock(), act('Nytt eller endre …', 'rooms')] },
       { label: 'Bokmerker', sign: 'marks', submenu: [...marks(), line, act('Alle bokmerker', 'bookmarks')] },
       act('Historikk', 'history', { sign: 'history' }),
       act('Nedlastinger', 'downloads', { sign: 'downloads' }),

@@ -26,6 +26,8 @@ jobs:
         env: { SHOTS: bilder, MEMORY: 1 }
       - run: node tests/bokser.mjs
         env: { SHOTS: bilder }
+      - run: node tests/laas.mjs
+        env: { SHOTS: bilder }
       - run: node tests/passord-og-utvidelser.mjs
         env: { SHOTS: bilder }
       - run: node tests/utvidelser-samtidig.mjs
@@ -56,6 +58,7 @@ jobs:
         env: { SHOTS: bilder }
       - run: node tests/app.mjs
       - run: node tests/bokser.mjs
+      - run: node tests/laas.mjs
       - run: node tests/nedlasting.mjs
       - run: node tests/passord-og-utvidelser.mjs
         env: { UTVIDELSER_KAN_SVIKTE: 1 }

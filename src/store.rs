@@ -116,6 +116,10 @@ pub struct Settings {
     pub total_blocked: u64,
     /// Arbeidsområdene, i rekkefølge. Det første heter «Privat» til brukeren gir det et annet navn.
     pub rooms: Vec<Room>,
+    /// Et arbeidsområde med PIN eller passord låses når brukeren går til et annet.
+    pub lock_leave: bool,
+    /// Minutter uten bruk før det låses av seg selv. 0 = aldri.
+    pub lock_minutes: u32,
     /// Brukeren har sett velkomstsiden.
     pub welcomed: bool,
     /// Fortell hva som er nytt etter en oppdatering.
@@ -197,6 +201,8 @@ impl Default for Settings {
             not_keep: BTreeSet::new(),
             total_blocked: 0,
             rooms: vec![Room::first()],
+            lock_leave: true,
+            lock_minutes: 15,
             welcomed: false,
             news: true,
             window: None,
@@ -259,6 +265,7 @@ impl Settings {
             self.rooms.push(Room::first());
         }
         self.rooms.iter_mut().for_each(Room::tidy);
+        self.lock_minutes = self.lock_minutes.min(1440);
         self.density = self.density.min(2);
         self.clock_size = self.clock_size.clamp(0, 3);
         self.start_plate = self.start_plate.min(2);
@@ -327,11 +334,19 @@ pub struct Room {
     pub name: String,
     /// Uthevingsfarge som #rrggbb. Tom = den vanlige.
     pub color: String,
+    /// Kontrollverdien til PIN-en eller passordet, laget av app/lock.js. Tom = ingen lås. Den forlater bare kjernen med `lock_get` og `save`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub lock: String,
+    /// Feil forsøk på rad, og når det siste var, i millisekunder.
+    #[serde(skip_serializing_if = "zero")]
+    pub tries: u32,
+    #[serde(skip_serializing_if = "never")]
+    pub tried: u64,
 }
 
 impl Room {
     fn first() -> Room {
-        Room { id: 0, name: "Privat".into(), color: String::new() }
+        Room { id: 0, name: "Privat".into(), ..Default::default() }
     }
 
     fn tidy(&mut self) {
@@ -346,6 +361,10 @@ impl Room {
 }
 
 fn zero(n: &u32) -> bool {
+    *n == 0
+}
+
+fn never(n: &u64) -> bool {
     *n == 0
 }
 
@@ -398,6 +417,8 @@ pub struct Store {
     pub room: u32,
     /// Området brukeren var i før inkognito.
     pub base: u32,
+    /// Områdene som er låst nå. Alle med PIN eller passord er det ved oppstart.
+    pub shut: BTreeSet<u32>,
     dirty: bool,
 }
 
@@ -447,7 +468,29 @@ impl Store {
     pub fn open(settings: &str, bookmarks: &str, history: &str) -> Store {
         let mut settings = read_settings(settings);
         settings.tidy();
-        Store { settings, bookmarks: read_list(bookmarks), history: read_list(history), room: 0, base: 0, dirty: false }
+        let shut = settings.rooms.iter().filter(|r| !r.lock.is_empty()).map(|r| r.id).collect();
+        Store { settings, bookmarks: read_list(bookmarks), history: read_list(history), room: 0, base: 0, shut, dirty: false }
+    }
+
+    /// Arbeidsområdene slik resten av programmet og sidene får se dem: om de har lås og er låst, men aldri kontrollverdien.
+    pub fn rooms(&self) -> serde_json::Value {
+        self.settings.rooms.iter().map(|r| serde_json::json!({"id": r.id, "name": r.name, "color": r.color, "lock": r.lock.split(' ').next(), "shut": self.shut.contains(&r.id)})).collect()
+    }
+
+    /// Innstillingene til resten av programmet og til sidene.
+    pub fn shown_settings(&self) -> serde_json::Value {
+        let mut all = serde_json::to_value(&self.settings).unwrap_or_default();
+        all["rooms"] = self.rooms();
+        all
+    }
+
+    /// Setter eller fjerner (tom) låsen. Området er åpent etterpå, for brukeren har nettopp vist at det er deres.
+    pub fn set_lock(&mut self, id: u32, lock: &str) -> bool {
+        let Some(r) = self.settings.rooms.iter_mut().find(|r| r.id == id) else { return false };
+        (r.lock, r.tries, r.tried) = (lock.into(), 0, 0);
+        self.shut.remove(&id);
+        self.dirty = true;
+        true
     }
 
     pub fn touch(&mut self) {
@@ -485,15 +528,22 @@ impl Store {
         self.history.iter().filter(|p| p.room == self.room)
     }
 
+    /// Historikken brukeren kan få se. Er området låst, er den tom.
+    pub fn visible(&self) -> impl DoubleEndedIterator<Item = &Page> {
+        let open = !self.shut.contains(&self.room);
+        self.seen().filter(move |_| open)
+    }
+
     /// Området bokmerkene hører til. Fra inkognito er det området brukeren kom fra.
     fn mark_room(&self) -> u32 {
         if self.room == SECRET { self.base } else { self.room }
     }
 
-    /// Bokmerkene i dette arbeidsområdet.
+    /// Bokmerkene i dette arbeidsområdet. Er det låst, er de skjult, også for inkognito.
     pub fn marks(&self) -> impl DoubleEndedIterator<Item = &Page> {
         let room = self.mark_room();
-        self.bookmarks.iter().filter(move |p| p.room == room)
+        let open = !self.shut.contains(&room);
+        self.bookmarks.iter().filter(move |p| open && p.room == room)
     }
 
     /// Plassen i hele listen til bokmerke nummer `i` i dette arbeidsområdet.
@@ -544,7 +594,7 @@ impl Store {
         if id == 0 || id == SECRET || self.settings.rooms.len() >= 20 || self.settings.rooms.iter().any(|r| r.id == id) {
             return false;
         }
-        self.settings.rooms.push(Room { id, name: name.into(), color: color.into() });
+        self.settings.rooms.push(Room { id, name: name.into(), color: color.into(), ..Default::default() });
         self.settings.tidy();
         self.dirty = true;
         true
@@ -556,6 +606,7 @@ impl Store {
             return false;
         }
         self.settings.rooms.retain(|r| r.id != id);
+        self.shut.remove(&id);
         self.bookmarks.retain(|p| p.room != id);
         self.history.retain(|p| p.room != id);
         self.dirty = true;
@@ -601,7 +652,7 @@ impl Store {
             return None;
         }
         let low = typed.to_lowercase();
-        self.marks().chain(self.seen().rev()).find_map(|p| {
+        self.marks().chain(self.visible().rev()).find_map(|p| {
             let rest = p.url.split_once("://")?.1;
             let rest = if low.starts_with("www.") { rest } else { rest.strip_prefix("www.").unwrap_or(rest) };
             let host_end = rest.find('/').unwrap_or(rest.len());
@@ -621,7 +672,7 @@ impl Store {
         let mut seen = std::collections::HashSet::new();
         let marks = self.marks().map(|p| (p, true));
         let mut out: Vec<(i32, Page, bool)> = marks
-            .chain(self.seen().rev().map(|p| (p, false)))
+            .chain(self.visible().rev().map(|p| (p, false)))
             .filter_map(|(p, mark)| {
                 let hay = format!("{} {}", p.title, p.url.split_once("://").map_or("", |x| x.1)).to_lowercase();
                 if !words.iter().all(|w| hay.contains(w)) || !seen.insert(&p.url) {

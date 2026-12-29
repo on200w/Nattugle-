@@ -23,11 +23,12 @@ const Menus = (() => {
     // Arbeidsområdet som vises, får en hake i sin egen farge. De andre får en prikk.
     else if (x.checked) sign.append(icon('check')); else if (x.color) sign.append(el('b')); else if (x.sign) sign.append(icon(x.sign));
     if (x.color) sign.style.color = x.color; else if (x.checked) sign.className = 'yes';
-    const r = el('div', { className: 'item' + (x.off ? ' off' : '') + (x.checked && x.color ? ' now' : ''), id: `meny-${depth}-${i}` }, sign, el('span', { textContent: x.label }), el('kbd', { textContent: x.key || '' }));
+    const r = el('div', { className: 'item' + (x.off ? ' off' : '') + (x.checked && x.color ? ' now' : ''), id: `meny-${depth}-${i}` }, sign, el('span', { textContent: x.label }), ...(x.locked ? [icon('lock')] : []), el('kbd', { textContent: x.key || '' }));
     if (x.items) { r.append(icon('right')); r.setAttribute('aria-haspopup', 'menu'); r.setAttribute('aria-expanded', 'false'); }
     r.setAttribute('role', x.kind ? `menuitem${x.kind}` : 'menuitem');
     if (x.kind) r.setAttribute('aria-checked', !!x.checked);
     if (x.off) r.setAttribute('aria-disabled', 'true');
+    if (x.locked) { r.classList.add('locked'); r.setAttribute('aria-label', `${x.label}, låst`); }
     r.onpointermove = () => {
       if (m.at === i && (!x.items || levels.length > depth + 1)) return;
       drop(depth + 1);

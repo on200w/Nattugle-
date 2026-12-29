@@ -22,6 +22,7 @@ pub const ACTIONS: &[(&str, &str, &str)] = &[
     ("prev", "Forrige fane", "Ctrl+Shift+Tab"),
     ("nextroom", "Neste arbeidsområde", "Alt+PageDown"),
     ("prevroom", "Forrige arbeidsområde", "Alt+PageUp"),
+    ("lock", "Lås arbeidsområdet", "Alt+L"),
     ("pin", "Legg til eller fjern favoritt", "Alt+P"),
     ("mute", "Demp eller slå på lyd i fanen", "Alt+M"),
     ("address", "Gå til adressefeltet", "Ctrl+L"),

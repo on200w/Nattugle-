@@ -540,7 +540,7 @@ await shot('meny');
 const inRooms = await pickItem('Arbeidsområder');
 await shot('undermeny');
 const inMarks = await ui(`(() => { const e = [...document.querySelector('.menu').children].find((e) => e.textContent.startsWith('Bokmerker')); e.dispatchEvent(new PointerEvent('pointermove')); })()`).then(() => ui(menuTree)).then((x) => x[1]);
-check('hovedmenyen har områder, mapper og velkomst', inRooms.join() === 'Privat,Jobb,Nytt eller endre …' && inMarks.includes('Andre bokmerker') && all.includes('Velkomstsiden'), [all, inRooms, inMarks]);
+check('hovedmenyen har områder, mapper og velkomst', inRooms.join() === 'Privat,Jobb,Sett PIN eller passord …,Nytt eller endre …' && inMarks.includes('Andre bokmerker') && all.includes('Velkomstsiden'), [all, inRooms, inMarks]);
 await pickItem('Se etter ny versjon');
 check('spørsmål om ny versjon får svar', await until(async () => (await ui('document.querySelector("#note span").textContent')).startsWith('Oppdateringer virker bare')));
 

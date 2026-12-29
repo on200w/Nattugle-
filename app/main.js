@@ -11,6 +11,7 @@ const standard = require('./standard');
 const extensions = require('./extensions');
 const { MAC, bundle, menuBar } = require('./mac');
 const saver = require('./saver');
+const locks = require('./lock')(() => store.save(sessionNow()));
 
 const { op, SECRET } = store;
 const LOCAL = process.env.LOCALAPPDATA || app.getPath('appData');
@@ -69,6 +70,8 @@ const tabsIn = (room = store.room) => tabs.filter((t) => t.room === room);
 let base = 0; // området brukeren var i før inkognito
 /** Arbeidsområdene, med inkognito til slutt når det er åpent. */
 const allRooms = () => [...store.settings.rooms, ...(tabs.some((t) => t.room === SECRET) ? [{ id: SECRET, name: 'Inkognito', color: '#b79bff' }] : [])];
+/** Er arbeidsområdet låst med PIN eller passord? Da skal ingenting fra det vises. */
+const shut = (room = store.room) => !!store.settings.rooms.find((r) => r.id === room)?.shut;
 const roomNow = () => allRooms().find((r) => r.id === store.room);
 const current = () => tabs.find((t) => t.id === active);
 const dark = () => nativeTheme.shouldUseDarkColors;
@@ -89,7 +92,9 @@ const boxes = require('./ask')({
 const { ask } = boxes;
 /** Gir tastaturet til boksen som venter på svar. Den er tegnet når meldingen kommer frem. */
 function focusBox() { ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'boxfocus' })); }
-function focusPage() { if (boxes.now()) focusBox(); else current()?.wc?.focus(); }
+/** Gir tastaturet til feltet for PIN eller passord. */
+function focusLock() { ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'lockfocus' })); }
+function focusPage() { if (boxes.now()) focusBox(); else if (shut()) focusLock(); else current()?.wc?.focus(); }
 
 // ---- det som vises ----
 
@@ -105,14 +110,14 @@ function push() {
   setImmediate(() => {
     pushing = false;
     if (!ui || win.isDestroyed() || ui.webContents.isDestroyed()) return;
-    const s = store.settings, t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
+    const s = store.settings, closed = shut(), t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
     ui.webContents.send('ui', {
-      t: 'state', max: win.isMaximized(), front: win.isFocused(), mac: MAC, lights: MAC && !win.isFullScreen(), css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, box: boxes.shown(), auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
+      t: 'state', max: win.isMaximized(), front: win.isFocused(), mac: MAC, lights: MAC && !win.isFullScreen(), css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, box: boxes.shown(), lock: closed ? { id: store.room, name: roomNow().name, pin: roomNow().lock === 'pin', wait: locks.wait(store.room), wrong: lockWrong, busy: unlocking } : null, auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
       // Et område uten egen farge bruker uthevingsfargen, ikke fargen til området som vises.
       rooms: allRooms().map((r) => ({ ...r, color: r.color || op('theme', { dark: dark(), room: r.id }).accent })), room: store.room,
-      tabs: tabsIn().map((x) => ({ id: x.id, label: x.label, icon: x.pinned ? x.homeIcon : x.icon, letter: x.letter, awake: !!x.wc, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
+      tabs: (closed ? [] : tabsIn()).map((x) => ({ id: x.id, label: x.label, icon: x.pinned ? x.homeIcon : x.icon, letter: x.letter, awake: !!x.wc, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
       url: shownUrl(t), whole: t && !internal(t.url) ? t.url : '', web: !!site, plain: !!t?.url.startsWith('http://'), marked: !!site?.marked, off: !!site?.off, blocked: t?.blocked || 0, loading: !!t?.loading,
-      back: !!nav?.canGoBack(), forward: !!nav?.canGoForward(), downloads: net.downloads.active(store.room),
+      back: !!nav?.canGoBack(), forward: !!nav?.canGoForward(), downloads: closed ? 0 : net.downloads.active(store.room),
       marks: s.marks_bar === 'always' || (s.marks_bar === 'start' && t?.url.startsWith(pageUrl('start'))) ? op('bar') : null,
       exts: ext.buttons(t), keyed: !!site && passwords.match(store.room, originOf(t.url)).length > 0, store: t && t.room !== SECRET && ext.onStore(t.url) && !ext.has(ext.onStore(t.url)) ? ext.onStore(t.url) : '',
       set: { density: s.density, side: s.side_tabs, tuck: s.side_tabs && s.side_hide, side_width: s.side_width, frame: s.frame, tab_width: s.tab_width, toolbar: s.toolbar }, names: Object.fromEntries(op('buttons')), keys: op('keys'),
@@ -133,7 +138,7 @@ function tellPages() {
   for (const t of tabs) if (internal(t.url)) t.post({ t: 'theme', css: t.op('theme', { dark: dark() }).css });
   for (const t of tabs) {
     if (['settings', 'welcome'].some((n) => t.url.startsWith(pageUrl(n)))) t.post({ t: 'state', settings: store.settings });
-    if (t.url.startsWith(pageUrl('rooms'))) t.post({ t: 'rooms', rooms: store.settings.rooms, room: store.room });
+    if (t.url.startsWith(pageUrl('rooms'))) t.post({ t: 'rooms', rooms: store.settings.rooms, room: store.room, lock_leave: store.settings.lock_leave, lock_minutes: store.settings.lock_minutes });
   }
 }
 
@@ -166,7 +171,7 @@ function showMenu(items, at, soft = false) {
   const plain = (list) => list.map((x) => {
     if (x.type === 'separator') return { line: true };
     const [label, key] = x.label.split('\t');
-    return { label: label.replace(/&&/g, '&'), key: key?.replace('Shift', 'Skift'), sign: x.sign, image: x.image, color: x.color, kind: x.type, checked: !!x.checked, off: x.enabled === false, ...(x.submenu ? { items: plain(x.submenu) } : { n: run.push(x.click) - 1 }) };
+    return { label: label.replace(/&&/g, '&'), key: key?.replace('Shift', 'Skift'), sign: x.sign, image: x.image, color: x.color, locked: x.locked, kind: x.type, checked: !!x.checked, off: x.enabled === false, ...(x.submenu ? { items: plain(x.submenu) } : { n: run.push(x.click) - 1 }) };
   });
   const list = plain(items);
   menu = { run, soft, back: wc?.isFocused() ? wc : null };
@@ -208,6 +213,7 @@ function settingsChanged() { net.settingsChanged(); applyTheme(); menuLine(); }
 function set(key, value) {
   if (!op('set', { key, value })) return tellPages();
   settingsChanged();
+  if (key === 'lock_leave' && value) for (const r of store.settings.rooms) if (r.id !== store.room) lockRoom(r.id);
   if (key === 'lists_off' || key === 'my_filters') refilter();
   // Åpne startsider viser det nye med en gang.
   if (/^(start|clock)_/.test(key)) for (const t of tabs) if (t.wc && t.id !== active && t.url === pageUrl('start')) t.wc.reload();
@@ -221,7 +227,7 @@ async function refilter() {
 /** En kort beskjed over siden. `act` er en handling eller en funksjon. `other` er en knapp til: [tekst, funksjon]. Uten tekst fjernes beskjeden. */
 let noteTimer;
 function say(text, act = null, label = '', ms = 6000, other = null) {
-  note = text ? { text, act, label, other: other?.[0], act2: other?.[1] } : null;
+  note = text ? { room: store.room, text, act, label, other: other?.[0], act2: other?.[1] } : null;
   clearTimeout(noteTimer);
   if (ms) noteTimer = setTimeout(() => { note = null; push(); }, ms);
   push();
@@ -268,6 +274,12 @@ function open(url, { opener = null, background = false, webContents = null, pinn
   const at = opener ? tabs.indexOf(opener) + 1 : tabs.length;
   tabs.splice(Math.max(at, tabs.findLastIndex((x) => x.room === room && x.pinned) + 1), 0, t);
   if (webContents) t.create(webContents);
+  if (shut(room)) {
+    // Fanen venter til området er låst opp, og siden lastes ikke før det.
+    if (webContents) t.wc.setAudioMuted(true);
+    if (background || opener) push(); else activate(t.id);
+    return t.wc;
+  }
   if (background) { if (!webContents) t.load(url); push(); } else activate(t.id);
   return t.wc;
 }
@@ -275,13 +287,15 @@ function open(url, { opener = null, background = false, webContents = null, pinn
 function activate(id) {
   const t = tabs.find((x) => x.id === id);
   if (!t) return;
+  if (shut(t.room)) { remember(t); return showLock(t.room); } // siden vises når området er låst opp
   hideMenu();
-  const old = current();
+  const old = current(), from = store.room;
   if (old && old !== t) { old.lastActive = Date.now(); old.wc?.stopFindInPage('clearSelection'); }
-  const moved = t.room !== store.room, seen = lastIn.get(t.room) || [];
+  const moved = t.room !== store.room;
   store.room = t.room;
   if (t.room !== SECRET && base !== t.room) { base = t.room; op('base', { id: base }); }
-  if (seen[0] !== id) lastIn.set(t.room, [id, seen[0]]);
+  remember(t);
+  used.set(t.room, Date.now());
   active = id;
   recording = false;
   t.lastActive = Date.now();
@@ -293,7 +307,11 @@ function activate(id) {
   if (t.url.startsWith(pageUrl('start'))) focusField(); else t.wc?.focus();
   boxes.changed();
   if (boxes.now()) focusBox();
+  if (moved) left(from);
 }
+
+/** Husker de to siste fanene som var fremme i området. */
+function remember(t) { const seen = lastIn.get(t.room) || []; if (seen[0] !== t.id) lastIn.set(t.room, [t.id, seen[0]]); }
 
 /** Lukker en fane. En favoritt blir stående, men siden i den lukkes, med mindre den skal bort (`gone`). */
 function closeTab(id, gone = false) {
@@ -325,8 +343,120 @@ function closeTab(id, gone = false) {
 
 function goRoom(id) {
   if (id === store.room || !allRooms().some((r) => r.id === id)) return;
+  if (shut(id)) showLock(id); else enter(id);
+}
+
+/** Viser den siste fanen i området. */
+function enter(id) {
   const mine = tabsIn(id), t = mine.find((x) => x.id === lastIn.get(id)?.[0]) || mine[0];
   if (t) activate(t.id); else open(home(), { room: id });
+}
+
+// ---- lås på arbeidsområder ----
+
+const used = new Map(); // arbeidsområde → når det sist ble brukt
+let lockWrong = false, unlocking = false;
+
+/** Viser at området er låst, i stedet for en fane. */
+function showLock(id) {
+  hideMenu();
+  const old = current(), from = store.room;
+  if (old) old.lastActive = Date.now();
+  store.room = id;
+  if (base !== id) { base = id; op('base', { id }); }
+  active = picking = 0;
+  recording = false;
+  if (from !== id) lockWrong = false;
+  showActive();
+  if (from !== id) applyTheme();
+  ui.webContents.send('ui', { t: 'switched' });
+  boxes.changed();
+  if (boxes.now()) focusBox(); else focusLock();
+  if (from !== id) left(from);
+}
+
+/** Brukeren har gått fra området. */
+function left(id) { if (store.settings.lock_leave) lockRoom(id); }
+
+/** Låser området hvis det har PIN eller passord. Sidene der blir stående, uten lyd og uten vinduer som ligger over andre. */
+function lockRoom(id) {
+  if (!op('room_shut', { id })) return false;
+  for (const { wc } of tabsIn(id)) {
+    if (!wc) continue;
+    wc.setAudioMuted(true);
+    wc.closeDevTools();
+    for (const f of wc.mainFrame.framesInSubtree) f.executeJavaScript('document.pictureInPictureElement&&document.exitPictureInPicture();document.fullscreenElement&&document.exitFullscreen();0').catch(() => {});
+  }
+  if (note?.room === id && note.act !== 'restart') say(''); // den kan nevne et nettsted eller et brukernavn
+  if (id === store.room) {
+    if (full) fullscreen(false, true);
+    lockWrong = false;
+    boxes.refuse(); // et spørsmål kan nevne noe fra området
+    ext.closePopups();
+    showLock(id);
+  }
+  tellPages();
+  push();
+  return true;
+}
+
+/** Låser alle områdene som har lås. */
+const lockAll = () => store.settings.rooms.filter((r) => lockRoom(r.id));
+
+async function unlock(code) {
+  const id = store.room;
+  if (!shut(id) || unlocking) return;
+  unlocking = true;
+  push();
+  const ok = await locks.check(id, code).catch((e) => { log(e); return false; });
+  unlocking = false;
+  if (store.room !== id || !shut(id)) return push(); // brukeren gikk et annet sted i mellomtiden
+  lockWrong = !ok;
+  if (!ok) return focusLock();
+  op('room_open', { id });
+  for (const t of tabsIn(id)) t.wc?.setAudioMuted(t.muted);
+  tellPages();
+  enter(id);
+}
+
+/** Setter, bytter eller fjerner låsen fra siden Arbeidsområder. Den gamle koden må til for å endre noe. */
+async function changeLock(t, { id, now, code }) {
+  const r = store.settings.rooms.find((x) => x.id === id), tell = (error = '') => t.post({ t: 'locked', id, error });
+  if (!r || r.shut) return;
+  if (code && !locks.valid(code)) return tell('Bruk minst fire tegn.');
+  if (r.lock && !(await locks.check(id, now))) {
+    const s = Math.ceil(locks.wait(id) / 1000);
+    return tell(s ? `Feil for mange ganger. Prøv igjen om ${s < 90 ? `${s} sekunder` : `${Math.ceil(s / 60)} minutter`}.` : r.lock === 'pin' ? 'Den nåværende PIN-en er feil.' : 'Det nåværende passordet er feil.');
+  }
+  if (!op('lock_set', { id, lock: code ? await locks.make(code) : '' })) return;
+  store.save(sessionNow());
+  store.backup();
+  used.set(id, Date.now());
+  settingsChanged();
+  tell();
+  if (id !== store.room) left(id);
+  const key = op('keys').lock;
+  say(code ? `${r.name} har fått lås.${key ? ` Trykk ${key} for å låse med en gang.` : ''}` : `Låsen på ${r.name} er fjernet.`);
+}
+
+/** Et område med lås slettes aldri uten et spørsmål. Det er også veien ut når koden er glemt. */
+async function dropLocked(id) {
+  const r = store.settings.rooms.find((x) => x.id === id);
+  if (!r || !(await ask(`Vil du slette ${r.name}?`, 'Faner, bokmerker, historikk, lagrede passord og innlogginger i området blir borte for godt. Det kan ikke angres. Filer du har lastet ned, blir liggende.', { yes: 'Slett området', no: 'Avbryt', sign: 'trash', warn: true }))) return;
+  if (store.settings.rooms.length < 2) addRoom('Privat');
+  await removeRoom(id);
+  say(`${r.name} er slettet.`);
+}
+
+/** Låser det som ikke er brukt på en stund. Lyd regnes som bruk, så en film ikke blir avbrutt. */
+function lockUnused() {
+  const { lock_minutes: minutes, rooms } = store.settings, now = Date.now();
+  for (const r of rooms) {
+    if (!r.lock || r.shut) continue;
+    const here = r.id === store.room && win.isFocused() && (TEST?.idle ?? powerMonitor.getSystemIdleTime()) < 15;
+    if (here || !used.has(r.id) || tabsIn(r.id).some((t) => t.wc && (t.audio || t.wc.usesMedia))) used.set(r.id, now);
+    else if (minutes && now - used.get(r.id) >= minutes * 60e3) lockRoom(r.id);
+  }
 }
 
 function stepRoom(d) {
@@ -348,7 +478,7 @@ function addRoom(name, color = '') {
 async function removeRoom(id) {
   const all = store.settings.rooms;
   if (all.length < 2 || !all.some((r) => r.id === id)) return;
-  if (id === store.room) goRoom(all.find((r) => r.id !== id).id);
+  if (id === store.room) goRoom((all.find((r) => r.id !== id && !r.shut) || all.find((r) => r.id !== id)).id);
   for (const t of tabsIn(id)) { tabs.splice(tabs.indexOf(t), 1); t.sleep(false); }
   lastIn.delete(id);
   if (base === id) { base = all.find((r) => r.id !== id).id; op('base', { id: base }); }
@@ -379,7 +509,7 @@ function endSecret() {
 function sendToRoom(t, room) {
   open(t.url, { room, background: true, pinned: t.pinned });
   closeTab(t.id, true);
-  say(`Fanen er flyttet til ${store.settings.rooms.find((r) => r.id === room).name}.`);
+  say(`Fanen er flyttet til ${shut(room) ? 'det låste området ' : ''}${store.settings.rooms.find((r) => r.id === room).name}.`);
 }
 
 function step(d) {
@@ -446,7 +576,7 @@ function go(text) {
   push();
 }
 
-const focusField = () => { if (full || boxes.now()) return; ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'field' })); }; // etter `push`, så feltet kjenner den nye fanen
+const focusField = () => { if (full || boxes.now()) return; if (shut()) return focusLock(); ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'field' })); }; // etter `push`, så feltet kjenner den nye fanen
 
 function fullscreen(on, page = false) {
   if (page) pageFull = on;
@@ -465,13 +595,15 @@ function reload(hard) {
 
 function act(id) {
   if (boxes.modal()) return;
+  if (shut() && !['secret', 'nextroom', 'prevroom'].includes(id)) return focusLock();
   const t = current(), wc = t?.wc, s = store.settings;
   const actions = {
     newtab: () => open(s.newtab_home ? home() : pageUrl('start')), close: () => closeTab(active), reopen: () => { const i = closed.findLastIndex((p) => p.room === store.room); if (i >= 0) open(closed.splice(i, 1)[0].url); },
     secret: () => openSecret(), nextroom: () => stepRoom(1), prevroom: () => stepRoom(-1), rooms: () => openPage('rooms'), welcome: () => openPage('welcome'), bookmarks: () => openPage('bookmarks'),
+    lock: () => { const done = lockAll(); if (!done.length) openPage('rooms'); else if (!shut()) say(`${done.map((r) => r.name).join(' og ')} er låst.`); },
     next: () => step(1), prev: () => step(-1), pin: () => t && pin(t), mute: () => t?.mute(!t.muted), address: focusField,
     back: () => wc && t.move(() => wc.navigationHistory.goBack()), forward: () => wc && t.move(() => wc.navigationHistory.goForward()), reload: () => reload(false), hardreload: () => reload(true), home: () => t?.load(home()),
-    bookmark: () => { if (t && isWeb(t.url)) { op('mark', { url: t.url, title: t.title }); push(); } },
+    bookmark: () => { if (t?.room === SECRET && shut(base)) return say(`Bokmerket hører til ${store.settings.rooms.find((r) => r.id === base).name}, som er låst.`); if (t && isWeb(t.url)) { op('mark', { url: t.url, title: t.title }); push(); } },
     marksbar: () => set('marks_bar', s.marks_bar === 'always' ? 'never' : 'always'), sidetabs: () => set('side_tabs', !s.side_tabs), sidehide: () => s.side_tabs && set('side_hide', !s.side_hide),
     history: () => openPage('history'), passwords: () => openPage('passwords'), extensions: () => openPage('extensions'), downloads: () => openPage('downloads'), settings: () => openPage('settings'), nytt: () => openPage('nytt'),
     hide: () => { if (wc && isWeb(t.url)) { picking = t.id; wc.focus(); t.post({ t: 'picker', code: op('picker') }); } },
@@ -583,7 +715,9 @@ ipcMain.on('page', (e, m) => {
   }
   if (on('rooms') || on('welcome')) {
     if (m.t === 'room-add') { const id = addRoom(String(m.name || ''), String(m.color || '')); if (id && m.go) goRoom(id); }
-    if (m.t === 'room-remove') removeRoom(m.id);
+    if (m.t === 'room-remove') { if (store.settings.rooms.find((r) => r.id === m.id)?.lock) dropLocked(m.id); else removeRoom(m.id); }
+    if (m.t === 'room-lock') changeLock(t, { id: m.id, now: String(m.now || ''), code: String(m.code || '') });
+    if (m.t === 'set' && ['lock_leave', 'lock_minutes'].includes(m.key)) set(m.key, m.value);
     if (m.t === 'room-go') goRoom(m.id);
     if (m.t === 'room-set') { op('room_set', { id: m.id, name: m.name, color: m.color }); settingsChanged(); }
   }
@@ -658,6 +792,7 @@ ipcMain.on('login', (e, m) => {
 function offerPassword(t) {
   const { login } = t, room = t.room;
   t.login = null;
+  if (shut(room)) return;
   if (!login || Date.now() - login.time > 60e3) return;
   const { origin, user, password } = login, kind = passwords.question(room, origin, user, password), host = new URL(origin).host;
   if (!kind) return;
@@ -690,13 +825,15 @@ async function passwordPage(t, m) {
   if (m.t === 'password-import') tell({ added: passwords.add(room, m.list) });
   if (m.t === 'password-export' && await ask('Lagre passordene i en fil?', 'Filen er ikke kryptert. Alle som får tak i den, kan lese passordene dine. Slett den når du er ferdig med den.', { yes: 'Lagre fil', no: 'Avbryt', sign: 'key', warn: true })) {
     const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), 'Nattugle-passord.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
-    if (r.filePath) try { fs.writeFileSync(r.filePath, passwords.csv(room)); say('Passordene er lagret i filen.'); } catch { say('Filen kunne ikke lagres.'); }
+    if (r.filePath && !shut(room)) try { fs.writeFileSync(r.filePath, passwords.csv(room)); say('Passordene er lagret i filen.'); } catch { say('Filen kunne ikke lagres.'); }
   }
 }
 
 ipcMain.handle('suggest', (e, typed, complete) => (e.sender === ui.webContents ? op('suggest', { typed, complete }) : null));
+/** Det grensesnittet får be om mens området er låst. */
+const WHEN_SHUT = new Set(['ready', 'inset', 'raise', 'act', 'page', 'box', 'note', 'width', 'win', 'menu-pick', 'menu-close', 'menu-main', 'menu-rooms', 'room', 'unlock', 'forgot']);
 ipcMain.on('ui', (e, m) => {
-  if (e.sender !== ui.webContents) return;
+  if (e.sender !== ui.webContents || (shut() && !WHEN_SHUT.has(m.t))) return;
   const t = tabs.find((x) => x.id === m.id), at = { x: m.x, y: m.y, w: m.w };
   ({
     ready: push, inset: () => { inset = { left: m.left, top: m.top, gap: m.gap }; layout(); }, raise: () => { raised = m.on; stack(); },
@@ -706,6 +843,7 @@ ipcMain.on('ui', (e, m) => {
     find: () => { const wc = current()?.wc; if (!m.text) return wc?.stopFindInPage('clearSelection'); wc?.findInPage(m.text, { forward: !m.back, findNext: !m.next }); },
     note: () => { const a = m.go ? note?.act : m.other && note?.act2; note = null; push(); if (a) (typeof a === 'function' ? a() : a === 'restart' ? (update.restart(), quit()) : act(a)); },
     win: () => { if (!m.typing) focusPage(); if (m.act === 'min') win.minimize(); else if (m.act === 'max') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); } else win.close(); },
+    unlock: () => unlock(String(m.code)), forgot: () => { if (shut()) dropLocked(store.room); },
     auth: () => t?.answer(m.user, m.password),
     'menu-pick': () => hideMenu(m.n),
     'menu-close': () => {
@@ -725,7 +863,7 @@ ipcMain.on('ui', (e, m) => {
 // ---- oppstart og avslutning ----
 
 const sessionNow = () => {
-  const kept = tabs.filter((t) => t.room !== SECRET), at = store.room === SECRET ? lastIn.get(base)?.[0] : active;
+  const kept = tabs.filter((t) => t.room !== SECRET), at = store.room === SECRET ? lastIn.get(base)?.[0] : active || lastIn.get(store.room)?.[0];
   const small = (icon) => (icon.length < 80e3 ? icon : '');
   return {
   tabs: kept.map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, room: t.room, ...(t.pinned && { home: t.home }), icon: small(t.pinned ? t.homeIcon : t.icon) })), active: Math.max(0, kept.findIndex((t) => t.id === at)), room: store.room === SECRET ? base : store.room,
@@ -747,6 +885,7 @@ const TEST = process.env.NATTUGLE_TEST && !app.isPackaged ? { total: 16384, free
 const machine = () => TEST || saver.machine();
 
 function tick() {
+  lockUnused();
   store.save(sessionNow());
   const now = machine(), { save, minutes, limit, tight } = saver.limits(store.settings, now), wait = save || tight ? 30e3 : 60e3;
   let asleep = minutes ? tabs.filter((t) => idle(t, minutes * 60e3)) : [];
@@ -884,16 +1023,18 @@ app.whenReady().then(async () => {
   passwords = require('./passwords')(path.join(DIR, 'passord.dat'));
   ext = extensions.setup({
     dir: path.join(DIR, 'utvidelser'), win: () => win, rooms: () => store.settings.rooms.map((r) => r.id), session: (id) => net.room(id).session, tabs: (room) => (room === undefined ? tabs : tabsIn(room)),
-    current, open, activate, close: closeTab, ask, say: (text, ms) => say(text, null, '', ms), changed: push,
+    // En utvidelse som jobber i et låst område, skal ikke hente det frem.
+    current, open: (url, o = {}) => open(url, { ...o, background: o.background || shut(o.room) }), activate: (id) => { if (!shut(tabs.find((t) => t.id === id)?.room)) activate(id); }, close: closeTab, ask, say: (text, ms) => say(text, null, '', ms), changed: push,
   });
   net = require('./net').setup({
     ownName, visitStore: ext.visitStore, extensionOrigins: ext.origins,
-    tabOf: (id) => tabs.find((t) => t.wc?.id === id), tabs: tabsIn, ask, dark, settingsChanged,
+    tabOf: (id) => tabs.find((t) => t.wc?.id === id), tabs: tabsIn, ask, shut, dark, settingsChanged,
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
-    started: (x) => { if (x.item && x.room === store.room) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
+    started: (x) => { if (x.item && x.room === store.room && !shut()) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
-  menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, openSecret, endSecret, sendToRoom, open, go, close: closeTab, rest, canRest, idle: () => tabs.filter(canRest), free, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say('Nattugle bruker skjermkortet fra neste gang den starter.'); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ ext, shut: () => shut(), menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, openSecret, endSecret, sendToRoom, open, go, close: closeTab, rest, canRest, idle: () => tabs.filter(canRest), free, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say('Nattugle bruker skjermkortet fra neste gang den starter.'); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
+  for (const n of ['lock-screen', 'suspend']) powerMonitor.on(n, lockAll);
   menuLine();
   applyTheme();
   layout();
@@ -951,4 +1092,4 @@ app.whenReady().then(async () => {
   app.exit(1);
 });
 
-if (TEST) globalThis.nattugle = { crash, machine: TEST, realMachine: saver.machine, get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, openSecret, endSecret, goRoom, addRoom, removeRoom, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };
+if (TEST) globalThis.nattugle = { crash, machine: TEST, realMachine: saver.machine, get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, openSecret, endSecret, goRoom, addRoom, removeRoom, lockRoom, lockUnused, used, passwordNote: () => { const t = current(); t.login = { origin: originOf(t.url), user: 'hemmelig-ny', password: 'x', time: Date.now() }; offerPassword(t); }, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

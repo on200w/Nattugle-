@@ -12,6 +12,7 @@ const PATHS = {
   check: '<path d="m3.5 8.5 3 3 6-7"/>', right: '<path d="m6 4 4 4-4 4"/>', rooms: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="9" width="4.5" height="4.5" rx="1.2"/>',
   reopen: '<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M5.8 3.5 3 6.5l2.8 3"/>', print: '<path d="M4.5 6V2.5h7V6M4.5 11.5h-2V6h11v5.5h-2M4.5 9.5h7v4h-7Z"/>', zoom: '<circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5M7 5.4v3.2M5.4 7h3.2"/>',
   filters: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z"/>', trash: '<path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.6 9h5.8l.6-9"/>', update: '<path d="M8 13V4M4.5 7.5 8 4l3.5 3.5M3 2h10"/>',
+  lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.6"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
   key: '<circle cx="5.2" cy="10.8" r="2.8"/><path d="m7.3 8.7 6-6M11 5l2 2M9.2 6.8l1.4 1.4"/>', extensions: '<path d="M6 3.8a1.6 1.6 0 0 1 3.2 0v.7h2.6a.7.7 0 0 1 .7.7v2.4h-.6a1.6 1.6 0 0 0 0 3.2h.6v2a.7.7 0 0 1-.7.7H3.7a.7.7 0 0 1-.7-.7v-2.4h.6a1.5 1.5 0 0 0 0-3H3V5.200a.7.7 0 0 1 .7-.7H6Z"/>',
   tuck: '<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M6.5 3v10"/>',
   licenses: '<path d="M4 1.8h5.5L12.5 5v9.2H4ZM9.2 2v3.2h3.1M6 8h4.5M6 10.8h4.5"/>',
@@ -65,6 +66,7 @@ function drawTabs() {
   const favs = $('#favs'), count = S.set.side ? S.tabs.filter((x) => x.pinned).length : 0;
   favs.hidden = !S.set.side;
   addFav.classList.toggle('alone', !count);
+  addFav.hidden = $('#new').disabled = !!S.lock;
   if (addFav.parentNode !== favs) favs.append(addFav);
   for (const [id, t] of tabs) if (!S.tabs.some((x) => x.id === id)) { t.e.remove(); tabs.delete(id); }
   S.tabs.forEach((x, i) => {
@@ -112,12 +114,12 @@ function drawRooms() {
   // Med faner på siden er det plass til en prikk for hvert område nederst.
   $('#dots').hidden = !S.set.side;
   $('#dots').replaceChildren(...S.rooms.map((r) => {
-    const b = el('button', { className: 'dotbtn', title: r.name, onclick: () => send('room', { id: r.id }), oncontextmenu: menu }, el('i'));
-    b.firstChild.style.background = r.color;
-    b.setAttribute('aria-label', r.id === S.room ? `${r.name}, vises nå` : `Bytt til ${r.name}`);
+    const b = el('button', { className: 'dotbtn' + (r.shut ? ' shut' : ''), title: r.name + (r.shut ? ' (låst)' : ''), onclick: () => send('room', { id: r.id }), oncontextmenu: menu }, r.shut ? icon('lock') : el('i'));
+    b.firstChild.style[r.shut ? 'color' : 'background'] = r.color;
+    b.setAttribute('aria-label', (r.id === S.room ? `${r.name}, vises nå` : `Bytt til ${r.name}`) + (r.shut ? ', låst' : ''));
     if (r.id === S.room) b.setAttribute('aria-current', 'true');
     return b;
-  }), (() => { const b = el('button', { className: 'dotbtn add', title: 'Nytt arbeidsområde', onclick: () => send('newroom') }, icon('newtab')); b.setAttribute('aria-label', b.title); return b; })());
+  }), ...(now.shut ? [] : [(() => { const b = el('button', { className: 'dotbtn add', title: 'Nytt arbeidsområde', onclick: () => send('newroom') }, icon('newtab')); b.setAttribute('aria-label', b.title); return b; })()]));
 }
 let wheeled = 0;
 for (const id of ['#rooms', '#dots']) $(id).onwheel = (e) => { if (S.rooms.length > 1 && Date.now() - wheeled > 250) { wheeled = Date.now(); send('act', { act: e.deltaY > 0 ? 'nextroom' : 'prevroom' }); } };
@@ -140,6 +142,37 @@ function drawAuth() {
 $('#auth form').onsubmit = (e) => { e.preventDefault(); send('auth', { id: S.auth.id, user: $('#authuser').value, password: $('#authpass').value }); };
 $('#authno').onclick = () => send('auth', { id: S.auth.id });
 $('#auth').onkeydown = (e) => { if (e.key === 'Escape') send('auth', { id: S.auth.id }); };
+
+// ---- låst arbeidsområde ----
+
+const code = $('#lockcode');
+let lockShown = 0, lockOpens = 0, lockTimer = 0;
+$('#locksign').append(icon('lock'));
+function drawLock() {
+  const l = S.lock, box = $('#lock');
+  clearInterval(lockTimer);
+  box.hidden = !l;
+  // Det som er skrevet, tømmes når området byttes og etter et feil forsøk.
+  if (!l || l.id !== lockShown || (l.wrong && !l.busy && code.disabled)) code.value = '';
+  lockShown = l?.id ?? -1;
+  if (!l) return;
+  $('#lockname').textContent = `${l.name} er låst`;
+  $('#locktext').textContent = l.pin ? 'Skriv PIN-en for å åpne området.' : 'Skriv passordet for å åpne området.';
+  $('#lockforgot').textContent = l.pin ? 'Glemt PIN-en?' : 'Glemt passordet?';
+  code.inputMode = l.pin ? 'numeric' : 'text';
+  lockOpens = Date.now() + l.wait;
+  const again = () => {
+    const s = l.busy ? 0 : Math.ceil((lockOpens - Date.now()) / 1000), off = l.busy || s > 0, was = code.disabled;
+    code.disabled = $('#lock .go').disabled = off;
+    $('#lockerror').textContent = s > 0 ? `Feil for mange ganger. Prøv igjen om ${s < 90 ? `${s} sekunder` : `${Math.ceil(s / 60)} minutter`}.` : l.wrong && !l.busy ? (l.pin ? 'Feil PIN. Prøv igjen.' : 'Feil passord. Prøv igjen.') : '';
+    if (s <= 0) clearInterval(lockTimer);
+    if (was && !off && !S.box) code.focus();
+  };
+  if (l.wait) lockTimer = setInterval(again, 500);
+  again();
+}
+$('#lock form').onsubmit = (e) => { e.preventDefault(); if (code.value) send('unlock', { code: code.value }); };
+$('#lockforgot').onclick = () => send('forgot');
 
 const tight = () => { const t = [...$('#tabs').children].find((e) => !e.classList.contains('pinned')); $('#tabs').classList.toggle('tight', !!t && !S?.set.side && t.offsetWidth < 90); };
 
@@ -197,6 +230,8 @@ function drawBar() {
     b.title = S.off ? 'Blokkering er av her' : `${S.blocked} blokkert på denne siden`;
     b.setAttribute('aria-label', b.title);
   });
+  for (const id in buttons) if (S.lock && id !== 'menu') buttons[id].disabled = true; else if (!['back', 'forward', 'hide', 'shield'].includes(id)) buttons[id].disabled = false;
+  input.disabled = !!S.lock;
   plain.hidden = !S.plain;
   keyed.hidden = !S.keyed;
   get.hidden = !S.store;
@@ -232,7 +267,7 @@ function drawMarks() {
   box.hidden = !S.marks?.length;
   if (key === marksShown && !box.hidden) return;
   marksShown = key;
-  if (box.hidden) return;
+  if (box.hidden) return box.replaceChildren();
   const all = S.marks.map(({ i, name, folder }) => (folder ? (() => {
     const b = el('button', { className: 'mark folder', title: name, onclick: () => send('menu-marks', { folder, ...below(b) }) }, icon('folder'), el('span', { textContent: name }));
     return b;
@@ -382,6 +417,7 @@ window.app.on((m) => {
   if (m.t === 'cool') cool();
   if (m.t === 'menu') { if (m.items) Menus.open(m); else Menus.close(); }
   if (m.t === 'boxfocus') Box.focus();
+  if (m.t === 'lockfocus' && S?.lock) code.focus();
   if (m.t === 'menukey') Menus.key(m.key);
   if (m.t === 'switched') { if (!$('#find').hidden) closeFind(); input.blur(); }
   if (m.t !== 'state') return;
@@ -399,7 +435,7 @@ window.app.on((m) => {
   $('#note').hidden = !m.note;
   if (m.note) { $('#note span').textContent = m.note.text; $('#note .go').textContent = m.note.label; $('#note .go').hidden = !m.note.label; $('#note .other').textContent = m.note.other || ''; $('#note .other').hidden = !m.note.other; }
   $('#new').title = 'Ny fane' + (m.keys.newtab ? ` (${m.keys.newtab})` : '');
-  drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth(); Box.draw(m.box); lift();
+  drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth(); drawLock(); Box.draw(m.box); lift();
 });
 // Når siden får fokus, skal feltet vise hvor brukeren faktisk er.
 addEventListener('blur', () => input.blur());

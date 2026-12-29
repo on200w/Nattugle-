@@ -82,6 +82,7 @@ function setup(ui) {
   const find = (id) => list.find((x) => x.id === id);
   const rooms = new Map(); // arbeidsområde → biblioteket for økten
   const busy = new Set();
+  const popups = new Set(); // vinduene til utvidelser som er åpne nå
   let adding = false; // en fane legges til, og skal ikke hentes frem av den grunn
 
   // ---- økten ----
@@ -120,6 +121,8 @@ function setup(ui) {
     lib.on('browser-action-popup-created', (popup) => {
       const { browserWindow: w, extensionId } = popup;
       fit(popup);
+      popups.add(w);
+      w.once('closed', () => popups.delete(w));
       const close = () => setImmediate(() => !w.isDestroyed() && w.close());
       w.webContents.setWindowOpenHandler((d) => { if (isWeb(d.url) || d.url.startsWith(`chrome-extension://${extensionId}/`)) { ui.open(d.url, { room }); close(); } return { action: 'deny' }; });
       w.webContents.on('will-navigate', (d) => { if (isWeb(d.url)) { d.preventDefault(); ui.open(d.url, { room }); close(); } });
@@ -360,6 +363,7 @@ function setup(ui) {
     install, remove, askRemove, toggle, update, upgrade, tab, buttons, click, openOptions, shown, onStore, storeUrl,
     has: (id) => !!find(id), any: () => list.some((x) => x.on), blocks: () => list.some((x) => x.on && x.blocks),
     pin: (id, on) => { const x = find(id); if (x) { x.pinned = on; save(); } },
+    closePopups: () => { for (const w of popups) if (!w.isDestroyed()) w.destroy(); },
     selected: (t) => { if (t.wc) rooms.get(t.room)?.selectTab(t.wc); },
     menu: (t, p) => { try { return rooms.get(t.room)?.getContextMenuItems(t.wc, p) || []; } catch (e) { console.error(e); return []; } },
     origins: () => list.map((x) => `chrome-extension://${x.id}`),

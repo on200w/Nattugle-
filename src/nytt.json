@@ -1,5 +1,6 @@
 [
   {"v": "0.16.0", "points": [
+    ["Lås et arbeidsområde", "Sett PIN eller passord på et område, så kan ikke andre som bruker nettleseren se fanene, bokmerkene, historikken eller passordene der. Det låses når du går til et annet område, eller med Alt+L. Du finner det i menyen for områder.", "laas"],
     ["Gjør startsiden til din egen", "Trykk på Tilpass nederst til høyre på startsiden. Velg hva som vises og i hvilken rekkefølge, legg til egne snarveier, en hilsen og et notat, og velg bakgrunn.", "startside"],
     ["28 klokker", "Blant annet bladtavle, neon, prikker, tiden med ord og klokker med romertall. Du kan også vise sekunder.", "klokker"],
     ["Bedre på PC-er med lite minne", "Minnesparing legger ubrukte faner i dvale tidligere og holder minnebruken lavere. Den slår seg på av seg selv når PC-en har 8 GB eller mindre, og du kan slå den av eller på under Faner i innstillingene."],

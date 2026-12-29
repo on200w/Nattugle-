@@ -53,7 +53,7 @@ function readSafe(name, what, list) {
 }
 
 // Disse endrer ikke innstillingene.
-const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'shown', 'defaults', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save', 'bar', 'base']);
+const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'shown', 'defaults', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save', 'bar', 'base', 'lock_get']);
 let room = 0;
 /** Nummeret til inkognito, det samme som i src/store.rs. */
 const SECRET = 2 ** 32 - 1;
@@ -84,6 +84,8 @@ function save(session) {
 
 module.exports = {
   op, open, save, core, trouble, SECRET,
+  /** Tar en ny kopi av innstillingene, så et arbeidsområde ikke mister låsen hvis filen blir skadet. */
+  backup() { try { fs.copyFileSync(path.join(dir, 'settings.json'), path.join(dir, 'settings.json.bak')); } catch (e) { console.error(e); } },
   file: (name) => path.join(dir, name),
   get room() { return room; },
   set room(id) { room = id; },
