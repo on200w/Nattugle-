@@ -68,7 +68,10 @@ figcaption{margin-top:12px;font-size:15px;color:var(--dus)}
 .last{display:grid;gap:12px;justify-items:start}
 .steg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px;margin:40px 0;padding:0;list-style:none}
 .steg li{display:grid;gap:8px;align-content:start;border-top:3px solid var(--dyp);padding-top:16px}
-.paa{margin-top:36px}.paa+.steg{margin-top:18px}
+.system{margin-top:44px}.system+.system{margin-top:64px}
+.system>h3{font-size:28px}.system .steg{margin:18px 0 0}
+.steg .knapp{justify-self:start;margin-top:10px;padding:13px 20px;font-size:17px}
+.fjern{margin-top:56px}
 .grenser{margin:32px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 64px}
 .grenser b{display:block;font-size:18px}
 #omrader img{box-shadow:0 20px 48px #0004}
@@ -114,6 +117,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
  .scene{top:auto;height:max(400px,56vw)}
  .helt{align-items:flex-start;padding-top:32px;padding-bottom:max(400px,56vw)}
 }
+@media(max-width:960px){.steg{column-gap:28px}}
 @media(max-width:820px){
  .kode{flex-direction:column;align-items:stretch}
  dl{grid-template-columns:minmax(0,1fr);gap:2px}dd+dt{margin-top:10px}
@@ -207,23 +211,23 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 
 <section class="b gul" id="installer"><div class="i">
   <h2>Slik installerer du</h2>
-  <h3 class="paa">På Windows</h3>
+  <div class="system">
+  <h3>På Windows</h3>
   <ol class="steg">
-    <li><h3>Last ned og åpne filen</h3><p>Nattugle installeres bare for deg og trenger ikke administratortilgang.</p></li>
+    <li><h3>Last ned og åpne filen</h3><p>Nattugle installeres bare for deg og trenger ikke administratortilgang.</p><a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a></li>
     <li><h3>Svar på advarselen fra Windows</h3><p>Installeren har ikke et betalt sertifikat, så Windows kan vise «Windows beskyttet PC-en din». <a href="#kontroll">Kontroller filen</a> først, og velg så «Mer informasjon» og «Kjør likevel».</p></li>
     <li><h3>Start Nattugle</h3><p>Du finner den i Start-menyen. Første gang kan du hente bokmerkene fra nettleseren du bruker i dag, og velge Nattugle som standardnettleser.</p></li>
   </ol>
-  <h3 class="paa" id="mac">På Mac</h3>
+  </div>
+  <div class="system" id="mac">
+  <h3>På Mac</h3>
   <ol class="steg">
-    <li><h3>Last ned og åpne filen</h3><p>Dra Nattugle over på mappen Programmer i vinduet som kommer opp.</p></li>
+    <li><h3>Last ned og åpne filen</h3><p>Dra Nattugle over på mappen Programmer i vinduet som kommer opp.</p><a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Last ned for Mac</a></li>
     <li><h3>Godkjenn den én gang</h3><p>Nattugle er ikke godkjent av Apple, for det koster penger hvert år. Åpne den, og trykk «Ferdig» når Mac-en stopper den. <a href="#kontroll">Kontroller filen</a>, åpne Systeminnstillinger og «Personvern og sikkerhet», rull ned og velg «Åpne likevel».</p></li>
     <li><h3>Start Nattugle</h3><p>Du finner den i Programmer. Etter dette åpnes den som vanlig, også når den har oppdatert seg.</p></li>
   </ol>
-  <div class="nedlasting">
-    <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
-    <a class="knapp" data-mac href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Last ned for Mac</a>
   </div>
-  <p style="margin-top:24px">Du fjerner Nattugle under Installerte apper i Windows, eller ved å dra den fra Programmer til papirkurven på Mac. Bokmerker og innstillinger blir liggende på maskinen.</p>
+  <p class="fjern">Du fjerner Nattugle under Installerte apper i Windows, eller ved å dra den fra Programmer til papirkurven på Mac. Bokmerker og innstillinger blir liggende på maskinen.</p>
 </div></section>
 
 <section class="b vern" id="kontroll"><div class="i smal">
@@ -299,15 +303,20 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     const r = blikk.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.max(Math.hypot(x, y), 1), k = Math.min(d / 25, 11) / d;
     blikk.setAttribute('transform', `translate(${(x * k).toFixed(1)} ${(y * k).toFixed(1)})`);
   }, { passive: true });
-  // Den som sitter på en Mac, får Mac-knappen først og Mac-forklaringen åpnet.
+  // Den som sitter på en Mac, får Mac-knappen og Mac-trinnene først, og Mac-forklaringen åpnet.
   const mac = /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
-  if (mac) document.querySelectorAll('.nedlasting').forEach((d) => d.prepend(d.querySelector('[data-mac]')));
+  if (mac) {
+    const d = document.querySelector('.nedlasting'), m = document.getElementById('mac');
+    d.prepend(d.querySelector('[data-mac]')); m.parentNode.insertBefore(m, document.querySelector('.system'));
+  }
   // Forklaringen skal være åpen når noen følger en lenke til den.
   const vis = () => { if (location.hash === '#kontroll') document.getElementById(mac ? 'sjekk-mac' : 'sjekk').open = true; };
   addEventListener('hashchange', vis); vis();
   document.querySelectorAll('a[href="#kontroll"]').forEach((a) => a.addEventListener('click', () => { document.getElementById(mac ? 'sjekk-mac' : 'sjekk').open = true; }));
   // Installeren kan ikke brukes på mobil, så der sender knappen siden videre til datamaskinen.
-  if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.querySelectorAll('.nedlasting').forEach((a) => {
+  if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    document.querySelectorAll('.steg .knapp').forEach((a) => a.remove());
+    for (const sett of [(b) => document.querySelector('.nedlasting').replaceWith(b), (b) => { b.style.marginTop = '24px'; document.querySelector('#installer h2').after(b); }]) {
     const adresse = 'https://on200w.github.io/Nattugle-/', b = document.createElement('button'), sagt = document.createElement('span'), boks = document.createElement('div');
     b.type = 'button'; b.className = 'knapp tilpc'; b.textContent = 'Send lenken til datamaskinen';
     sagt.setAttribute('role', 'status'); sagt.textContent = 'Nattugle virker på Windows og Mac, ikke på mobil.';
@@ -315,8 +324,9 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
       if (navigator.share) { try { await navigator.share({ title: 'Nattugle', url: adresse }); return; } catch (e) { if (e.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(adresse); sagt.textContent = 'Lenken er kopiert. Lim den inn i en melding til deg selv.'; } catch { sagt.textContent = 'Åpne denne adressen på datamaskinen: ' + adresse; }
     };
-    boks.className = 'last'; boks.append(b, sagt); a.replaceWith(boks);
-  });
+    boks.className = 'last'; boks.append(b, sagt); sett(boks);
+    }
+  }
   const alle = (navn, tekst) => document.querySelectorAll(`[data-${navn}]`).forEach((e) => { e.textContent = tekst; });
   for (const [knapp, linje] of [['kopier', 'linje'], ['kopier-mac', 'linje-mac']]) {
     const k = document.getElementById(knapp);
