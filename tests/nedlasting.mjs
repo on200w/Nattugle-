@@ -80,12 +80,13 @@ const finished = (host, ext, ms = 30000) => until(async () => /^Ferdig/.test((aw
 let at = await get('rask.test');
 await until(() => hosts['rask.test'].open >= 5);
 await sleep(1300);
-const during = await row('rask.test');
+let during = {};
+await until(async () => (during = (await row('rask.test')) ?? {}).text); // radene tegnes litt etter at siden er åpnet
 if (process.platform === 'win32') check('Windows fyller ikke filen med nuller først', !/NOT set/i.test(execFileSync('fsutil', ['sparse', 'queryflag', path.join(downloads, files().find((f) => f.endsWith('.nattugle')))], { encoding: 'utf8' })));
 if (shots) screenshot(path.join(shots, 'nedlasting-i-deler.png'));
 check('stor fil hentes i flere deler og blir riktig', await finished('rask.test'), [hosts['rask.test'], await list()]);
 const split = Date.now() - at;
-check('siden viser fart, tid igjen og antall deler', /MB\/s · \d+ sek igjen · \d deler/.test(during.text) && during.buttons.join() === 'Pause,Avbryt', during);
+check('siden viser fart, tid igjen og antall deler', /MB\/s · \d+ sek igjen · \d deler/.test(during.text) && during.buttons?.join() === 'Pause,Avbryt', during);
 check('aldri mer enn seks samtidig', hosts['rask.test'].most <= 7 && hosts['rask.test'].most >= 5, hosts['rask.test'].most); // den første avsluttes når delene er i gang
 check('delene sendes med samme kapsel og navn som siden', hosts['rask.test'].headers.length > 4 && hosts['rask.test'].headers.every((h) => h.cookie === 'hemmelig=42' && h['user-agent'] === hosts['rask.test'].headers[0]['user-agent'] && h.referer === hosts['rask.test'].headers[0].referer), hosts['rask.test'].headers.slice(0, 2));
 
