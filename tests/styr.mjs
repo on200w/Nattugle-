@@ -10,6 +10,7 @@ export function launch(args, env) {
   const child = spawn(require('electron'), ['-r', path.join(import.meta.dirname, 'fjernstyr.cjs'), ...args, path.resolve(import.meta.dirname, '../app')], {
     env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_TEST: '1', ...env }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
+  process.once('exit', () => child.kill('SIGKILL')); // en prøve som stopper, skal ikke la Nattugle bli stående
   const waiting = new Map();
   let calls = 0;
   const done = (n, e, v) => { const w = waiting.get(n); if (!w) return; waiting.delete(n); clearTimeout(w.timer); if (e) w.no(new Error(`${w.what}: ${e}`)); else w.ok(v); };
