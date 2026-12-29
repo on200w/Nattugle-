@@ -55,6 +55,8 @@ pub struct Settings {
     pub clear_on_exit: bool,
     pub scam_guard: bool,
     pub check_downloads: bool,
+    /// Hent store filer i flere deler samtidig.
+    pub split_downloads: bool,
     pub reject_cookies: bool,
     /// Slett det et nettsted har lagret når den siste fanen med det lukkes.
     pub forget_sites: bool,
@@ -126,6 +128,7 @@ impl Default for Settings {
             clear_on_exit: false,
             scam_guard: true,
             check_downloads: true,
+            split_downloads: true,
             reject_cookies: true,
             forget_sites: true,
             keep: BTreeSet::new(),

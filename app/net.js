@@ -6,6 +6,7 @@ const { app, session, shell, systemPreferences } = require('electron');
 const store = require('./store');
 const { originOf, isWeb, pageUrl } = require('./tab');
 const { MAC, PC, quarantine } = require('./mac');
+const { Download } = require('./split');
 
 const KINDS = { subFrame: 'subdocument', stylesheet: 'stylesheet', script: 'script', image: 'image', font: 'font', object: 'object', xhr: 'xmlhttprequest', ping: 'ping', cspReport: 'csp_report', media: 'media', webSocket: 'websocket' };
 const URLS = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
@@ -36,14 +37,15 @@ function setup(ui) {
   const clean = (n) => n.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[<>:"/\\|?*]/g, '_').replace(/[. ]+$/, '') || 'nedlasting';
 
   const downloads = {
-    list: (room) => list.filter((x) => x.room === room).map((x) => (x.item ? { id: x.id, name: x.name, from: x.from, state: 'progressing', paused: x.item.isPaused(), got: x.item.getReceivedBytes(), total: x.item.getTotalBytes() } : { id: x.id, name: x.name, from: x.from, state: x.state, got: x.got })),
+    list: (room) => list.filter((x) => x.room === room).map((x) => (x.item ? { id: x.id, name: x.name, from: x.from, state: 'progressing', waiting: x.waiting, paused: x.item.isPaused(), stuck: x.item.isStuck, speed: x.item.speed, parts: x.item.count, got: x.item.getReceivedBytes(), total: x.item.getTotalBytes() } : { id: x.id, name: x.name, from: x.from, state: x.state, got: x.got })),
     active: (room) => list.filter((x) => x.item && (room === undefined || x.room === room)).length,
-    /** Fjerner filer som fortsatt venter på svar når Nattugle lukkes. */
-    tidy() { for (const x of list) if (x.item && x.hold) try { x.item.cancel(); fs.rmSync(x.hold, { force: true }); } catch {} },
+    /** Fjerner halve filer, og filer som fortsatt venter på svar, når Nattugle lukkes. */
+    tidy() { for (const x of list) x.item?.tidy(); for (const x of list) if (x.item && x.hold) try { x.item.cancel(); fs.rmSync(x.hold, { force: true }); } catch {} },
     act(room, id, what) {
       const x = list.find((y) => y.id === id && y.room === room);
       if (!x) return;
       if (what === 'cancel') x.item?.cancel();
+      else if (x.item && !x.waiting && (what === 'pause' || what === 'resume')) { x.item[what](); ui.downloads(); }
       else if (x.state === 'completed' && what === 'show') shell.showItemInFolder(x.file);
       else if (x.state === 'completed' && what === 'open') shell.openPath(x.file);
     },
@@ -113,6 +115,14 @@ function setup(ui) {
       if (own) { drop(h, 'user-agent'); h['User-Agent'] = own; }
       done({ requestHeaders: h });
     });
+    // Det motoren sendte da den ba om filen, sendes likt med når en stor fil hentes i flere deler.
+    const sent = new Map(), SAME = ['user-agent', 'cookie', 'referer', 'authorization', 'accept', 'accept-language', 'dnt', 'sec-gpc'];
+    ses.webRequest.onSendHeaders(URLS, (d) => {
+      if (!['mainFrame', 'subFrame', 'other'].includes(d.resourceType)) return;
+      sent.delete(d.url);
+      sent.set(d.url, d.method === 'GET' && Object.fromEntries(Object.entries(d.requestHeaders).filter(([k]) => SAME.includes(k.toLowerCase()))));
+      if (sent.size > 20) sent.delete(sent.keys().next().value);
+    });
     ses.webRequest.onHeadersReceived(URLS, (d, done) => {
       const h = d.responseHeaders;
       if (!h || !Object.keys(h).some((k) => k.toLowerCase() === 'set-cookie') || !foreign(d)) return done({});
@@ -150,22 +160,24 @@ function setup(ui) {
 
     // ---- nedlastinger ----
 
-    ses.on('will-download', async (_, item, wc) => {
-      const raw = item.getFilename(), name = clean(raw), url = item.getURL();
+    ses.on('will-download', async (_, native, wc) => {
+      const raw = native.getFilename(), name = clean(raw), url = native.getURL();
       const from = hostOf(url) || hostOf(wc && !wc.isDestroyed() ? wc.getURL() : '');
-      const x = { id: nextId++, room, item, name, from, file: free(app.getPath('downloads'), name), hold: '' };
+      const x = { id: nextId++, room, item: null, name, from, file: free(app.getPath('downloads'), name), hold: '' };
       const scam = op('is_scam', { url }) || (wc && !wc.isDestroyed() && op('is_scam', { url: wc.getURL() })), risk = op('file_risk', { name: raw });
       const wary = scam || (risk !== 'none' && store.settings.check_downloads);
       // En liten fil rekker å bli ferdig før brukeren har svart. Til da har den et navn Windows ikke kjører.
       const hold = wary ? `${x.file}.venter` : x.file, answered = Promise.withResolvers();
       if (!wary) answered.resolve(true);
       if (wary) x.hold = hold;
-      item.setSavePath(hold);
+      native.setSavePath(hold);
+      const known = sent.get(url), item = x.item = new Download(native, hold, { sent: () => known, wanted: () => store.settings.split_downloads });
+      x.waiting = !!wary;
       list.unshift(x);
       const tell = () => ui.downloads();
       item.on('updated', tell);
-      item.once('done', async (_, state) => {
-        const got = item.getReceivedBytes(), still = { isPaused: () => true, getReceivedBytes: () => got, getTotalBytes: () => got, cancel() {} };
+      item.once('done', async (state) => {
+        const got = item.getReceivedBytes(), still = { isPaused: () => true, tidy() {}, count: 0, speed: 0, getReceivedBytes: () => got, getTotalBytes: () => got, cancel() {} };
         if (wary) {
           x.item = still;
           if (!(await answered.promise)) state = 'cancelled';
@@ -184,10 +196,11 @@ function setup(ui) {
             : `Dette er en programfil. Den kan gjøre endringer på ${PC} når du åpner den. Last den bare ned hvis du kjenner avsenderen.`;
         const ok = await ui.ask('Vil du laste ned filen?', `Fra ${from}\n\n${why}`, { what: name, yes: 'Last ned likevel', no: 'Avbryt', sign: 'downloads', warn: true });
         answered.resolve(ok);
+        x.waiting = false;
         // Er den alt ferdig, er det ingenting å fortsette eller avbryte.
         if (x.item === item) { if (ok) item.resume(); else item.cancel(); }
         if (!ok) return tell();
-      }
+      } else item.begin();
       ui.started(x);
       tell();
     });

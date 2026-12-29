@@ -135,6 +135,7 @@ section{padding-bottom:44px;scroll-margin-top:24px}
 .row>div:first-child{flex:1 1 220px;min-width:0}
 label.row{cursor:pointer}
 .row>input[type=text]{width:260px;max-width:50%}
+.downloads progress{display:block;width:100%;margin-top:6px;accent-color:var(--accent)}
 .row>input[type=range]{width:240px;accent-color:var(--accent)}
 .stack{display:grid;gap:8px;padding:14px 0;border-bottom:1px solid var(--line)}
 [data-step] .stack{border:0}
