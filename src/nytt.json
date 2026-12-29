@@ -1,10 +1,8 @@
 [
-  {"v": "0.14.2", "points": [
-    ["Ikoner på faner i dvale", "Fanene beholder nettstedets ikon når du starter Nattugle på nytt, også før du åpner dem."]
-  ]},
   {"v": "0.14.1", "points": [
     ["Eldre Mac", "Nattugle finnes nå også for Mac med Intel-prosessor. Den utgaven er ustabil, så meld gjerne fra om feil."],
-    ["Bilder av det nye", "Nyheter som endrer utseendet, vises med bilde. Fra menyen ser du bare den nyeste versjonen."]
+    ["Bilder av det nye", "Nyheter som endrer utseendet, vises med bilde. Fra menyen ser du den nyeste versjonen, og en knapp viser de eldre."],
+    ["Ikoner på faner i dvale", "Fanene beholder nettstedets ikon når du starter Nattugle på nytt, også før du åpner dem."]
   ]},
   {"v": "0.14.0", "points": [
     ["Nattugle for Mac", "Nattugle finnes nå også for Mac med M1 eller nyere, med de samme funksjonene. Last den ned fra nettsiden."]

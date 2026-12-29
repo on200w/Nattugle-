@@ -178,32 +178,34 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
         ),
         "nytt" => {
             // `fra` er versjonen brukeren hadde. Uten den er siden åpnet fra menyen, og viser den nyeste versjonen,
-            // eller de nyeste til og med den første som er mer enn en ny motor.
+            // eller de nyeste til og med den første som er mer enn en ny motor. Resten kommer frem med en knapp.
             let from = query.strip_prefix("fra=").map(version);
             let all = news();
             let latest = all.iter().position(|n| !n.engine).map_or(all.len(), |i| i + 1);
             let new: String = all
                 .iter()
                 .enumerate()
-                .filter(|(i, n)| from.map_or(*i < latest, |f| version(&n.v) > f))
-                .map(|(_, n)| {
+                .filter(|(_, n)| from.is_none_or(|f| version(&n.v) > f))
+                .map(|(i, n)| {
                     let points: String = n
                         .points
                         .iter()
                         .map(|p| {
                             let part = |i: usize| p.get(i).map_or("", |x| x.as_str());
-                            let image = if part(2).is_empty() { String::new() } else { format!("<img src=\"nattugle://app/nytt/{}\" alt=\"\">", esc(part(2))) };
+                            let image = if part(2).is_empty() { String::new() } else { format!("<img src=\"nattugle://app/nytt/{}\" alt=\"\" loading=lazy>", esc(part(2))) };
                             format!("<li><b>{}</b><span>{}</span>{image}</li>", esc(part(0)), esc(&own(part(1))))
                         })
                         .collect();
-                    format!("<section><h2>Versjon {}</h2><ul>{points}</ul></section>", esc(&n.v))
+                    let old = if from.is_none() && i >= latest { " class=old hidden" } else { "" };
+                    format!("<section{old}><h2>Versjon {}</h2><ul>{points}</ul></section>", esc(&n.v))
                 })
                 .collect();
             let lead = if from.is_some() { "<p class=lead>Nattugle er oppdatert.</p>" } else { "" };
+            let rest = if from.is_none() && latest < all.len() { "<button id=eldre class=plain>Vis eldre versjoner</button>" } else { "" };
             let off = "<label class=row><div><b>Vis denne siden etter en oppdatering</b></div><input type=checkbox id=vis></label>";
             let more = "<p class=dim>Alle utgivelsene ligger på <a href=\"https://github.com/on200w/Nattugle-/releases\">GitHub</a>.</p>";
-            let js = format!("vis.checked={};vis.onchange=()=>send({{t:'news',on:vis.checked}})", st.settings.news);
-            page("Nytt i Nattugle", "nytt", theme, &format!("<div class=logo>{}</div><h1>Nytt i Nattugle</h1>{lead}{new}{off}{more}", include_str!("../assets/logo/nattugle-liten.svg")), &js)
+            let js = format!("vis.checked={};vis.onchange=()=>send({{t:'news',on:vis.checked}});const e=document.getElementById('eldre');if(e)e.onclick=()=>{{const o=document.querySelectorAll('.old');for(const x of o)x.hidden=false;e.remove();o[0].tabIndex=-1;o[0].focus({{preventScroll:true}})}}", st.settings.news);
+            page("Nytt i Nattugle", "nytt", theme, &format!("<div class=logo>{}</div><h1>Nytt i Nattugle</h1>{lead}{new}{rest}{off}{more}", include_str!("../assets/logo/nattugle-liten.svg")), &js)
         }
         "passwords" => page("Passord", "bookmarks", theme, &own(include_str!("passwords.html")), &own(include_str!("passwords.js"))),
         "extensions" => page("Utvidelser", "extensions", theme, include_str!("extensions.html"), &[include_str!("anbefalt.js"), include_str!("extensions.js")].concat()),
