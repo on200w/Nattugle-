@@ -23,11 +23,14 @@ const press = (keyCode, modifiers = [], to = 'page') => main((n, [keyCode, modif
 const count = () => main((n) => n.state().tabs.length), url = () => main((n) => { const s = n.state(); return s.tabs.find((t) => t.id === s.active).url; });
 const go = async (p) => { await main((n, u) => { const s = n.state(); s.tabs.find((t) => t.id === s.active).load(u); }, at + p); await until(async () => (await url()) === at + p && (await page('document.readyState')) === 'complete'); };
 
-await go('/en'); await go('/to');
+/** Siden er ferdig og klar for taster. Mac-ene med Intel er trege. */
+const calm = async (p) => { const ok = await until(async () => (await url()) === at + p && !(await main((n) => { const s = n.state(); return s.tabs.find((t) => t.id === s.active).loading; })) && (await page('document.readyState')) === 'complete', 20000); await sleep(500); return ok; };
+
+await go('/en'); await go('/to'); await calm('/to');
 await press('Left', ['meta']);
-check('⌘← går tilbake', await until(async () => (await url()) === `${at}/en`), await url());
+check('⌘← går tilbake', await calm('/en'), await url());
 await press('Right', ['meta']);
-check('⌘→ går frem', await until(async () => (await url()) === `${at}/to`), await url());
+check('⌘→ går frem', await calm('/to'), await url());
 await page("i.focus();i.setSelectionRange(6,6)");
 await press('Left', ['meta']); await sleep(700);
 check('⌘← i et tekstfelt blir på siden', (await url()) === `${at}/to`);

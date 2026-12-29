@@ -43,9 +43,10 @@ jobs:
   mac:
     strategy:
       fail-fast: false
-      matrix: { os: [macos-26, macos-26-intel] } # M-prosessor og Intel
+      matrix: # M-prosessor og Intel. Intel-maskinene er trege, så der lages bare diskfilen for Intel.
+        include: [{ os: macos-26, bygg: '' }, { os: macos-26-intel, bygg: '-- --x64 -c.mac.target=dmg' }]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/klargjor
@@ -55,7 +56,7 @@ jobs:
       - run: node tests/bokser.mjs
       - run: node tests/passord-og-utvidelser.mjs
       - run: node tests/lukke.mjs && node tests/krasj.mjs
-      - run: npm run dist:mac
+      - run: npm run dist:mac ${{ matrix.bygg }}
       - run: node tests/mac-installert.mjs
         env: { SHOTS: bilder }
       - uses: actions/upload-artifact@v4

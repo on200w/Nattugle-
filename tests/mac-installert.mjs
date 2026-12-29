@@ -37,7 +37,7 @@ spawn('open', [app], { stdio: 'ignore' });
 await sleep(8000);
 shot('advarsel');
 console.log('     startet uten godkjenning:', alive().length > 0);
-sh('pkill', '-f', 'CoreServicesUIAgent');
+sh('killall', '-9', 'CoreServicesUIAgent');
 for (const p of alive()) try { process.kill(+p); } catch {}
 sh('xattr', '-dr', 'com.apple.quarantine', app); // det samme som skjer når brukeren velger «Åpne likevel»
 
@@ -97,7 +97,8 @@ p.kill('SIGTERM');
 await until(() => p.exitCode !== null, 20e3);
 must('ingen fast bruker-ID sendes med', !sent.some((h) => /staging|user-id/.test(h)));
 // Mac må vite at Nattugle kan åpne lenker, ellers kan den ikke bli standardnettleser.
-must('macOS kjenner den som nettleser', /https/.test(sh('/bin/sh', '-c', `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -dump | grep -A60 'path: *${app} ' | grep 'claimed schemes'`).text));
+const able = sh('osascript', '-l', 'JavaScript', '-e', 'ObjC.import("AppKit"); ObjC.deepUnwrap($.NSWorkspace.sharedWorkspace.URLsForApplicationsToOpenURL($.NSURL.URLWithString("https://vg.no")).valueForKey("path")).join()').text;
+must('macOS kjenner den som nettleser', able.includes(app), able);
 console.log(asked.join(' '));
 server.close();
 process.exit(0);
