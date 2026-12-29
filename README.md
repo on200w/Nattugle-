@@ -166,7 +166,8 @@ npm run dist    # lager installeren for Windows
 npm run dist:mac # lager diskfilene for Mac, på en Mac
 ```
 
-GitHub Actions kjører testene på Windows og Mac ved hver endring. `gi-ut.yml` gir ut versjonen på hovedgrenen.
+GitHub Actions kjører testene på Windows og Mac ved hver endring. `gi-ut.yml` gir ut av seg selv når en ny versjon
+ligger på hovedgrenen og alle testene består.
 Installerte Nattugler henter den selv. `oppdater.yml` ser hver natt etter rettelser til motoren, prøver dem på Windows og Mac og gir
 dem ut når alt består. Nye hovedversjoner av motoren tas inn for hånd.
 

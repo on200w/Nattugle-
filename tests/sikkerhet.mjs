@@ -77,8 +77,8 @@ const wide = await visit(at('ond.test', '/film'));
 await run(wide, 'document.documentElement.requestFullscreen().then(() => 1)');
 check('en side i fullskjerm sier hvem den er', await until(async () => (await shown())[0]?.includes(`ond.test:${port}`)), await shown());
 check('beskjeden går bort igjen', await until(async () => !(await shown()).length, 9000));
-await run(wide, 'document.exitFullscreen().then(() => 1)');
 check('en side får ikke ta over Esc', await run(wide, "navigator.keyboard ? navigator.keyboard.lock(['Escape']).then(() => false, () => true) : true"));
+await run(wide, 'void document.exitFullscreen()'); // Mac-er uten skjermkort blir aldri ferdige med animasjonen
 
 // ---- Nattugles egne bilder ----
 

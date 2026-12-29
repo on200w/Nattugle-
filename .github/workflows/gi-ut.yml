@@ -1,19 +1,39 @@
 # Gir ut versjonen som står i app/package.json, så installerte Nattugler henter den selv.
 # Windows venter ikke på Mac: versjonen gis ut når Windows består, med Mac-filene fra forrige utgivelse, så lenkene og
 # oppdateringene på Mac virker som før. Når Mac består, byttes de. Feiler Mac, kan «Re-run failed jobs» prøve igjen.
-# Starter når eieren trykker «Run workflow» på hovedgrenen, eller når oppdater.yml har tatt inn en sikkerhetsrettelse i motoren.
+# Starter av seg selv når noe legges på hovedgrenen og versjonen i app/package.json ikke er gitt ut fra før. Den gis bare ut
+# hvis alle prøvene består. Uten nytt versjonsnummer skjer ingenting. oppdater.yml og «Run workflow» starter den også.
 name: Gi ut
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '*.md']
 permissions:
   contents: write
   id-token: write # beviset på hvor filen er bygget
   attestations: write
   issues: write # sier fra hvis en automatisk utgivelse stopper
-concurrency: utgivelse
 jobs:
-  mac:
+  ny:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read }
+    outputs:
+      ny: ${{ steps.ny.outputs.ny }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: ny
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -e
+          v=v$(node -p "require('./app/package.json').version")
+          ute=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if [ "$GITHUB_EVENT_NAME" = push ] && grep -qxF "$v" <<< "$ute"; then echo "$v er alt gitt ut"; else echo ny=ja >> "$GITHUB_OUTPUT"; fi
+  mac:
+    needs: ny
+    if: needs.ny.outputs.ny
     runs-on: macos-26
     timeout-minutes: 35
     permissions: { contents: read }
@@ -58,7 +78,8 @@ jobs:
       - run: node tests/mac-installert.mjs
         timeout-minutes: 20
   windows:
-    if: github.ref == 'refs/heads/main'
+    needs: ny
+    if: needs.ny.outputs.ny
     runs-on: windows-latest
     timeout-minutes: 45
     permissions: { contents: read }
@@ -103,8 +124,10 @@ jobs:
         timeout-minutes: 6
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: windows, path: "dist/Nattugle-Chromium-installer.exe\ndist/Nattugle-Chromium-installer.exe.blockmap\ndist/latest.yml", if-no-files-found: error, compression-level: 0, retention-days: 3 }
+  # Bare én legger ut om gangen. Prøvene står utenfor, så en treg Mac hos GitHub ikke holder igjen neste versjon.
   utgivelse:
     needs: windows
+    concurrency: utgivelse-windows
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env: { GH_TOKEN: '${{ github.token }}' }
@@ -118,6 +141,7 @@ jobs:
       - run: bash tools/gi-ut.sh
   utgivelse-mac:
     needs: [utgivelse, mac]
+    concurrency: utgivelse-mac
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env: { GH_TOKEN: '${{ github.token }}' }
@@ -131,8 +155,8 @@ jobs:
         with: { subject-path: dist/Nattugle-Chromium-Mac-* }
       - run: bash tools/gi-ut.sh
   si-fra:
-    needs: [windows, utgivelse, utgivelse-mac]
-    if: ${{ !cancelled() && github.actor == 'github-actions[bot]' && needs.utgivelse-mac.result != 'success' }}
+    needs: [ny, windows, utgivelse, utgivelse-mac]
+    if: ${{ !cancelled() && needs.ny.outputs.ny && (github.event_name == 'push' || github.actor == 'github-actions[bot]') && needs.utgivelse-mac.result != 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -141,6 +165,6 @@ jobs:
         run: |
           v=$(node -p "require('./app/package.json').version")
           if [ "$UTE" = success ]; then title="Nattugle $v kom ikke ut for Mac"; hva='er gitt ut for Windows, men besto ikke prøvene på Mac, som har den forrige versjonen til feilen er rettet'
-          else title="Nattugle $v ble ikke gitt ut"; hva='ligger på main med ny motor, men ble ikke gitt ut'; fi
+          else title="Nattugle $v ble ikke gitt ut"; hva='ligger på main, men ble ikke gitt ut'; fi
           printf 'Nattugle %s %s. Se [kjøringen](https://github.com/%s/actions/runs/%s), og kjør [Gi ut](https://github.com/%s/actions/workflows/gi-ut.yml) når feilen er rettet.\n' "$v" "$hva" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_REPOSITORY" > sak.md
           gh issue create --title "$title" --body-file sak.md

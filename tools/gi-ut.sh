@@ -4,6 +4,8 @@ set -euo pipefail
 v=$(node -p "require('./app/package.json').version")
 # Er den ute, gjelder Windows-filen som ligger der, ikke en som er bygget på nytt.
 ute=; if gh release view "v$v" > /dev/null 2>&1; then ute=1; gh release download "v$v" --pattern Nattugle-Chromium-installer.exe --dir dist --clobber; fi
+# To endringer tett etter hverandre kan prøve samme versjon hver for seg. Bare filene fra den som ble gitt ut, skal inn i den.
+if [ "$ute" ] && [ "${GITHUB_EVENT_NAME:-}" = push ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$v" --jq .sha)" != "$GITHUB_SHA" ]; then echo "v$v er alt gitt ut fra en annen endring"; exit 0; fi
 mac=$(sed -n 's/^version: *//p' dist/latest-mac.yml)
 (cd dist && sha256sum Nattugle-Chromium-installer.exe Nattugle-Chromium-Mac-*.dmg | tee SHA256SUMS.txt)
 {
