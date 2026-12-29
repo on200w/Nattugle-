@@ -43,7 +43,7 @@ const secret = () => el('div', { className: 'secret' }, el('h2', { textContent: 
   el('p', { textContent: 'Når du lukker inkognito, slettes historikken, informasjonskapslene og innloggingene herfra. Utvidelser og lagrede passord er av.' }),
   el('p', { textContent: 'Filer du laster ned og bokmerker du lager, blir værende. Nettstedene, jobben eller skolen og nettleverandøren kan fortsatt se hva du gjør.' }));
 
-let picture = 'url(/background)', tick = 0;
+let picture = 'url(/background?__BILDE__)', tick = 0;
 function time() {
   clearTimeout(tick);
   if (!clock.isConnected || document.hidden) return;

@@ -1,6 +1,7 @@
 // Legger inn den ferdige installeren på Windows, starter programmet og ser at det virker. Kjøres i GitHub Actions.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { screenshot } from './skjermbilde.mjs';
@@ -43,6 +44,16 @@ must('filtrene er bygget', existsSync(built));
 if (process.env.SHOTS) screenshot(path.join(process.env.SHOTS, 'installert.png'));
 // Som når Windows åpner en lenke mens nettleseren kjører
 execFileSync(path.join(dir, name + '.exe'), ['--', 'https://example.com/?fra=windows'], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore', timeout: 30e3 });
+// En side som er lastet ned og åpnet fra disken, skal ikke kunne lese filene rundt seg.
+let answer = '';
+const server = createServer((q, r) => { answer ||= new URL(q.url, 'http://x').searchParams.get('svar') || ''; r.end(); }).listen(0, '127.0.0.1');
+await sleep(100);
+writeFileSync(path.join(data, 'nabo.txt'), 'hemmelig');
+writeFileSync(path.join(data, 'side.html'), `<script>fetch('nabo.txt').then((r) => r.text()).then((t) => 'leste ' + t, () => 'stengt').then((s) => { new Image().src = 'http://127.0.0.1:${server.address().port}/?svar=' + s; });</script>`);
+execFileSync(path.join(dir, name + '.exe'), ['--', path.join(data, 'side.html')], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore', timeout: 30e3 });
+for (let i = 0; i < 80 && !answer; i++) await sleep(250);
+server.close();
+must(`en lokal side leser ikke andre filer (${answer})`, answer === 'stengt');
 await sleep(4000);
 const fonster = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${p.pid}).MainWindowTitle; (Get-Process -Id ${p.pid}).CloseMainWindow()`]).toString();
 for (let i = 0; i < 40 && code === null; i++) await sleep(250);

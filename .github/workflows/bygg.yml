@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 30
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/klargjor
       - run: cargo test
       - run: node tests/filer.mjs
@@ -28,19 +28,20 @@ jobs:
         env: { SHOTS: bilder }
       - run: node tests/laas.mjs
         env: { SHOTS: bilder }
+      - run: node tests/sikkerhet.mjs
       - run: node tests/passord-og-utvidelser.mjs
         env: { SHOTS: bilder }
       - run: node tests/utvidelser-samtidig.mjs
       - run: npm run dist
       - run: node tests/installert.mjs
         env: { SHOTS: bilder }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: installer, path: dist/*.exe, compression-level: 0 }
       - run: node tests/oppdatering.mjs
       - run: node tests/minne.mjs
         continue-on-error: true
         env: { SHOTS: bilder }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: bilder, path: bilder }
   mac:
@@ -52,7 +53,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/klargjor
       - run: mkdir -p bilder && node tests/mac.mjs
         env: { SHOTS: bilder }
@@ -60,6 +61,7 @@ jobs:
       - run: node tests/bokser.mjs
       - run: node tests/laas.mjs
       - run: node tests/nedlasting.mjs
+      - run: node tests/sikkerhet.mjs
       - run: node tests/passord-og-utvidelser.mjs
         env: { UTVIDELSER_KAN_SVIKTE: 1 }
       - run: node tests/utvidelser-samtidig.mjs
@@ -69,10 +71,10 @@ jobs:
         env: { CSC_FOR_PULL_REQUEST: true } # uten denne signeres ikke appen i en pull request. Signaturen er lokal og bruker ingen hemmeligheter
       - run: node tests/mac-installert.mjs
         env: { SHOTS: bilder }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: matrix.os == 'macos-26'
         with: { name: mac, path: dist/*.dmg, compression-level: 0 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: 'bilder-${{ matrix.os }}', path: bilder }
   nettmarked:
@@ -81,7 +83,7 @@ jobs:
     continue-on-error: true
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/klargjor
       - run: node tests/nettmarked.mjs
   youtube:
@@ -90,7 +92,7 @@ jobs:
     continue-on-error: true
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/klargjor
       - run: node tests/youtube.mjs
   blokkering:
@@ -99,7 +101,7 @@ jobs:
     continue-on-error: true
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/klargjor
       - run: node tests/blokkering.mjs
   vindu:
@@ -107,7 +109,7 @@ jobs:
     timeout-minutes: 20
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/klargjor
       - run: node tests/nedlasting.mjs
       - run: node tests/vindu.mjs
@@ -119,6 +121,6 @@ jobs:
     continue-on-error: true
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/klargjor
       - run: node tests/samtykke.mjs

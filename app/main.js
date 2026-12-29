@@ -3,9 +3,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
-const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, protocol, screen, session, clipboard, Menu } = require('electron');
+const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, powerMonitor, protocol, screen, session, clipboard, Menu } = require('electron');
 const store = require('./store');
-const { Tab, internal, isWeb, originOf, pageUrl } = require('./tab');
+const { Tab, internal, isWeb, originOf, pageUrl, plainUrl } = require('./tab');
 const importer = require('./import');
 const standard = require('./standard');
 const extensions = require('./extensions');
@@ -100,7 +100,8 @@ function focusPage() { if (boxes.now()) focusBox(); else if (shut()) focusLock()
 
 function shownUrl(t) {
   if (!t || internal(t.url)) return '';
-  return store.settings.full_url ? t.url : t.url.replace(/^https?:\/\/(www\.)?/, '').replace(/^([^/?#]+)\/$/, '$1');
+  const url = plainUrl(t.url);
+  return store.settings.full_url ? url : url.replace(/^https?:\/\/(www\.)?/, '').replace(/^([^/?#]+)\/$/, '$1');
 }
 
 /** Sender alt grensesnittet viser, samlet én gang per runde. */
@@ -116,7 +117,7 @@ function push() {
       // Et område uten egen farge bruker uthevingsfargen, ikke fargen til området som vises.
       rooms: allRooms().map((r) => ({ ...r, color: r.color || op('theme', { dark: dark(), room: r.id }).accent })), room: store.room,
       tabs: (closed ? [] : tabsIn()).map((x) => ({ id: x.id, label: x.label, icon: x.pinned ? x.homeIcon : x.icon, letter: x.letter, awake: !!x.wc, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
-      url: shownUrl(t), whole: t && !internal(t.url) ? t.url : '', web: !!site, plain: !!t?.url.startsWith('http://'), marked: !!site?.marked, off: !!site?.off, blocked: t?.blocked || 0, loading: !!t?.loading,
+      url: shownUrl(t), whole: t && !internal(t.url) ? plainUrl(t.url) : '', web: !!site, plain: !!t?.url.startsWith('http://'), marked: !!site?.marked, off: !!site?.off, blocked: t?.blocked || 0, loading: !!t?.loading,
       back: !!nav?.canGoBack(), forward: !!nav?.canGoForward(), downloads: closed ? 0 : net.downloads.active(store.room),
       marks: s.marks_bar === 'always' || (s.marks_bar === 'start' && t?.url.startsWith(pageUrl('start'))) ? op('bar') : null,
       exts: ext.buttons(t), keyed: !!site && passwords.match(store.room, originOf(t.url)).length > 0, store: t && t.room !== SECRET && ext.onStore(t.url) && !ext.has(ext.onStore(t.url)) ? ext.onStore(t.url) : '',
@@ -235,6 +236,9 @@ function say(text, act = null, label = '', ms = 6000, other = null) {
 
 // ---- faner ----
 
+/** Bildet i 64 punkter. Bilder fra nettet leses bare i en prosess med sandkasse, aldri her. */
+const shrink = (data) => ui.webContents.executeJavaScript(`(async (i) => { i.src = ${JSON.stringify(data)}; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: 64, height: Math.max(1, Math.min(256, Math.round(64 * i.height / i.width))) }), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/png'); })(new Image())`).then(String, () => '');
+
 const tabUi = {
   theme, changed: push, close: (id) => closeTab(id), open: (url, o) => open(url, o), fullscreen: (on, page) => fullscreen(on, page), key: (e, i, t) => key(e, i, t),
   attach: (t) => { t.view.setVisible(t.id === active); win.contentView.addChildView(t.view, 0); if (t.id === active) showActive(); ext.tab(t); },
@@ -255,10 +259,10 @@ const tabUi = {
         const r = await t.session.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
         const type = r.headers.get('content-type')?.split(';')[0] || 'image/x-icon', raw = Buffer.from(await r.arrayBuffer());
         // Store bilder krympes, for ikonet vises i 16 punkter og lagres med fanene.
-        const big = raw.length > 8e3 && raw.length <= 2e6 && /png|jpe?g/.test(type) ? nativeImage.createFromBuffer(raw) : null;
-        const b = big && !big.isEmpty() ? big.resize({ width: 64, quality: 'best' }).toPNG() : raw;
-        if (!r.ok || !b.length || b.length > 200e3 || !type.startsWith('image/')) continue;
-        if (t.url === page || new URL(t.url).origin === new URL(page).origin) t.setIcon(`data:${b === raw ? type : 'image/png'};base64,${b.toString('base64')}`);
+        if (!r.ok || !raw.length || raw.length > 2e6 || !/^image\/[\w.+-]+$/.test(type)) continue;
+        const data = `data:${type};base64,${raw.toString('base64')}`, small = raw.length > 8e3 && /png|jpe?g/.test(type) ? await shrink(data) : '';
+        if (!small && raw.length > 200e3) continue;
+        if (t.url === page || originOf(t.url) === originOf(page)) t.setIcon(small || data);
         return;
       } catch {}
     }
@@ -414,6 +418,7 @@ async function unlock(code) {
   lockWrong = !ok;
   if (!ok) return focusLock();
   op('room_open', { id });
+  net.room(id).forgetLater();
   for (const t of tabsIn(id)) t.wc?.setAudioMuted(t.muted);
   tellPages();
   enter(id);
@@ -578,10 +583,28 @@ function go(text) {
 
 const focusField = () => { if (full || boxes.now()) return; if (shut()) return focusLock(); ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'field' })); }; // etter `push`, så feltet kjenner den nye fanen
 
+/** Sier hvem som fyller skjermen, så en side ikke kan tegne en falsk nettleser eller et falskt Windows uten at det synes. */
+let hint = null, hintTimer;
+function tellFull(t) {
+  clearTimeout(hintTimer);
+  if (hint) { win.contentView.removeChildView(hint); hint.webContents.close(); hint = null; }
+  if (!t) return;
+  let host = '';
+  try { host = new URL(t.url).host; } catch {}
+  const v = hint = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, transparent: true } }), text = `${host || 'Siden'} vises i fullskjerm. Trykk Esc for å avslutte.`.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+  v.setBackgroundColor('#00000000');
+  v.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta http-equiv=Content-Security-Policy content="default-src 'none';style-src 'unsafe-inline'"><title>Fullskjerm</title><style>html{overflow:hidden}body{margin:0;height:100vh;display:grid;place-items:center;font:15px "Segoe UI",system-ui,sans-serif;color:#fff}p{margin:0;max-width:92vw;box-sizing:border-box;padding:10px 18px;border-radius:10px;background:#1b1e23;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}</style><p>${text}</p>`)}`).catch(() => {});
+  const place = () => { if (hint !== v || win.isDestroyed()) return; const [w] = win.getContentSize(), width = Math.min(640, w); v.setBounds({ x: Math.round((w - width) / 2), y: 24, width, height: 48 }); win.contentView.addChildView(v); };
+  place();
+  for (const ms of [150, 600, 1500]) setTimeout(place, ms); // vinduet vokser litt etter litt
+  hintTimer = setTimeout(() => tellFull(null), 5000);
+}
+
 function fullscreen(on, page = false) {
   if (page) pageFull = on;
   full = on;
   win.setFullScreen(on);
+  tellFull(on && page ? current() : null);
   showActive();
 }
 

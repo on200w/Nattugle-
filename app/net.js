@@ -11,6 +11,8 @@ const { Download } = require('./split');
 const KINDS = { subFrame: 'subdocument', stylesheet: 'stylesheet', script: 'script', image: 'image', font: 'font', object: 'object', xhr: 'xmlhttprequest', ping: 'ping', cspReport: 'csp_report', media: 'media', webSocket: 'websocket' };
 const URLS = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
 const STORE = 'https://chromewebstore.google.com';
+const OWN_IMAGE = /^nattugle:\/\/app\/(nytt\/[a-z-]+|logo\/[a-p]{32}|background)$/;
+const imageKey = crypto.randomUUID();
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
 /** `ui`: { tabOf(webContentsId), tabs(room), ask(title, text, opts), shut(room), changed(), downloads(), started(x), settingsChanged(), dark() } */
@@ -132,7 +134,7 @@ function setup(ui) {
 
     // ---- tillatelser ----
 
-    const FREE = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'keyboardLock', 'speaker-selection']);
+    const FREE = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'speaker-selection']);
     const NAMES = { media: 'kameraet eller mikrofonen', geolocation: 'posisjonen din', 'clipboard-read': 'det du har kopiert', midi: 'musikkutstyr (MIDI)', midiSysex: 'musikkutstyr (MIDI)', notifications: 'varsler' };
     const answers = new Map(); // til Nattugle lukkes
     const media = (d) => { const t = d?.mediaTypes || []; return t.length === 1 ? (t[0] === 'video' ? 'kameraet' : 'mikrofonen') : t.length ? 'kameraet og mikrofonen' : NAMES.media; };
@@ -212,8 +214,8 @@ function setup(ui) {
     const root = (url) => op('site', { url }).root;
     let leftover = [], timer = null;
 
-    function forgetLater(origins) {
-      if (room === store.SECRET || !store.settings.forget_sites || !origins.length) return; // inkognito slettes samlet
+    function forgetLater(origins = []) {
+      if (room === store.SECRET || !store.settings.forget_sites || !(origins.length || leftover.length)) return; // inkognito slettes samlet
       leftover.push(...origins);
       clearTimeout(timer);
       timer = setTimeout(forgetNow, 1500);
@@ -227,7 +229,11 @@ function setup(ui) {
       leftover = [];
       for (const site of new Set(gone.map((g) => g[0]))) {
         if (!store.settings.logins.includes(site) || store.settings.not_keep.includes(site)) continue;
+        // Spørsmålet nevner nettstedet, så er området låst, venter det til brukeren har låst opp.
+        const later = () => { if (!ui.shut(room)) return false; const wait = gone.filter((g) => g[0] === site); leftover.push(...wait.map((g) => g[1])); gone = gone.filter((g) => g[0] !== site); return true; };
+        if (later()) continue;
         const keep = await ui.ask('Husk innloggingen?', `Du har logget inn på ${site}. Vil du fortsatt være innlogget neste gang?\n\nSvarer du nei, glemmer Nattugle nettstedet hver gang du lukker det.`, { yes: 'Husk meg', no: 'Glem', sign: 'key' });
+        if (!keep && later()) continue; // låsen svarte, ikke brukeren
         op('remember', { list: keep ? 'keep' : 'not_keep', site });
         ui.settingsChanged();
       }
@@ -260,19 +266,22 @@ function setup(ui) {
     // ---- nettleserens egne sider ----
 
     ses.protocol.handle('nattugle', (req) => {
-      if (req.url === pageUrl('background')) {
+      // Bildene har en adresse bare Nattugles egne sider får vite, og sidene kan bare åpnes som sider.
+      const [address, given] = req.url.split('?');
+      if (OWN_IMAGE.test(address) ? given !== imageKey : !(req.headers.get('accept') || '').includes('text/html')) return new Response('', { status: 404 });
+      if (address === pageUrl('background')) {
         try { return new Response(fs.readFileSync(store.file('background.jpg')), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' } }); } catch { return new Response('', { status: 404 }); }
       }
-      const logo = /^nattugle:\/\/app\/logo\/([a-p]{32})$/.exec(req.url)?.[1];
+      const logo = /^nattugle:\/\/app\/logo\/([a-p]{32})$/.exec(address)?.[1];
       if (logo) {
         try { return new Response(fs.readFileSync(path.join(__dirname, 'logoer', `${logo}.png`)), { headers: { 'Content-Type': 'image/png' } }); } catch { return new Response('', { status: 404 }); }
       }
-      const image = /^nattugle:\/\/app\/nytt\/([a-z-]+)$/.exec(req.url)?.[1];
+      const image = /^nattugle:\/\/app\/nytt\/([a-z-]+)$/.exec(address)?.[1];
       if (image) {
         try { return new Response(fs.readFileSync(path.join(__dirname, 'nytt', `${image}.webp`)), { headers: { 'Content-Type': 'image/webp' } }); } catch { return new Response('', { status: 404 }); }
       }
       const html = op('page', { url: req.url, dark: ui.dark() });
-      return new Response(html ?? '', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP } });
+      return new Response(html?.replaceAll('__BILDE__', imageKey) ?? '', { status: html ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP } });
     });
 
     return {

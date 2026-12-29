@@ -66,7 +66,8 @@ if (process.type === 'service-worker' || location.protocol === 'chrome-extension
       // Biblioteket fryser `chrome`, men noen utvidelser legger til noe selv. Mange bruker `browser` i stedet.
       // De får derfor en åpen kopi med de samme funksjonene, under begge navnene.
       const own = {};
-      for (const k of Object.keys(chrome)) own[k] = chrome[k];
+      const m = chrome.runtime.getManifest?.() || {}, asked = [...(m.permissions || []), ...(m.optional_permissions || [])];
+      for (const k of Object.keys(chrome)) if (k !== 'cookies' || asked.includes(k)) own[k] = chrome[k];
       for (const name of ['chrome', 'browser']) try { Object.defineProperty(globalThis, name, { value: own, configurable: true, writable: true }); } catch {}
       fill(chrome.commands, { update: answer(), reset: answer(), onCommand: event() });
     },

@@ -8,6 +8,8 @@ const ORIGIN = 'nattugle://app/';
 const internal = (u) => u.startsWith(ORIGIN);
 const isWeb = (u) => /^https?:\/\//.test(u);
 const originOf = (u) => { try { return new URL(u).origin; } catch { return ''; } };
+/** Adressen uten brukernavn og passord. «https://banken.no@svindel.com» skal ikke se ut som banken, og passord skal ikke i historikken. */
+const plainUrl = (u) => u.replace(/^(https?:\/\/)[^/?#]*@/i, '$1');
 const originExt = (u) => u.split('/').slice(0, 3).join('/');
 const pageUrl = (name) => ORIGIN + name;
 
@@ -191,7 +193,7 @@ class Tab {
       const before = originOf(this.url);
       // På en feilside er det adressen brukeren ville til, som gjelder.
       this.failed = url.startsWith(pageUrl('error?'));
-      this.url = this.failed ? decodeURIComponent(url.split('&').slice(1).join('&')) : url;
+      this.url = this.failed ? decodeURIComponent(url.split('&').slice(1).join('&')) : plainUrl(url);
       this.paint();
       this.title = ''; // den nye tittelen kommer i page-title-updated
       if (originOf(this.url) !== before) this.icon = '';
@@ -200,7 +202,7 @@ class Tab {
     });
     on('did-navigate-in-page', (_, url, main) => {
       if (!main) return;
-      this.url = url;
+      this.url = plainUrl(url);
       this.visited();
       changed();
     });
@@ -254,7 +256,8 @@ class Tab {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: { webPreferences: { ...PREFS, session: this.session } },
-        createWindow: (o) => this.ui.open(d.url || 'about:blank', { opener: this, background, webContents: o.webContents }),
+        // Siden som åpnet vinduet, kan skrive i det til den nye siden er kommet. Adressen vises derfor ikke før det.
+        createWindow: (o) => this.ui.open('about:blank', { opener: this, background, webContents: o.webContents }),
       };
     });
     return wc;
@@ -275,4 +278,4 @@ class Tab {
   mute(on) { this.muted = on; this.wc?.setAudioMuted(on); this.ui.changed(); }
 }
 
-module.exports = { Tab, ORIGIN, internal, isWeb, originOf, pageUrl };
+module.exports = { Tab, ORIGIN, internal, isWeb, originOf, pageUrl, plainUrl };
