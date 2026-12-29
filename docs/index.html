@@ -71,18 +71,18 @@ figcaption{margin-top:12px;font-size:15px;color:var(--dus)}
 .system{margin-top:44px}.system+.system{margin-top:64px}
 .system>h3{font-size:28px}.system .steg{margin:18px 0 0}
 #last-ned h2+p{margin-top:16px}
-.filer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:40px}
-#last-ned-mac{grid-column:span 2}
-.fil .maskiner{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.filer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:40px}
+.fil .maskiner{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.fil .maskiner.en{grid-template-columns:minmax(0,1fr)}
 .maskiner>div{display:grid;gap:16px;justify-items:start;align-content:start}
-.maskiner .knapp{padding-inline:20px}
-.fil{display:grid;gap:20px;justify-items:start;align-content:start;padding:clamp(22px,3vw,36px);background:var(--dyp);border-radius:16px;scroll-margin-top:190px}
-.fil:target{box-shadow:0 0 0 2px var(--gul)}
+.maskiner .knapp{padding-inline:18px;font-size:17px}
+.fil{display:grid;grid-row:span 5;grid-template-rows:subgrid;gap:20px;justify-items:start;padding:clamp(22px,3vw,36px);background:var(--dyp);border-radius:16px;scroll-margin-top:190px}
 .fil h3{font-size:28px}
 .fil h4{margin:0;font-size:17px}
 .fil>div{display:grid;gap:6px;width:100%}
-.varsel{padding:16px 18px;border-radius:12px;background:#3a2f0c;color:#ffe9b0}
-.fil code{color:var(--dus)}
+.varsel{width:100%;max-width:none;padding:16px 18px;border-radius:12px;background:#3a2f0c;color:#ffe9b0}
+.varsel a{color:inherit}
+.fil code{display:block;color:var(--dus)}
 .knapp.to-valg{background:none;color:var(--lys);box-shadow:inset 0 0 0 1.5px #6f9583}
 .knapp.to-valg:hover{background:var(--natt)}
 .fjern{margin-top:56px}
@@ -129,7 +129,8 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
  .scene{top:auto;height:max(400px,56vw)}
  .helt{align-items:flex-start;padding-top:32px;padding-bottom:max(400px,56vw)}
 }
-@media(max-width:1100px){.steg{column-gap:28px}.filer{grid-template-columns:minmax(0,1fr)}#last-ned-mac{grid-column:auto}.fil{scroll-margin-top:0}nav a:not(.mobil){display:none}}
+@media(max-width:1240px){.filer{grid-template-columns:minmax(0,1fr)}.fil{scroll-margin-top:0}}
+@media(max-width:1100px){.steg{column-gap:28px}nav a:not(.mobil){display:none}}
 @media(max-width:820px){
  .kode{flex-direction:column;align-items:stretch}
  .to,.snu,.steg,.liste,.grenser{grid-template-columns:minmax(0,1fr)}
@@ -226,10 +227,16 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   <div class="filer">
     <div class="fil" id="last-ned-windows">
       <h3>Windows</h3>
-      <p>Windows&nbsp;10 og&nbsp;11, 64-bit. Filen er på <span data-mb>119</span>&nbsp;MB.</p>
-      <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
-      <p class="dus">Dette er en tidlig versjon, så noe kan svikte. <a href="#problemer">Meld fra</a> hvis noe ikke virker.</p>
-      <div><h4>SHA-256</h4><code data-sha>47a9a08148eae5b9e4d20612e84d63ffe58f0aecbdc4e90585026d16deb7d59a</code></div>
+      <p>Windows&nbsp;10 eller&nbsp;11. Nattugle installeres bare for deg, så du trenger ikke administratortilgang.</p>
+      <p class="varsel"><b>Dette er en tidlig versjon.</b> Noe kan svikte, så <a href="#problemer">meld fra</a> hvis du finner noe som ikke virker.</p>
+      <div class="maskiner en">
+        <div>
+          <h4>PC med 64-bit Windows</h4>
+          <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
+          <p class="dus">Filen er på <span data-mb>119</span>&nbsp;MB.</p>
+          <div><h4>SHA-256</h4><code data-sha>47a9a08148eae5b9e4d20612e84d63ffe58f0aecbdc4e90585026d16deb7d59a</code></div>
+        </div>
+      </div>
       <a href="#sjekk">Slik kontrollerer du filen</a>
     </div>
     <div class="fil" id="last-ned-mac">
@@ -239,12 +246,12 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
       <div class="maskiner">
         <div>
           <h4>Mac med M1 eller nyere</h4>
-          <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Last ned for M1 og nyere</a>
+          <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Last ned for M1</a>
           <p class="dus">Filen er på <span data-mb-arm64>114</span>&nbsp;MB.</p>
           <div><h4>SHA-256</h4><code data-sha-arm64>2f5072b5ac555c2dd3cda3b7c1c79cc77c71f1bb2418a2c5f2e07b0f9d63c7ec</code></div>
         </div>
         <div>
-          <h4>Eldre Mac med Intel-prosessor</h4>
+          <h4>Eldre Mac med Intel</h4>
           <a class="knapp to-valg" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-x64.dmg">Last ned for Intel</a>
           <p class="dus">Filen er på <span data-mb-x64>120</span>&nbsp;MB.</p>
           <div><h4>SHA-256</h4><code data-sha-x64>53cefc01673a6fea4a5846acce3a7ff3ea0c1ce1283a5526f6fc6d2cacb723df</code></div>
