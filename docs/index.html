@@ -83,14 +83,15 @@ figcaption{margin-top:12px;font-size:15px;color:var(--dus)}
 .steg li{display:grid;gap:5px;position:relative;padding-left:56px;counter-increment:steg}
 .steg li::before{content:counter(steg);position:absolute;left:0;top:0;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:var(--gul);color:var(--dyp);font:700 19px Bricolage,sans-serif}
 .steg h3{padding-top:7px}
-.guide details{scroll-margin-top:110px}
+.guide details{margin:4px 0 26px}
 .guide .om{margin-bottom:18px}
 .guide .kode{background:var(--dyp)}
 .guide>.dus{margin-top:26px}
 html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
 .fil .hjelp{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
 .hjelp .knapp{border:0;cursor:pointer;font-family:inherit;font-size:17px;padding:14px 18px}
-.lenke{padding:10px 0;border:0;background:none;color:var(--gul);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.sum{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
+.lenke{padding:6px 0;border:0;background:none;color:var(--gul);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .utgivelse{margin-top:24px}
 #last-ned h2+p{margin-top:16px}
 .filer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:40px}
@@ -276,10 +277,10 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
           <h4>PC med 64-bit Windows</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
           <p class="dus">Filen er på <span data-mb>119</span>&nbsp;MB.</p>
-          <div><h4>SHA-256</h4><code data-sha>47a9a08148eae5b9e4d20612e84d63ffe58f0aecbdc4e90585026d16deb7d59a</code></div>
+          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-windows" data-sjekk="sjekk" aria-label="Slik sjekker du filen for Windows">Slik sjekker du</button></div><code data-sha>47a9a08148eae5b9e4d20612e84d63ffe58f0aecbdc4e90585026d16deb7d59a</code></div>
         </div>
       </div>
-      <div class="hjelp"><button type="button" class="knapp to-valg" data-guide="guide-windows">Slik installerer du</button><button type="button" class="lenke" data-guide="guide-windows" data-sjekk="sjekk">Kontroller filen</button></div>
+      <div class="hjelp"><button type="button" class="knapp to-valg" data-guide="guide-windows">Slik installerer du</button></div>
     </div>
     <div class="fil" id="last-ned-mac">
       <h3>Mac</h3>
@@ -290,16 +291,16 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
           <h4>Mac med M1 eller nyere</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Last ned for M1</a>
           <p class="dus">Filen er på <span data-mb-arm64>114</span>&nbsp;MB.</p>
-          <div><h4>SHA-256</h4><code data-sha-arm64>2f5072b5ac555c2dd3cda3b7c1c79cc77c71f1bb2418a2c5f2e07b0f9d63c7ec</code></div>
+          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for M1">Slik sjekker du</button></div><code data-sha-arm64>2f5072b5ac555c2dd3cda3b7c1c79cc77c71f1bb2418a2c5f2e07b0f9d63c7ec</code></div>
         </div>
         <div>
           <h4>Eldre Mac med Intel</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-x64.dmg">Last ned for Intel</a>
           <p class="dus">Filen er på <span data-mb-x64>120</span>&nbsp;MB.</p>
-          <div><h4>SHA-256</h4><code data-sha-x64>53cefc01673a6fea4a5846acce3a7ff3ea0c1ce1283a5526f6fc6d2cacb723df</code></div>
+          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for Intel">Slik sjekker du</button></div><code data-sha-x64>53cefc01673a6fea4a5846acce3a7ff3ea0c1ce1283a5526f6fc6d2cacb723df</code></div>
         </div>
       </div>
-      <div class="hjelp"><button type="button" class="knapp to-valg" data-guide="guide-mac">Slik installerer du</button><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac">Kontroller filen</button></div>
+      <div class="hjelp"><button type="button" class="knapp to-valg" data-guide="guide-mac">Slik installerer du</button></div>
     </div>
   </div>
   <p class="dus utgivelse"><a href="https://github.com/on200w/Nattugle-/releases/latest">Se utgivelsen på GitHub</a></p>
@@ -308,13 +309,8 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 
 <dialog class="guide" id="guide-windows" aria-labelledby="guide-windows-navn">
   <div class="topp"><h2 id="guide-windows-navn">Slik installerer du på Windows</h2><button type="button" class="lukk" data-lukk>Lukk</button></div>
-  <ol class="steg">
-    <li><h3>Åpne filen du lastet ned</h3><p>Installeren ligger i Nedlastinger. Den legger Nattugle inn bare for deg og trenger ikke administratortilgang.</p></li>
-    <li><h3>Svar på advarselen fra Windows</h3><p>Installeren har ikke et betalt sertifikat, så Windows kan vise «Windows beskyttet PC-en din». Kontroller gjerne filen først, som vist under, og velg så «Mer informasjon» og «Kjør likevel».</p><p>Står det at Smart appkontroll blokkerte filen, kan Nattugle ikke installeres på denne PC-en ennå. Den stopper programmer uten sertifikat, og kan ikke gjøre unntak for ett program. Vi fraråder å slå den av for å få inn Nattugle.</p></li>
-    <li><h3>Start Nattugle</h3><p>Du finner den i Start-menyen. Første gang kan du hente bokmerkene fra nettleseren du bruker i dag, og velge Nattugle som standardnettleser.</p></li>
-  </ol>
-  <details id="sjekk"><summary>Kontroller filen med SHA-256</summary>
-  <p class="om">Er fingeravtrykket likt på filen du lastet ned, er den nøyaktig den som ble lagt ut. Kontrollen tar et par minutter.</p>
+  <details id="sjekk"><summary>Valgfritt: Kontroller filen før du åpner den</summary>
+  <p class="om">Er fingeravtrykket (SHA-256) likt på filen du lastet ned, er den nøyaktig den som ble lagt ut. Kontrollen tar et par minutter.</p>
   <div class="innhold">
   <ol>
     <li>Åpne Start-menyen, skriv <b>PowerShell</b> og trykk Enter.</li>
@@ -324,17 +320,17 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>47a9a08148eae5b9e4d20612e84d63ffe58f0aecbdc4e90585026d16deb7d59a</span>"</code><button id="kopier" type="button">Kopier</button></div>
   <p class="dus">Fingeravtrykket viser at filen er uendret, ikke hvem som har laget den. Hver utgivelse bygges derfor åpent på GitHub, som også lager et signert bevis på hvilken kildekode filen kommer fra. Har du GitHub CLI, sjekker du det med <code>gh attestation verify Nattugle-Chromium-installer.exe --repo on200w/Nattugle-</code></p>
   </div></details>
+  <ol class="steg">
+    <li><h3>Åpne filen du lastet ned</h3><p>Installeren ligger i Nedlastinger. Den legger Nattugle inn bare for deg og trenger ikke administratortilgang.</p></li>
+    <li><h3>Svar på advarselen fra Windows</h3><p>Installeren har ikke et betalt sertifikat, så Windows kan vise «Windows beskyttet PC-en din». Velg da «Mer informasjon» og så «Kjør likevel».</p><p>Står det at Smart appkontroll blokkerte filen, kan Nattugle ikke installeres på denne PC-en ennå. Den stopper programmer uten sertifikat, og kan ikke gjøre unntak for ett program. Vi fraråder å slå den av for å få inn Nattugle.</p></li>
+    <li><h3>Start Nattugle</h3><p>Du finner den i Start-menyen. Første gang kan du hente bokmerkene fra nettleseren du bruker i dag, og velge Nattugle som standardnettleser.</p></li>
+  </ol>
   <p class="dus">Vil du fjerne Nattugle, gjør du det under Installerte apper i Windows. Bokmerker og innstillinger blir liggende på maskinen.</p>
 </dialog>
 <dialog class="guide" id="guide-mac" aria-labelledby="guide-mac-navn">
   <div class="topp"><h2 id="guide-mac-navn">Slik installerer du på Mac</h2><button type="button" class="lukk" data-lukk>Lukk</button></div>
-  <ol class="steg">
-    <li><h3>Åpne filen du lastet ned</h3><p>Filen ligger i Nedlastinger. Når du åpner den, kommer det opp et vindu. Dra Nattugle over på mappen Programmer der.</p></li>
-    <li><h3>Godkjenn den én gang</h3><p>Nattugle er ikke godkjent av Apple, for det koster penger hvert år. Åpne den, og trykk «Ferdig» når Mac-en stopper den. Kontroller gjerne filen først, som vist under. Åpne så Systeminnstillinger og «Personvern og sikkerhet», rull ned og velg «Åpne likevel».</p></li>
-    <li><h3>Start Nattugle</h3><p>Du finner den i Programmer. Etter dette åpnes den som vanlig, også når den har oppdatert seg.</p></li>
-  </ol>
-  <details id="sjekk-mac"><summary>Kontroller filen med SHA-256</summary>
-  <p class="om">Er fingeravtrykket likt på filen du lastet ned, er den nøyaktig den som ble lagt ut. Kontrollen tar et par minutter.</p>
+  <details id="sjekk-mac"><summary>Valgfritt: Kontroller filen før du åpner den</summary>
+  <p class="om">Er fingeravtrykket (SHA-256) likt på filen du lastet ned, er den nøyaktig den som ble lagt ut. Kontrollen tar et par minutter.</p>
   <div class="innhold">
   <ol>
     <li>Åpne <b>Terminal</b>. Du finner den ved å trykke ⌘ + mellomrom og skrive navnet.</li>
@@ -345,6 +341,11 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
   <p>Har du en Mac med Intel, bruker du denne:</p>
   <div class="kode"><code id="linje-intel">echo "<span data-sha-x64>53cefc01673a6fea4a5846acce3a7ff3ea0c1ce1283a5526f6fc6d2cacb723df</span>  $HOME/Downloads/Nattugle-Chromium-Mac-x64.dmg" | shasum -a 256 -c</code><button id="kopier-intel" type="button">Kopier</button></div>
   </div></details>
+  <ol class="steg">
+    <li><h3>Åpne filen du lastet ned</h3><p>Filen ligger i Nedlastinger. Når du åpner den, kommer det opp et vindu. Dra Nattugle over på mappen Programmer der.</p></li>
+    <li><h3>Godkjenn den én gang</h3><p>Nattugle er ikke godkjent av Apple, for det koster penger hvert år. Åpne den, og trykk «Ferdig» når Mac-en stopper den. Åpne så Systeminnstillinger og «Personvern og sikkerhet», rull ned og velg «Åpne likevel».</p></li>
+    <li><h3>Start Nattugle</h3><p>Du finner den i Programmer. Etter dette åpnes den som vanlig, også når den har oppdatert seg.</p></li>
+  </ol>
   <p class="dus">Vil du fjerne Nattugle, drar du den fra Programmer til papirkurven. Bokmerker og innstillinger blir liggende på maskinen.</p>
 </dialog>
 
@@ -396,7 +397,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     document.querySelector('.filer').prepend(document.getElementById('last-ned-mac'));
   }
   // Guiden åpnes fra knappene i boksene. Eldre lenker til delene som lå her før, åpner den også.
-  const visGuide = (id, sjekk) => { const g = document.getElementById(id); g.querySelector('details').open = !!sjekk; if (!g.open) g.showModal(); g.scrollTop = 0; if (sjekk) g.querySelector('details').scrollIntoView(); };
+  const visGuide = (id, sjekk) => { const g = document.getElementById(id); g.querySelector('details').open = !!sjekk; if (!g.open) g.showModal(); g.scrollTop = 0; };
   document.querySelectorAll('[data-guide]').forEach((k) => k.addEventListener('click', () => visGuide(k.dataset.guide, k.dataset.sjekk)));
   document.querySelectorAll('.guide').forEach((g) => g.addEventListener('click', (e) => { if (e.target === g || e.target.closest('[data-lukk]')) g.close(); }));
   const gammel = () => {
