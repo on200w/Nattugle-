@@ -1,4 +1,8 @@
 [
+  {"v": "0.14.1", "points": [
+    ["Eldre Mac", "Nattugle finnes nå også for Mac med Intel-prosessor."],
+    ["Utvidelser våkner", "På trege maskiner hendte det at en utvidelse ikke gjorde noe. Det er rettet."]
+  ]},
   {"v": "0.14.0", "points": [
     ["Nattugle for Mac", "Nattugle finnes nå også for Mac med M1 eller nyere, med de samme funksjonene. Last den ned fra nettsiden."]
   ]},

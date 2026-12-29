@@ -133,20 +133,39 @@ function setup(ui) {
   async function load(x, room) {
     const ses = ui.session(room);
     library(room);
-    if (!ses.extensions.getExtension(x.id)) { await ses.extensions.loadExtension(at(x.id, x.version)); wake(ses, x).catch(console.error); }
-  }
-  /** Bakgrunnsdelen starter ikke alltid på første forsøk. Da gjør utvidelsen ingenting før nettleseren startes på nytt. */
-  async function wake(ses, x) {
-    const loaded = () => ses.extensions.getExtension(x.id);
-    if (!loaded()?.manifest.background?.service_worker) return;
-    for (const wait of [300, 1200, 3000]) {
-      await new Promise((r) => setTimeout(r, wait));
-      if (!loaded()) return; // slått av eller fjernet imens
-      try { await ses.serviceWorkers.startWorkerForScope(`chrome-extension://${x.id}/`); return; } catch {}
-    }
-    if (!loaded()) return;
-    ses.extensions.removeExtension(x.id);
+    if (ses.extensions.getExtension(x.id)) return;
+    const seen = watch(ses);
     await ses.extensions.loadExtension(at(x.id, x.version));
+    wake(ses, x, seen).catch(console.error);
+  }
+  /** Sist en bakgrunnsdel begynte å starte i økten. */
+  const starts = new WeakMap();
+  function watch(ses) {
+    if (!starts.has(ses)) {
+      starts.set(ses, 0);
+      ses.serviceWorkers.on('running-status-changed', ({ runningStatus }) => { if (runningStatus === 'starting') starts.set(ses, Date.now()); });
+    }
+    return Date.now();
+  }
+  /**
+   * Ser til at bakgrunnsdelen kommer i gang, for uten den gjør utvidelsen ingenting. Motoren starter den selv, og på
+   * en treg maskin tar det mer enn et sekund. Ber vi om en start imens, blir den aldri ferdig, så her ventes det.
+   */
+  async function wake(ses, x, from) {
+    const scope = `chrome-extension://${x.id}/`, loaded = () => ses.extensions.getExtension(x.id);
+    const running = () => Object.values(ses.serviceWorkers.getAllRunning()).some((w) => w.scope === scope);
+    if (!loaded()?.manifest.background?.service_worker) return;
+    for (let left = 2; ; left--) {
+      for (let asked = false; Date.now() - from < 12e3;) {
+        await new Promise((r) => setTimeout(r, 100));
+        if (!loaded() || running()) return; // slått av eller fjernet imens, eller i gang
+        if (!asked && Date.now() - from > 3000 && starts.get(ses) < from) { asked = true; ses.serviceWorkers.startWorkerForScope(scope).catch(() => {}); }
+      }
+      if (!left) return;
+      ses.extensions.removeExtension(x.id);
+      from = watch(ses);
+      await ses.extensions.loadExtension(at(x.id, x.version));
+    }
   }
   const unload = (id) => { for (const r of rooms.keys()) { const e = ui.session(r).extensions; if (e.getExtension(id)) e.removeExtension(id); } };
   /** En utvidelse som ikke lar seg laste, skal ikke stoppe de andre eller nettleseren. */

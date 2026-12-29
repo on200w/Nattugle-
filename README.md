@@ -12,8 +12,8 @@ En lett nettleser for Windows og Mac med innebygd annonse- og sporingsblokkering
 Microsoft Edge. Krever 64-biters Windows 10 eller nyere.
 
 **Mac:** Åpne diskfilen og dra Nattugle til Programmer. Første gang stopper macOS den, fordi den ikke er godkjent av Apple.
-Velg da «Åpne likevel» under Personvern og sikkerhet i Systeminnstillinger. Krever macOS 13 eller nyere
-og M1 eller nyere. Mac med Intel støttes ikke ennå.
+Velg da «Åpne likevel» under Personvern og sikkerhet i Systeminnstillinger. Krever macOS 13 eller nyere. Det er én fil for
+M1 og nyere (`arm64`) og én for Intel (`x64`).
 
 Motoren er Chromium, og følger med.
 
