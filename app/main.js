@@ -3,12 +3,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
-const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, protocol, screen, session, clipboard, Menu } = require('electron');
+const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, powerMonitor, protocol, screen, session, clipboard, Menu } = require('electron');
 const store = require('./store');
 const { Tab, internal, isWeb, originOf, pageUrl } = require('./tab');
 const importer = require('./import');
 const standard = require('./standard');
 const extensions = require('./extensions');
+const { MAC, bundle, menuBar } = require('./mac');
 
 const { op, SECRET } = store;
 const LOCAL = process.env.LOCALAPPDATA || app.getPath('appData');
@@ -33,7 +34,7 @@ protocol.registerSchemesAsPrivileged([
 const { ownName, tellGoogle } = require('./google')(app.userAgentFallback);
 // Samme navn som andre Chromium-nettlesere, både for nettsteder som avviser ukjente og for ikke å skille seg ut.
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|nattugle[^/ ]*)\/\S+/gi, '').replace(/Chrome\/(\d+)[\d.]+/, 'Chrome/$1.0.0.0');
-Menu.setApplicationMenu(null);
+Menu.setApplicationMenu(null); // på Mac kommer den senere, se `menuLine`
 app.enableSandbox(); // alle prosesser med innhold fra nettet, også bakgrunnsskriptene til utvidelser
 // Ordbøkene følger med. Uten dem i profilen ville motoren hentet dem fra Google.
 {
@@ -105,7 +106,7 @@ function push() {
     if (!ui || win.isDestroyed() || ui.webContents.isDestroyed()) return;
     const s = store.settings, t = current(), site = t && isWeb(t.url) ? op('site', { url: t.url }) : null, nav = t?.wc?.navigationHistory;
     ui.webContents.send('ui', {
-      t: 'state', max: win.isMaximized(), front: win.isFocused(), css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, box: boxes.shown(), auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
+      t: 'state', max: win.isMaximized(), front: win.isFocused(), mac: MAC, lights: MAC && !win.isFullScreen(), css: theme().css, full, active, note: note && { text: note.text, label: note.label, other: note.other }, box: boxes.shown(), auth: t?.auth ? { id: t.id, ...t.auth.ask } : null,
       // Et område uten egen farge bruker uthevingsfargen, ikke fargen til området som vises.
       rooms: allRooms().map((r) => ({ ...r, color: r.color || op('theme', { dark: dark(), room: r.id }).accent })), room: store.room,
       tabs: tabsIn().map((x) => ({ id: x.id, label: x.label, icon: x.pinned ? x.homeIcon : x.icon, letter: x.letter, awake: !!x.wc, loading: x.loading, audio: x.audio, muted: x.muted, pinned: x.pinned, own: internal(x.url) })),
@@ -201,7 +202,7 @@ function applyTheme() {
 }
 
 /** Etter at noe i innstillingene er endret et annet sted enn på innstillingssiden. */
-function settingsChanged() { net.settingsChanged(); applyTheme(); }
+function settingsChanged() { net.settingsChanged(); applyTheme(); menuLine(); }
 
 function set(key, value) {
   if (!op('set', { key, value })) return tellPages();
@@ -478,18 +479,23 @@ function act(id) {
 // ---- tastatur ----
 
 const KEYS = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Space: 'Space', Tab: 'Tab', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Comma: ',', Period: '.' };
-const FIXED = { 'Ctrl+F': 'find', 'Ctrl+P': 'print', 'Ctrl+Shift+R': 'hardreload', 'Ctrl+F5': 'hardreload', F12: 'devtools', 'Ctrl+Shift+I': 'devtools' };
+const FIXED = { ...(MAC && { 'Ctrl+Alt+I': 'devtools', 'Ctrl+Alt+Left': 'prev', 'Ctrl+Alt+Right': 'next' }), 'Ctrl+F': 'find', 'Ctrl+P': 'print', 'Ctrl+Shift+R': 'hardreload', 'Ctrl+F5': 'hardreload', F12: 'devtools', 'Ctrl+Shift+I': 'devtools' };
+
+/** Hovedtasten: Ctrl, eller ⌘ på Mac. Der brukes Ctrl bare sammen med Tab. */
+const main = (i) => (MAC ? i.meta || (i.control && i.code === 'Tab') : i.control);
 
 function combo(i) {
-  const k = /^[a-z]$/i.test(i.key) ? i.key.toUpperCase() : /^Digit\d$/.test(i.code) ? i.code[5] : /^F\d+$/.test(i.key) ? i.key : KEYS[i.code];
-  return k ? `${i.control ? 'Ctrl+' : ''}${i.alt ? 'Alt+' : ''}${i.shift ? 'Shift+' : ''}${k}` : '';
+  if (MAC && i.control && i.code !== 'Tab') return '';
+  // Med ⌥ skriver Mac tegn som π, så der må vi se på selve tasten.
+  const k = MAC && i.alt && /^Key[A-Z]$/.test(i.code) ? i.code[3] : /^[a-z]$/i.test(i.key) ? i.key.toUpperCase() : /^Digit\d$/.test(i.code) ? i.code[5] : /^F\d+$/.test(i.key) ? i.key : KEYS[i.code];
+  return k ? `${main(i) ? 'Ctrl+' : ''}${i.alt ? 'Alt+' : ''}${i.shift ? 'Shift+' : ''}${k}` : '';
 }
 
 function key(e, i, t) {
   if (i.type !== 'keyDown') return;
   // Mens en boks venter på svar, går tastene dit. Gjelder den bare fanen, virker hurtigtastene som før.
   if (boxes.now() && (t ? t.id === active : boxes.modal())) {
-    const quick = i.control || i.alt || /^F\d/.test(i.key);
+    const quick = main(i) || i.alt || /^F\d/.test(i.key);
     if (boxes.modal() ? (t || quick) && !(i.alt && i.key === 'F4') : !quick) e.preventDefault();
     if (t) focusBox();
     if (boxes.modal() || !quick) return;
@@ -499,19 +505,31 @@ function key(e, i, t) {
     // Skriver brukeren videre, er forslagene i veien.
     if (menu.soft && !steps && i.key !== 'Escape' && !(i.key === 'Enter' && menu.moved)) return hideMenu();
     if (steps) menu.moved = true;
-    if (!i.control && !i.alt) { e.preventDefault(); return ui.webContents.send('ui', { t: 'menukey', key: i.key }); }
+    if (!main(i) && !i.alt) { e.preventDefault(); return ui.webContents.send('ui', { t: 'menukey', key: i.key }); }
     hideMenu(); // en hurtigtast virker også mens menyen er åpen
   }
-  if (i.control && !i.alt && ['+', '=', '-', '0', 'Add', 'Subtract'].includes(i.key)) { e.preventDefault(); return act({ '-': 'zoomout', Subtract: 'zoomout', 0: 'zoom0' }[i.key] || 'zoomin'); }
+  if (main(i) && !i.alt && ['+', '=', '-', '0', 'Add', 'Subtract'].includes(i.key)) { e.preventDefault(); return act({ '-': 'zoomout', Subtract: 'zoomout', 0: 'zoom0' }[i.key] || 'zoomin'); }
   const c = combo(i);
   if (!c) { if (i.key === 'Escape' && full && !pageFull) { e.preventDefault(); fullscreen(false); } return; }
   if (recording && t?.id === active) { e.preventDefault(); return t.post({ t: 'key', key: c }); }
+  if (MAC && MOVES.test(c)) return; // siden får dem først, se preload.js
   const id = op('action', { combo: c }) || FIXED[c];
   if (id) { e.preventDefault(); return act(id); }
   const n = /^Ctrl\+([1-9])$/.exec(c)?.[1];
   if (n) { e.preventDefault(); const mine = tabsIn(), x = n === '9' ? mine.at(-1) : mine[n - 1]; if (x) return activate(x.id); }
   const r = allRooms()[/^Alt\+([1-9])$/.exec(c)?.[1] - 1];
   if (r) { e.preventDefault(); goRoom(r.id); }
+}
+
+const MOVES = /^(Ctrl|Alt)\+(Shift\+)?(Left|Right|Up|Down|Home|End)$/;
+if (MAC) ipcMain.on('combo', (e, c) => { if (e.sender === current()?.wc && !boxes.now() && MOVES.test(c)) act(op('action', { combo: c })); });
+
+/** Menylinjen øverst på skjermen på Mac. Den må finnes for at kopiering og innliming skal virke. */
+function menuLine() {
+  if (!MAC) return;
+  const s = store.settings, keys = Object.fromEntries(op('defaults').map(([id, key]) => [id, s.keys[id] ?? key]));
+  menuBar(Menu, { act, keys, report: () => open(reportUrl()), checkUpdate: () => update.check() });
+  win.setWindowButtonPosition({ x: 14, y: Math.round(([34, 40, 46][s.density] - 14) / 2) });
 }
 
 // ---- meldinger fra sidene og grensesnittet ----
@@ -546,7 +564,7 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'set') set(String(m.key), m.value);
     if (m.t === 'reset') { op('reset'); settingsChanged(); refilter(); }
     if (m.t === 'standard') tellStandard();
-    if (m.t === 'choose-standard') standard.choose().catch(() => say('Åpne Innstillinger i Windows, og velg Apper og Standardapper.'));
+    if (m.t === 'choose-standard') standard.choose().catch(() => say(MAC ? 'Åpne Systeminnstillinger, og velg Skrivebord og Dock.' : 'Åpne Innstillinger i Windows, og velg Apper og Standardapper.'));
     if (m.t === 'record') recording = !!m.on;
     if (m.t === 'image') {
       const b = /^data:image\/jpeg;base64,([\w+/=]+)$/.exec(m.data)?.[1];
@@ -748,15 +766,18 @@ function createWindow() {
   for (const n of ['maximize', 'unmaximize', 'restore', 'focus']) win.on(n, push);
   for (const n of ['minimize', 'restore']) win.on(n, () => ui.webContents.send('ui', { t: 'cool' }));
   for (const n of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(n, saveWindow);
-  win.on('leave-full-screen', () => { if (full) { full = pageFull = false; showActive(); } });
+  win.on('leave-full-screen', () => { if (full) { full = pageFull = false; showActive(); } else push(); });
+  win.on('enter-full-screen', push);
+  win.on('swipe', (_, to) => act({ left: 'back', right: 'forward' }[to])); // Mac
   win.on('focus', () => { tellStandard(); if (!ui.webContents.isFocused()) focusPage(); });
   win.on('session-end', () => crash.done()); // Windows slås av
+  if (MAC) powerMonitor.on('shutdown', () => { store.save(sessionNow()); crash.done(); });
   win.on('app-command', (_, c) => { if (c === 'browser-backward') act('back'); if (c === 'browser-forward') act('forward'); });
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); quit(); } });
 }
 
 /** Skjemaet på nettsiden. Det etter # sendes ikke til tjeneren, og siden viser det før brukeren sender noe. */
-const reportUrl = (crashed = '') => `https://on200w.github.io/Nattugle-/#problemer?${new URLSearchParams({ ...(crashed && { krasj: crashed }), om: `Nattugle ${app.getVersion()}, Windows ${process.getSystemVersion()} ${process.arch}${crash.gpuOff ? ', uten skjermkort' : ''}` })}`;
+const reportUrl = (crashed = '') => `https://on200w.github.io/Nattugle-/#problemer?${new URLSearchParams({ ...(crashed && { krasj: crashed }), om: `Nattugle ${app.getVersion()}, ${MAC ? 'macOS' : 'Windows'} ${process.getSystemVersion()} ${process.arch}${crash.gpuOff ? ', uten skjermkort' : ''}` })}`;
 
 let closing = false;
 async function quit() {
@@ -796,16 +817,32 @@ async function savePage(t) {
 }
 
 /** En fil i Nattugles egen programmappe, som lisensene. Den skal bare åpnes fra menyen, ikke av Windows eller en gammel økt. */
-const ownFile = (url) => { try { return url.startsWith('file:') && !path.relative(path.dirname(process.execPath), fileURLToPath(url)).match(/^\.\.|^[a-z]:/i); } catch { return false; } };
+const ownFile = (url) => { try { return url.startsWith('file:') && !path.relative(MAC ? bundle() : path.dirname(process.execPath), fileURLToPath(url)).match(/^\.\.|^[a-z]:/i); } catch { return false; } };
 const argUrls = (argv, from) => argv.slice(1).map((x) => (isWeb(x) ? x : /^-|^\.$/.test(x) ? '' : localFile(x, from))).filter((u) => u && !ownFile(u)).slice(0, 10);
 
-app.on('second-instance', (_, argv, from) => {
+const show = () => {
   if (win?.isMinimized()) win.restore();
   win?.show();
   win?.focus();
+};
+
+app.on('second-instance', (_, argv, from) => {
+  show();
   argUrls(argv, from).forEach((u) => open(u, { room: base })); // aldri i inkognito, der de ville blitt borte
 });
 app.on('window-all-closed', () => {});
+// Mac sender lenker og filer slik, også dem som starter Nattugle.
+const sent = [];
+for (const n of ['open-url', 'open-file']) app.on(n, (e, x) => {
+  e.preventDefault();
+  const u = n === 'open-url' ? (isWeb(x) ? x : '') : localFile(x);
+  if (!u || ownFile(u)) return;
+  if (!started) return void sent.push(u);
+  show();
+  open(u, { room: base });
+});
+app.on('activate', () => { if (win && !quitting) show(); }); // klikk på ikonet i Dock
+let started = false;
 app.on('before-quit', (e) => { if (!quitting && win) { e.preventDefault(); quit(); } });
 // Noen nettsteder og rutere ber nettleseren selv om brukernavn og passord.
 app.on('login', (e, wc, d, info, done) => {
@@ -835,6 +872,7 @@ app.whenReady().then(async () => {
   });
   menus = require('./menus')({ ext, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, openSecret, endSecret, sendToRoom, open, go, close: closeTab, rest, canRest, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say('Nattugle bruker skjermkortet fra neste gang den starter.'); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
+  menuLine();
   applyTheme();
   layout();
   win.show();
@@ -854,7 +892,8 @@ app.whenReady().then(async () => {
   }
   applyTheme();
   await ext.start(store.room).catch(console.error);
-  const urls = argUrls(process.argv, process.cwd()), mine = tabsIn(), was = tabs[keep.indexOf((s.tabs || [])[s.active])];
+  started = true;
+  const urls = [...argUrls(process.argv, process.cwd()), ...sent], mine = tabsIn(), was = tabs[keep.indexOf((s.tabs || [])[s.active])];
   // Etter et krasj er det viktigere å si fra om det. Da kommer nyhetene neste gang.
   const updated = crash.told !== app.getVersion() && !crash.crashed && !crash.weak;
   const news = updated && store.settings.welcomed && op('news', { from: crash.told }) ? pageUrl('nytt?fra=' + crash.told) : '';
@@ -877,6 +916,9 @@ app.whenReady().then(async () => {
   setTimeout(() => ext.update().catch(console.error), 60e3);
   setInterval(() => ext.update().catch(console.error), 12 * 3600e3);
   update.start(crash.soon);
+  // Rett fra diskfilen eller Nedlastinger kan Nattugle verken oppdateres eller bli standardnettleser.
+  if (MAC && app.isPackaged && !app.isInApplicationsFolder() && !process.env.NATTUGLE_DATA) ask('Flytte Nattugle til Programmer?', 'Der kan den holde seg oppdatert og være standardnettleser. Den starter på nytt etterpå.', { yes: 'Flytt', no: 'Ikke nå', sign: 'home' })
+    .then((ok) => { if (ok && !app.moveToApplicationsFolder({ conflictHandler: () => true })) say('Nattugle kunne ikke flyttes. Dra den til Programmer selv.'); }).catch(log);
   setTimeout(require('./shortcuts'), 5e3);
 }).catch((e) => {
   // Uten dette ble Nattugle stående usynlig, og neste start gjorde ingenting.

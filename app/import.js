@@ -1,16 +1,22 @@
 'use strict';
-// Henter bokmerker fra andre nettlesere på PC-en. Alt skjer lokalt, og filene deres blir bare lest.
+// Henter bokmerker fra andre nettlesere på maskinen. Alt skjer lokalt, og filene deres blir bare lest.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+const { MAC } = require('./mac');
+/** På Mac ligger alt samlet. Safari lar ikke andre lese bokmerkene, så derfra må brukeren lage en fil. */
+const SUPPORT = process.env.NATTUGLE_SUPPORT || path.join(os.homedir(), 'Library/Application Support');
 const LOCAL = process.env.LOCALAPPDATA || '', ROAMING = process.env.APPDATA || '';
 /** Nettlesere bygget på Chromium har én mappe per profil, og bokmerkene i JSON. */
-const CHROMIUM = [
+const CHROMIUM = MAC ? [
+  ['Chrome', 'Google/Chrome'], ['Edge', 'Microsoft Edge'], ['Brave', 'BraveSoftware/Brave-Browser'], ['Vivaldi', 'Vivaldi'], ['Chromium', 'Chromium'], ['Arc', 'Arc/User Data'],
+  ['Opera', 'com.operasoftware.Opera'], ['Opera GX', 'com.operasoftware.OperaGX'],
+].map(([name, dir]) => [name, path.join(SUPPORT, dir)]) : [
   ['Chrome', path.join(LOCAL, 'Google/Chrome/User Data')], ['Edge', path.join(LOCAL, 'Microsoft/Edge/User Data')], ['Brave', path.join(LOCAL, 'BraveSoftware/Brave-Browser/User Data')],
   ['Vivaldi', path.join(LOCAL, 'Vivaldi/User Data')], ['Chromium', path.join(LOCAL, 'Chromium/User Data')], ['Opera', path.join(ROAMING, 'Opera Software/Opera Stable')], ['Opera GX', path.join(ROAMING, 'Opera Software/Opera GX Stable')],
 ];
-const FIREFOX = [['Firefox', path.join(ROAMING, 'Mozilla/Firefox/Profiles')], ['Zen', path.join(ROAMING, 'zen/Profiles')], ['LibreWolf', path.join(ROAMING, 'librewolf/Profiles')]];
+const FIREFOX = MAC ? [['Firefox', 'Firefox/Profiles'], ['Zen', 'zen/Profiles'], ['LibreWolf', 'librewolf/Profiles']].map(([name, dir]) => [name, path.join(SUPPORT, dir)]) : [['Firefox', path.join(ROAMING, 'Mozilla/Firefox/Profiles')], ['Zen', path.join(ROAMING, 'zen/Profiles')], ['LibreWolf', path.join(ROAMING, 'librewolf/Profiles')]];
 
 const json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const folders = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return []; } };

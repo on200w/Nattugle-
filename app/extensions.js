@@ -6,6 +6,7 @@ const path = require('node:path');
 const { app, ipcMain } = require('electron');
 const crx = require('./crx');
 const { isWeb, originOf, pageUrl } = require('./tab');
+const { MAC, PC } = require('./mac');
 
 const STORE = 'https://chromewebstore.google.com', ID = /^[a-p]{32}$/;
 const isExt = (u) => u.startsWith('chrome-extension://');
@@ -17,7 +18,7 @@ const onStore = (u) => (originOf(u) === STORE ? /^\/detail\/(?:[^/]+\/)?([a-p]{3
 
 const CAN = {
   tabs: 'se hvilke sider du har åpne', webNavigation: 'se hvilke sider du har åpne', history: 'lese og endre historikken', bookmarks: 'lese og endre bokmerker', downloads: 'styre nedlastinger', cookies: 'lese og endre informasjonskapsler',
-  clipboardRead: 'lese det du har kopiert', clipboardWrite: 'endre det du har kopiert', geolocation: 'se hvor du er', nativeMessaging: 'snakke med programmer på PC-en', notifications: 'vise varsler', management: 'styre andre utvidelser',
+  clipboardRead: 'lese det du har kopiert', clipboardWrite: 'endre det du har kopiert', geolocation: 'se hvor du er', nativeMessaging: `snakke med programmer på ${PC}`, notifications: 'vise varsler', management: 'styre andre utvidelser',
   debugger: 'lese og endre alt på sidene, som et utviklerverktøy', proxy: 'styre nettforbindelsen', privacy: 'endre personverninnstillinger', desktopCapture: 'ta bilde av skjermen', tabCapture: 'ta opp sidene du ser på',
 };
 /** Det som krever at utvidelsen stopper trafikk selv. Nattugles egen blokkering går foran. */
@@ -249,7 +250,7 @@ function setup(ui) {
     if (!list.length) return 0;
     const r = await get('https://update.googleapis.com/service/update2/json', ui.rooms()[0], {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ request: { '@updater': 'nattugle', acceptformat: 'crx3', app: list.map((x) => ({ appid: x.id, updatecheck: {} })), os: { platform: 'win', arch: 'x64' }, prodversion: process.versions.chrome, protocol: '3.1' } }),
+      body: JSON.stringify({ request: { '@updater': 'nattugle', acceptformat: 'crx3', app: list.map((x) => ({ appid: x.id, updatecheck: {} })), os: { platform: MAC ? 'mac' : 'win', arch: process.arch }, prodversion: process.versions.chrome, protocol: '3.1' } }),
     });
     const found = JSON.parse(r.data.toString().replace(/^\)\]\}'\s*/, '')).response?.app || [];
     let n = 0;

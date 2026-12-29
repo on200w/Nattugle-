@@ -2,9 +2,10 @@
 // Alt som skjer med trafikken: blokkering, informasjonskapsler, tillatelser, nedlastinger og glemming.
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, session, shell } = require('electron');
+const { app, session, shell, systemPreferences } = require('electron');
 const store = require('./store');
 const { originOf, isWeb, pageUrl } = require('./tab');
+const { MAC, PC, quarantine } = require('./mac');
 
 const KINDS = { subFrame: 'subdocument', stylesheet: 'stylesheet', script: 'script', image: 'image', font: 'font', object: 'object', xhr: 'xmlhttprequest', ping: 'ping', cspReport: 'csp_report', media: 'media', webSocket: 'websocket' };
 const URLS = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
@@ -126,6 +127,8 @@ function setup(ui) {
     const answers = new Map(); // til Nattugle lukkes
     const media = (d) => { const t = d?.mediaTypes || []; return t.length === 1 ? (t[0] === 'video' ? 'kameraet' : 'mikrofonen') : t.length ? 'kameraet og mikrofonen' : NAMES.media; };
 
+    /** macOS spør i tillegg selv, én gang for hele Nattugle. */
+    const allowed = async (d) => { for (const t of d?.mediaTypes || []) if (!(await systemPreferences.askForMediaAccess(t === 'video' ? 'camera' : 'microphone'))) return false; return true; };
     ses.setPermissionRequestHandler(async (wc, kind, done, d) => {
       try {
         if (FREE.has(kind)) return done(true);
@@ -134,13 +137,13 @@ function setup(ui) {
           const scheme = (d.externalURL || '').split(':')[0];
           // Disse har vært brukt til å kjøre kommandoer på Windows.
           if (!/^[a-z][a-z0-9+.-]*$/i.test(scheme) || /^(ms-msdt|search-ms|search|ms-officecmd|file|shell|ms-appinstaller|javascript|vbscript|data)$/i.test(scheme)) return done(false);
-          return done(await ui.ask('Åpne et annet program?', `${from} vil åpne et program på PC-en som håndterer «${scheme}:»-lenker.`, { yes: 'Åpne', no: 'Avbryt', sign: 'reopen' }));
+          return done(await ui.ask('Åpne et annet program?', `${from} vil åpne et program på ${PC} som håndterer «${scheme}:»-lenker.`, { yes: 'Åpne', no: 'Avbryt', sign: 'reopen' }));
         }
         if (!NAMES[kind] || (kind === 'notifications' && !store.settings.notifications)) return done(false);
         const what = kind === 'media' ? media(d) : NAMES[kind], key = `${from} ${kind} ${what}`;
         if (!answers.has(key)) answers.set(key, await ui.ask(`Tillate ${what}?`, kind === 'notifications' ? `${from} vil sende deg varsler.` : `${from} vil bruke ${what}. Svaret gjelder til du lukker Nattugle.`, { yes: 'Tillat', no: 'Ikke tillat', sign: 'shield' }));
         if (kind === 'media' && answers.get(key) && wc) wc.usesMedia = true; // en samtale kan være stille, men skal ikke brytes
-        done(answers.get(key));
+        done(answers.get(key) && (kind !== 'media' || !MAC || await allowed(d)));
       } catch { done(false); }
     });
     ses.setPermissionCheckHandler((_, kind, origin) => FREE.has(kind) || [...answers].some(([k, v]) => v && k.startsWith(`${hostOf(origin)} ${kind} `)));
@@ -169,15 +172,16 @@ function setup(ui) {
           try { if (state === 'completed') fs.renameSync(hold, x.file); else fs.rmSync(hold, { force: true }); } catch { state = 'interrupted'; }
         }
         Object.assign(x, { state, got, item: null });
-        // Merker filen som hentet fra nettet, så Windows er forsiktig når den åpnes.
+        // Merker filen som hentet fra nettet, så systemet er forsiktig når den åpnes.
         if (state === 'completed' && process.platform === 'win32') fs.writeFile(`${x.file}:Zone.Identifier`, `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${isWeb(url) && room !== store.SECRET ? url.replace(/[\r\n]/g, '') : 'about:internet'}\r\n`, () => {});
+        if (state === 'completed' && MAC) quarantine(x.file);
         tell();
       });
       if (wary) {
         item.pause();
         const why = scam ? 'Siden den kommer fra, står på en liste over svindel og skadelig programvare.'
           : risk === 'disguised' ? 'Navnet får filen til å se ut som noe annet enn et program. Det er et vanlig triks for å lure folk.'
-            : 'Dette er en programfil. Den kan gjøre endringer på PC-en når du åpner den. Last den bare ned hvis du kjenner avsenderen.';
+            : `Dette er en programfil. Den kan gjøre endringer på ${PC} når du åpner den. Last den bare ned hvis du kjenner avsenderen.`;
         const ok = await ui.ask('Vil du laste ned filen?', `Fra ${from}\n\n${why}`, { what: name, yes: 'Last ned likevel', no: 'Avbryt', sign: 'downloads', warn: true });
         answered.resolve(ok);
         // Er den alt ferdig, er det ingenting å fortsette eller avbryte.

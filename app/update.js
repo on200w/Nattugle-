@@ -3,18 +3,24 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { app } = require('electron');
+const mac = require('./mac');
 
 module.exports = ({ say }) => {
-  let updater = null, ready = '', again = false, asked = false;
+  let updater = null, ready = '', again = false, asked = false, fresh = ''; // fresh: den nye versjonen, pakket ut på Mac
   const tell = () => say(`Nattugle ${ready} er klar, og legges inn neste gang du lukker nettleseren.`, 'restart', 'Start på nytt nå', 0);
   /** `soon`: Nattugle krasjer tidlig, så rettelsen må hentes før det skjer igjen. */
   function start(soon = false) {
-    if (!app.isPackaged) return;
+    if (!app.isPackaged || (mac.MAC && !mac.replaceable())) return;
     updater = require('electron-updater').autoUpdater;
     updater.autoDownload = true;
     updater.autoInstallOnAppQuit = false; // finish() gjør det, etter at alt er lagret
     updater.allowDowngrade = false;
     updater.logger = null;
+    if (mac.MAC) {
+      // Apples egen vei krever en betalt signatur. Filen er alt kontrollert mot SHA-512 i utgivelsen når vi får den her.
+      updater.disableDifferentialDownload = true;
+      updater.updateDownloaded = async (_, e) => { fresh = await mac.unpack(e.downloadedFile); updater.dispatchUpdateDownloaded(e); return []; };
+    }
     // electron-updater lager et fast nummer for hver bruker og sender det med hver gang. Det skal ingen kjenne oss igjen på.
     const headers = updater.computeFinalHeaders.bind(updater);
     updater.computeFinalHeaders = (h) => { const all = headers(h); for (const k of Object.keys(all)) if (/staging/i.test(k)) delete all[k]; return all; };
@@ -31,7 +37,7 @@ module.exports = ({ say }) => {
     /** Brukeren spør selv, og skal alltid få et svar. */
     async check() {
       if (ready) return tell();
-      if (!updater) return say('Oppdateringer virker bare i den installerte utgaven.');
+      if (!updater) return say(mac.MAC && app.isPackaged ? 'Flytt Nattugle til Programmer, så kan den oppdatere seg.' : 'Oppdateringer virker bare i den installerte utgaven.');
       if (asked) return;
       asked = true;
       say('Ser etter ny versjon …', null, '', 0);
@@ -46,6 +52,11 @@ module.exports = ({ say }) => {
     /** Kalles helt til slutt. Gir true hvis installeren tar over og avslutter programmet. */
     finish() {
       if (!ready) return false;
+      if (mac.MAC) {
+        try { mac.swap(fresh); } catch (e) { console.error(e); }
+        if (again) mac.reopen();
+        return false;
+      }
       // Ber brukeren om omstart, vises installeringen. Den kan ta et halvt minutt, og uten den ser det ut som ingenting skjer.
       try { updater.quitAndInstall(!again, again); return true; } catch { return false; }
     },

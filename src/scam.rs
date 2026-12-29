@@ -231,6 +231,11 @@ const RISKY: &[&str] = &[
     "one", "pif", "ppam", "ppsm", "pptm", "ps1", "psm1", "rdp", "reg", "scf", "scr", "search-ms", "settingcontent-ms", "slk", "url", "vb", "vbe",
     "vbs", "vhd", "vhdx", "ws", "wsc", "wsf", "wsh", "xlam", "xll", "xlsb", "xlsm", "xltm",
 ];
+/// Det samme på Mac.
+const MAC_RISKY: &[&str] = &[
+    "action", "app", "applescript", "command", "dmg", "fileloc", "inetloc", "kext", "mobileconfig", "mpkg", "osax", "pkg", "prefpane", "scpt", "scptd", "terminal", "tool",
+    "webloc", "workflow",
+];
 const HARMLESS: &[&str] = &["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "jpg", "jpeg", "png", "gif", "txt", "mp3", "mp4", "zip", "csv"];
 
 #[derive(PartialEq, Debug, serde::Serialize)]
@@ -242,13 +247,13 @@ pub enum FileRisk {
     Disguised,
 }
 
-pub fn file_risk(name: &str) -> FileRisk {
+pub fn file_risk(name: &str, mac: bool) -> FileRisk {
     // Usynlige tegn som snur leseretningen brukes til å skjule endelsen.
     let tricky = name.chars().any(|c| matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{200e}' | '\u{200f}'));
     let low = name.trim_end_matches(['.', ' ']).to_lowercase();
     let mut parts = low.rsplit('.');
     let (ext, before) = (parts.next().unwrap_or("").trim().to_string(), parts.next().unwrap_or("").trim());
-    if !low.contains('.') || !RISKY.contains(&ext.as_str()) {
+    if !low.contains('.') || !(RISKY.contains(&ext.as_str()) || mac && MAC_RISKY.contains(&ext.as_str())) {
         return if tricky { FileRisk::Disguised } else { FileRisk::None };
     }
     if tricky || HARMLESS.contains(&before) || low.contains("      ") { FileRisk::Disguised } else { FileRisk::Program }
@@ -304,13 +309,13 @@ mod tests {
     #[test]
     fn downloads() {
         for f in ["faktura.pdf.exe", "bilde.jpg.scr", "Faktura.PDF .exe", "cv\u{202e}fdp.exe", "faktura.pdf.xll", "kvittering.pdf.settingcontent-ms", "a.pdf              .exe"] {
-            assert_eq!(file_risk(f), FileRisk::Disguised, "{f}");
+            assert_eq!(file_risk(f, false), FileRisk::Disguised, "{f}");
         }
         for f in ["VSCodeSetup-x64-1.99.0.exe", "tillegg.xll", "app.msixbundle", "app.appxbundle", "oppsett.application", "a.wsc", "a.library-ms", "a.diagcab", "a.psm1", "notat.one", "ark.xlsb", "pc.rdp"] {
-            assert_eq!(file_risk(f), FileRisk::Program, "{f}");
+            assert_eq!(file_risk(f, false), FileRisk::Program, "{f}");
         }
         for f in ["bilde.png", "faktura.pdf", "exe", "arkiv.tar.gz", "bok.zip"] {
-            assert_eq!(file_risk(f), FileRisk::None, "{f}");
+            assert_eq!(file_risk(f, false), FileRisk::None, "{f}");
         }
     }
 }

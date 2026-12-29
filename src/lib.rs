@@ -147,6 +147,7 @@ impl Core {
         st.room = n("room") as u32;
         match name {
             "open" => {
+                keys::set_mac(on("mac"));
                 *st = Store::open(s("settings"), s("bookmarks"), s("history"));
                 self.seed = n("seed") as u32;
                 serde_json::to_value(store::session(s("session"))).unwrap_or_default()
@@ -316,11 +317,13 @@ impl Core {
                 }
                 json!({"full": full, "rows": rows})
             }
-            "action" => keys::action(s("combo"), &st.settings.keys).into(),
-            "keys" => keys::ACTIONS.iter().map(|a| (a.0.to_string(), Value::from(keys::shown(keys::current(a.0, &st.settings.keys))))).collect::<serde_json::Map<_, _>>().into(),
+            "action" => keys::action(s("combo"), &st.settings.keys, keys::mac()).into(),
+            "keys" => keys::ACTIONS.iter().map(|a| (a.0.to_string(), Value::from(keys::shown(keys::current(a.0, &st.settings.keys, keys::mac()), keys::mac())))).collect::<serde_json::Map<_, _>>().into(),
+            "defaults" => json!(keys::actions(keys::mac()).map(|a| (a.0, a.2)).collect::<Vec<_>>()),
             "buttons" => json!(store::BUTTONS),
             "is_scam" => self.is_scam(host(s("url"))).into(),
-            "file_risk" => json!(scam::file_risk(s("name"))),
+            "shown" => keys::shown(s("combo"), keys::mac()).into(),
+            "file_risk" => json!(scam::file_risk(s("name"), keys::mac())),
             "proceed" => {
                 let url = store::decode(s("page").split_once('?').map_or("", |x| x.1));
                 self.proceed.insert(host(&url).into());

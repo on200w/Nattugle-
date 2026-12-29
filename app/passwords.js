@@ -1,10 +1,13 @@
 'use strict';
-// Lagrede passord, hvert arbeidsområde for seg. Filen er kryptert med nøkkelen Windows har for brukeren (DPAPI),
+// Lagrede passord, hvert arbeidsområde for seg. Filen er kryptert med nøkkelen Windows har for brukeren (DPAPI, eller nøkkelringen på Mac),
 // så en annen bruker eller en annen PC ikke kan lese den. Passordene er aldri med i innstillingene eller i loggen.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const { safeStorage } = require('electron');
+const electron = require('electron');
+const mac = require('./mac');
 const { SECRET } = require('./store'); // inkognito: der lagres ingenting
+
+const safeStorage = mac.MAC ? mac.safeStorage() : electron.safeStorage;
 
 const originOf = (u) => { try { const { origin, protocol } = new URL(u); return /^https?:$/.test(protocol) ? origin : ''; } catch { return ''; } };
 /** En adresse brukeren har skrevet eller hentet fra en fil. Uten https:// foran menes det. */
@@ -24,7 +27,7 @@ module.exports = (file) => {
 
   return {
     async start() {
-      ready = await safeStorage.isAsyncEncryptionAvailable().catch(() => false);
+      ready = await safeStorage.isAsyncEncryptionAvailable().catch((e) => { console.error('Nøkkelen til passordene:', e.message); return false; });
       if (!ready || !fs.existsSync(file)) return;
       try {
         const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(fs.readFileSync(file));

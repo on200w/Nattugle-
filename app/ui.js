@@ -388,7 +388,7 @@ window.app.on((m) => {
   S = m;
   const b = document.body, over = m.set.tuck && b.classList.contains('tuck') && b.classList.contains('peek'); // et trykk på knappen skjuler fanene med en gang, selv om musen står der
   document.documentElement.style.cssText = m.css;
-  b.className = `d${m.set.density}${m.set.side ? ' side' : ''}${m.set.frame ? ' frame' : ''}${m.full ? ' full' : ''}${m.set.tuck ? ' tuck' : ''}${over ? ' peek' : ''}${m.front ? '' : ' away'}`;
+  b.className = `d${m.set.density}${m.set.side ? ' side' : ''}${m.set.frame ? ' frame' : ''}${m.full ? ' full' : ''}${m.set.tuck ? ' tuck' : ''}${over ? ' peek' : ''}${m.front ? '' : ' away'}${m.mac ? ' mac' : ''}${m.lights ? ' lights' : ''}`;
   const big = $('#max');
   winSign(big, m.max ? 'restore' : 'max');
   big.title = m.max ? 'Gjenopprett' : 'Maksimer';

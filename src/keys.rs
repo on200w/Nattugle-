@@ -1,5 +1,17 @@
 //! Hurtigtaster. Hver handling har en standardtast som brukeren kan bytte.
+//!
+//! «Ctrl» er hovedtasten. På Mac er det Cmd (⌘), bortsett fra sammen med Tab, der Mac også bruker Ctrl.
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Settes ved oppstart når Nattugle kjører på en Mac.
+static MAC: AtomicBool = AtomicBool::new(false);
+pub fn set_mac(on: bool) {
+    MAC.store(on, Ordering::Relaxed);
+}
+pub fn mac() -> bool {
+    MAC.load(Ordering::Relaxed)
+}
 
 pub const ACTIONS: &[(&str, &str, &str)] = &[
     ("newtab", "Ny fane", "Ctrl+T"),
@@ -30,11 +42,20 @@ pub const ACTIONS: &[(&str, &str, &str)] = &[
     ("fullscreen", "Fullskjerm", "F11"),
 ];
 
+/// På Mac er noen av standardtastene opptatt av systemet eller finnes ikke på tastaturet.
+const MAC_KEYS: &[(&str, &str)] = &[("back", "Ctrl+Left"), ("forward", "Ctrl+Right"), ("home", "Ctrl+Shift+H"), ("history", "Ctrl+Y"), ("fullscreen", "Ctrl+Shift+F")];
+
+/// Handlingene med tastene som er standard på denne maskinen.
+pub fn actions(mac: bool) -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
+    ACTIONS.iter().map(move |a| (a.0, a.1, MAC_KEYS.iter().find(|k| mac && k.0 == a.0).map_or(a.2, |k| k.1)))
+}
+
 /// Faste ekstrataster som alltid virker, med mindre brukeren har gitt dem til noe annet.
 const EXTRA: &[(&str, &str)] = &[("F5", "reload"), ("F6", "address"), ("Alt+D", "address"), ("Ctrl+F4", "close"), ("Ctrl+PageDown", "next"), ("Ctrl+PageUp", "prev")];
 
 /// Redigeringstaster som må få virke i tekstfelt.
 const RESERVED: &[&str] = &["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Z", "Ctrl+Y", "Alt+F4"];
+const MAC_RESERVED: &[&str] = &["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Z", "Ctrl+Shift+Z", "Ctrl+Q", "Ctrl+H", "Ctrl+M"];
 
 pub fn key_name(vk: u16) -> Option<String> {
     Some(match vk {
@@ -70,27 +91,41 @@ fn normal(c: &str) -> bool {
     known && ["Ctrl", "Alt", "Ctrl+Shift", "Alt+Shift"].contains(&mods) || f_key && (mods.is_empty() || mods == "Shift")
 }
 
-pub fn valid(c: &str) -> bool {
-    normal(c) && !RESERVED.contains(&c)
+pub fn valid(c: &str, mac: bool) -> bool {
+    normal(c) && !(if mac { MAC_RESERVED } else { RESERVED }).contains(&c)
 }
 
 /// Tom streng betyr at brukeren har fjernet tasten.
-pub fn current<'a>(id: &str, user: &'a BTreeMap<String, String>) -> &'a str {
-    user.get(id).map(|s| s.as_str()).unwrap_or_else(|| ACTIONS.iter().find(|a| a.0 == id).map_or("", |a| a.2))
+pub fn current<'a>(id: &str, user: &'a BTreeMap<String, String>, mac: bool) -> &'a str {
+    user.get(id).map(|s| s.as_str()).unwrap_or_else(|| actions(mac).find(|a| a.0 == id).map_or("", |a| a.2))
 }
 
-pub fn action(c: &str, user: &BTreeMap<String, String>) -> Option<&'static str> {
+pub fn action(c: &str, user: &BTreeMap<String, String>, mac: bool) -> Option<&'static str> {
     // En tast brukeren selv har valgt, går foran en standardtast som er lik.
-    ACTIONS
-        .iter()
+    actions(mac)
         .find(|a| user.get(a.0).is_some_and(|u| u == c))
-        .or_else(|| ACTIONS.iter().find(|a| a.2 == c && !user.contains_key(a.0)))
+        .or_else(|| actions(mac).find(|a| a.2 == c && !user.contains_key(a.0)))
         .map(|a| a.0)
-        .or_else(|| EXTRA.iter().find(|e| e.0 == c).map(|e| e.1))
+        // Alt lager tegn på Mac, så der er det ingen skjulte Alt-taster.
+        .or_else(|| EXTRA.iter().find(|e| e.0 == c && !(mac && c.starts_with("Alt"))).map(|e| e.1))
 }
 
-/// Tasten slik den vises i menyer på norsk.
-pub fn shown(c: &str) -> String {
+/// Tasten slik den vises i menyer på norsk, eller med tegnene Mac bruker.
+pub fn shown(c: &str, mac: bool) -> String {
+    if mac {
+        let (mods, key) = c.rsplit_once('+').unwrap_or(("", c));
+        let sign = |name: &str, s: &'static str| if mods.split('+').any(|m| m == name) { s } else { "" };
+        let key = match key {
+            "Left" => "←",
+            "Right" => "→",
+            "Up" => "↑",
+            "Down" => "↓",
+            "Space" => "Mellomrom",
+            k => k,
+        };
+        let tab = key == "Tab";
+        return [sign("Ctrl", if tab { "⌃" } else { "" }), sign("Alt", "⌥"), sign("Shift", "⇧"), sign("Ctrl", if tab { "" } else { "⌘" }), key].concat();
+    }
     c.replace("Shift", "Skift").replace("Left", "Venstre").replace("Right", "Høyre").replace("Space", "Mellomrom")
 }
 
@@ -98,20 +133,34 @@ pub fn shown(c: &str) -> String {
 mod tests {
     use super::*;
     #[test]
+    fn mac_keys() {
+        let mut u = BTreeMap::new();
+        assert_eq!((action("Ctrl+Y", &u, true), action("Ctrl+H", &u, true), action("Alt+Left", &u, true)), (Some("history"), None, None));
+        assert_eq!((action("Ctrl+T", &u, true), action("Ctrl+Tab", &u, true), action("Alt+D", &u, true)), (Some("newtab"), Some("next"), None));
+        assert_eq!((shown("Ctrl+Shift+T", true), shown("Ctrl+Shift+Tab", true), shown("Alt+Left", true), shown("F5", true)), ("⇧⌘T".into(), "⌃⇧Tab".into(), "⌥←".into(), "F5".into()));
+        assert!(valid("Ctrl+Y", true) && !valid("Ctrl+Q", true) && !valid("Ctrl+H", true));
+        for a in actions(true) {
+            assert!(valid(a.2, true), "{}", a.2);
+            assert_eq!(actions(true).filter(|b| b.2 == a.2).count(), 1, "{}", a.2);
+        }
+        u.insert("back".into(), "F9".into());
+        assert_eq!((action("Ctrl+Left", &u, true), current("back", &u, true)), (None, "F9"));
+    }
+    #[test]
     fn rebinding() {
         let mut u = BTreeMap::new();
-        assert_eq!(action("Ctrl+T", &u), Some("newtab"));
-        assert_eq!(action("F5", &u), Some("reload"));
+        assert_eq!(action("Ctrl+T", &u, false), Some("newtab"));
+        assert_eq!(action("F5", &u, false), Some("reload"));
         u.insert("history".into(), "Ctrl+T".into());
-        assert_eq!(action("Ctrl+T", &u), Some("history"));
-        assert_eq!(action("Ctrl+H", &u), None);
+        assert_eq!(action("Ctrl+T", &u, false), Some("history"));
+        assert_eq!(action("Ctrl+H", &u, false), None);
         u.insert("newtab".into(), "".into());
-        assert_eq!(current("newtab", &u), "");
+        assert_eq!(current("newtab", &u, false), "");
         assert_eq!(combo(0x54, true, true, false).as_deref(), Some("Ctrl+Shift+T"));
-        assert!(valid("Ctrl+Shift+T") && valid("F9") && valid("Alt+,"));
-        assert!(!valid("T") && !valid("Ctrl+C") && !valid("Ctrl+Alt+2") && !valid("Shift+Ctrl+T") && !valid("Ctrl+<b>"));
+        assert!(valid("Ctrl+Shift+T", false) && valid("F9", false) && valid("Alt+,", false));
+        assert!(!valid("T", false) && !valid("Ctrl+C", false) && !valid("Ctrl+Alt+2", false) && !valid("Shift+Ctrl+T", false) && !valid("Ctrl+<b>", false));
         for a in ACTIONS {
-            assert!(valid(a.2), "{}", a.2);
+            assert!(valid(a.2, false), "{}", a.2);
         }
     }
 }

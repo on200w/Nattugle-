@@ -5,7 +5,8 @@
     "core": "cargo build --release --target wasm32-unknown-unknown && node tools/core.mjs",
     "start": "electron app",
     "test": "cargo test && node tests/filer.mjs && node tests/app.mjs && node tests/bokser.mjs && node tests/passord-og-utvidelser.mjs",
-    "dist": "electron-builder --win --x64 --publish never"
+    "dist": "electron-builder --win --x64 --publish never",
+    "dist:mac": "electron-builder --mac --publish never -c.electronFuses.enableCookieEncryption=false"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -22,7 +23,6 @@
           "from": "../assets/ordbok",
           "to": "ordbok"
         }],
-    "extraFiles": [{ "from": "LICENSE.txt", "to": "LICENSE-Nattugle.txt" }, "THIRD-PARTY.md"],
     "afterPack": "tools/lisenser.cjs",
     "compression": "maximum",
     "electronLanguages": ["nb", "en-US"],
@@ -33,7 +33,26 @@
       "enableCookieEncryption": true,
       "onlyLoadAppFromAsar": true
     },
-    "win": { "target": "nsis", "icon": "assets/nattugle.ico", "executableName": "Nattugle" },
+    "win": { "target": "nsis", "icon": "assets/nattugle.ico", "executableName": "Nattugle", "extraFiles": [{ "from": "LICENSE.txt", "to": "LICENSE-Nattugle.txt" }, "THIRD-PARTY.md"] },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }, { "target": "zip", "arch": ["arm64", "x64"] }],
+      "artifactName": "Nattugle-Chromium-Mac-${arch}.${ext}", "icon": "assets/logo/nattugle-mac.png", "category": "public.app-category.productivity",
+      "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false, "electronLanguages": ["nb", "en"],
+      "extraResources": [{ "from": "LICENSE.txt", "to": "lisenser/LICENSE-Nattugle.txt" }, { "from": "THIRD-PARTY.md", "to": "lisenser/THIRD-PARTY.md" }],
+      "extendInfo": {
+        "CFBundleDevelopmentRegion": "nb",
+        "CFBundleURLTypes": [{ "CFBundleURLName": "Nettadresse", "CFBundleTypeRole": "Viewer", "CFBundleURLSchemes": ["http", "https"] }],
+        "CFBundleDocumentTypes": [
+          { "CFBundleTypeName": "Nettside", "CFBundleTypeRole": "Viewer", "LSHandlerRank": "Default", "LSItemContentTypes": ["public.html", "public.xhtml"] },
+          { "CFBundleTypeName": "Dokument", "CFBundleTypeRole": "Viewer", "LSHandlerRank": "Alternate", "LSItemContentTypes": ["com.adobe.pdf", "public.svg-image"] }
+        ],
+        "NSCameraUsageDescription": "Nettsteder du tillater, kan bruke kameraet.",
+        "NSMicrophoneUsageDescription": "Nettsteder du tillater, kan bruke mikrofonen.",
+        "NSLocationUsageDescription": "Nettsteder du tillater, kan se hvor du er.",
+        "NSLocalNetworkUsageDescription": "Slik kan du åpne rutere, skrivere og andre ting på nettverket hjemme."
+      }
+    },
+    "dmg": { "title": "Nattugle", "writeUpdateInfo": false, "contents": [{ "x": 140, "y": 170 }, { "x": 400, "y": 170, "type": "link", "path": "/Applications" }], "window": { "width": 540, "height": 380 } },
     "nsis": {
       "oneClick": true, "include": "installer/standard.nsh", "perMachine": false, "language": "1044", "installerLanguages": ["nb_NO"],
       "artifactName": "Nattugle-Chromium-installer.${ext}", "deleteAppDataOnUninstall": false, "createDesktopShortcut": true

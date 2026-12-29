@@ -2,14 +2,20 @@
 
 # Nattugle
 
-En lett nettleser for Windows med innebygd annonse- og sporingsblokkering.
+En lett nettleser for Windows og Mac med innebygd annonse- og sporingsblokkering.
 
 [Nettside og nedlasting](https://on200w.github.io/Nattugle-/)
 
 ## Bruk
 
-Kjør installeren. Nattugle legges i `%LOCALAPPDATA%\Programs`, og trenger ikke administratortilgang eller noe fra
-Microsoft Edge. Motoren er Chromium, og følger med. Krever 64-biters Windows 10 eller nyere.
+**Windows:** Kjør installeren. Nattugle legges i `%LOCALAPPDATA%\Programs`, og trenger ikke administratortilgang eller noe fra
+Microsoft Edge. Krever 64-biters Windows 10 eller nyere.
+
+**Mac:** Åpne diskfilen og dra Nattugle til Programmer. Første gang stopper macOS den, fordi den ikke er godkjent av Apple.
+Velg da «Åpne likevel» under Personvern og sikkerhet i Systeminnstillinger. Krever macOS MACMIN eller nyere. Det er én fil for
+M1 og nyere (`arm64`) og én for Intel (`x64`).
+
+Motoren er Chromium, og følger med.
 
 Skjoldet viser hvor mye som er stoppet på siden. Klikk på det for å se hvem det var, eller for å slå av
 blokkeringen på et nettsted som ikke virker.
@@ -24,6 +30,9 @@ blokkeringen på et nettsted som ikke virker.
 | Ctrl+H / Ctrl+J | Historikk / nedlastinger |
 | Alt+S | Skjul fanene på siden til musepekeren er helt til venstre |
 | Ctrl+F, Ctrl+P, F11, F12 | Søk på siden, skriv ut, fullskjerm, utviklerverktøy |
+
+På Mac brukes ⌘ der det står Ctrl, og ⌥ der det står Alt. Unntakene er ⌃Tab for neste fane, ⌘← og ⌘→ for tilbake og frem, ⌘Y for
+historikk og ⇧⌘F for fullskjerm.
 
 Tastene kan endres. I innstillingene (Ctrl+komma) kan du også velge farger, faner øverst eller på siden, knapper og
 rekkefølge i verktøylinjen, bokmerkelinje og innholdet på startsiden.
@@ -41,13 +50,13 @@ bruker ikke minne før du åpner den igjen.
 ## Bokmerker fra andre nettlesere
 
 Velkomstsiden henter bokmerker, med mapper, fra Chrome, Edge, Brave, Vivaldi, Opera, Firefox, Zen og LibreWolf, eller fra
-en HTML-fil. De leses rett fra PC-en, og ingenting sendes ut. Historikk hentes ikke. Passord kan hentes fra en fil, se under.
+en HTML-fil. På Mac hentes de også fra Arc, mens Safari bare kan gi dem fra seg som en fil. De leses rett fra PC-en, og ingenting sendes ut. Historikk hentes ikke. Passord kan hentes fra en fil, se under.
 
 ## Passord
 
 Nattugle spør om å lagre passordet når du har logget inn, og foreslår kontoen når du klikker i innloggingsfeltet. Feltene
 fylles aldri ut av seg selv, for da kan skript på siden lese dem. Bare nøyaktig samme nettsted får forslaget. Nattugle kan
-også lage sterke passord. Alt ligger kryptert i `passord.dat` med nøkkelen Windows har for brukeren din, og hvert
+også lage sterke passord. Alt ligger kryptert i `passord.dat` med nøkkelen Windows har for brukeren din, eller en nøkkel i nøkkelringen på Mac, og hvert
 arbeidsområde har sine egne. Passord fra Chrome, Edge, Firefox og andre hentes fra en CSV-fil under Meny, Passord.
 
 ## Utvidelser
@@ -70,7 +79,7 @@ følger med programmet, så ingenting hentes fra nettet. Siden kan slås av nede
 
 ## Standardnettleser
 
-Velkomstsiden og innstillingene har en knapp som åpner riktig sted i Windows, der du selv gjør valget. Da åpnes lenker fra
+Velkomstsiden og innstillingene har en knapp som åpner riktig sted i Windows, der du selv gjør valget. På Mac spør systemet deg med en gang. Da åpnes lenker fra
 andre programmer i Nattugle. HTML-filer på PC-en kan også åpnes, enten derfra eller ved å skrive plasseringen i adressefeltet.
 
 ## Slik holdes minnebruken nede
@@ -119,9 +128,10 @@ Ingen liste fanger alt. Nye svindelsider kan slippe gjennom.
 - Passordene beskyttes av Windows-kontoen din. Et program som kjører som deg, kan lese dem, som i andre nettlesere.
 - På `accounts.google.com` og `accounts.youtube.com` oppgir Nattugle navnet sitt, og vernet mot gjenkjenning er av. Ellers
   avviser Google innloggingen. Andre nettsteder ser en vanlig Chromium.
+- På Mac ligger informasjonskapslene ukryptert i datamappen. Motorens kryptering er knyttet til en betalt Apple-signatur.
 - Vernet mot gjenkjenning gjelder selve siden, ikke bakgrunnsskript (workers).
 
-Alle data ligger i `%LOCALAPPDATA%\Nattugle Chromium`.
+Alle data ligger i `%LOCALAPPDATA%\Nattugle Chromium`, og på Mac i `~/Library/Application Support/Nattugle Chromium`.
 
 ## Oppbygning
 
@@ -138,11 +148,12 @@ npm ci && npm ci --prefix app
 npm run core    # bygger kjernen
 npm start       # starter Nattugle
 npm test        # kjører hele nettleseren mot en lokal nettserver
-npm run dist    # lager installeren
+npm run dist    # lager installeren for Windows
+npm run dist:mac # lager diskfilene for Mac, på en Mac
 ```
 
-GitHub Actions kjører testene på Windows ved hver endring. `gi-ut.yml` gir ut versjonen på hovedgrenen.
-Installerte Nattugler henter den selv. `oppdater.yml` ser hver natt etter rettelser til motoren, prøver dem på Windows og gir
+GitHub Actions kjører testene på Windows og Mac ved hver endring. `gi-ut.yml` gir ut versjonen på hovedgrenen.
+Installerte Nattugler henter den selv. `oppdater.yml` ser hver natt etter rettelser til motoren, prøver dem på Windows og Mac og gir
 dem ut når alt består. Nye hovedversjoner av motoren tas inn for hånd.
 
 ## Lisens

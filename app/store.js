@@ -53,7 +53,7 @@ function readSafe(name, what, list) {
 }
 
 // Disse endrer ikke innstillingene.
-const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save', 'bar', 'base']);
+const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'shown', 'defaults', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save', 'bar', 'base']);
 let room = 0;
 /** Nummeret til inkognito, det samme som i src/store.rs. */
 const SECRET = 2 ** 32 - 1;
@@ -71,7 +71,7 @@ function open(where, older) {
   if (from) for (const f of [...FILES, 'background.jpg']) { try { fs.copyFileSync(path.join(from, f), path.join(dir, f)); } catch {} }
   const settings = readSafe('settings.json', 'Innstillingene', false), bookmarks = readSafe('bookmarks.json', 'Bokmerkene', true);
   const history = read('history.json'), session = read('session.json');
-  const s = op('open', { settings, bookmarks, history, session, seed: crypto.randomInt(2 ** 32) });
+  const s = op('open', { settings, bookmarks, history, session, mac: process.platform === 'darwin', seed: crypto.randomInt(2 ** 32) });
   if (from) op('window', { value: null }); // målt på en annen måte før
   return s;
 }

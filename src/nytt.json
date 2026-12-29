@@ -1,4 +1,7 @@
 [
+  {"v": "0.14.0", "points": [
+    ["Nattugle for Mac", "Nattugle finnes nå også for Mac, med de samme funksjonene. Last den ned fra nettsiden."]
+  ]},
   {"v": "0.13.0", "points": [
     ["Bokser i Nattugles stil", "Spørsmål og advarsler ser ut som resten av nettleseren og følger temaet ditt."],
     ["Meldinger fra nettsider", "Du ser hvilket nettsted de kommer fra, og kan slå dem av når en side maser."],

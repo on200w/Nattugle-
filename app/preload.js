@@ -25,6 +25,13 @@ if (location.protocol === 'nattugle:') {
   leaving();
 }
 
+/** Mac: ⌘ og ⌥ med piltastene flytter markøren i tekstfelt. Ellers er de hurtigtaster, hvis siden ikke bruker dem selv. */
+if (process.platform === 'darwin') addEventListener('keydown', (e) => {
+  const key = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Home: 'Home', End: 'End' }[e.code], f = e.composedPath()[0];
+  if (!key || !e.isTrusted || e.defaultPrevented || e.ctrlKey || e.metaKey === e.altKey || f?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(f?.tagName)) return;
+  ipcRenderer.send('combo', `${e.metaKey ? 'Ctrl' : 'Alt'}+${e.shiftKey ? 'Shift+' : ''}${key}`);
+});
+
 /** Når brukeren har svart at siden likevel skal forlates, gjøres det siste som ble stoppet, om igjen. */
 function leaving() {
   let last = null;

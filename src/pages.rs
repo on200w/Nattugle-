@@ -72,6 +72,15 @@ fn data(v: serde_json::Value) -> String {
     format!("const DATA={};", v.to_string().replace('<', "\\u003c"))
 }
 
+/// Tekster og skript som følger med. På Mac nevner de Mac og ikke Windows.
+fn own(text: &str) -> String {
+    if !keys::mac() {
+        return text.into();
+    }
+    let swap = [("Windows-bruker", "Mac-bruker"), ("Windows", "macOS"), ("PC-en", "Mac-en"), ("annen PC", "annen Mac"), ("Ctrl+Skift+N", "⇧⌘N"), ("bokmerker, eksportert fra en nettleser.", "bokmerker, eksportert fra en nettleser. I Safari ligger det under Arkiv og Eksporter.")];
+    swap.iter().fold(text.to_string(), |t, (a, b)| t.replace(a, b))
+}
+
 /// Innstillingene slik siden trenger dem.
 fn settings_data(st: &Store) -> String {
     data(serde_json::json!({
@@ -79,7 +88,8 @@ fn settings_data(st: &Store) -> String {
         "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>(),
         "buttons": BUTTONS,
         "lists": block::LISTS.iter().filter(|l| !l.name.is_empty()).map(|l| (l.file, l.name)).collect::<Vec<_>>(),
-        "actions": keys::ACTIONS,
+        "actions": keys::actions(keys::mac()).collect::<Vec<_>>(),
+        "mac": keys::mac(),
     }))
 }
 
@@ -133,21 +143,21 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                  const c=document.getElementById('clock');if(c){const u=()=>{const d=new Date;c.textContent=d.toLocaleTimeString('nb',{hour:'2-digit',minute:'2-digit'});setTimeout(u,60000-d%60000)};u()}",
             )
         }
-        "settings" => page("Innstillinger", "settings", theme, include_str!("settings.html"), &[&settings_data(st), include_str!("presets.js"), include_str!("standard.js"), include_str!("settings.js")].concat()),
+        "settings" => page("Innstillinger", "settings", theme, &own(include_str!("settings.html")), &[&settings_data(st), include_str!("presets.js"), &own(include_str!("standard.js")), include_str!("settings.js")].concat()),
         "history" => {
             let rows: String = st.seen().rev().take(1000).map(row).collect();
             let body = if rows.is_empty() { "<p class=dim>Ingen historikk.</p>".into() } else { format!("<button id=c>Slett historikken</button><nav class=list>{rows}</nav>") };
             page("Historikk", "", theme, &format!("<h1>Historikk</h1>{body}"), "const c=document.getElementById('c');if(c)c.onclick=()=>send({t:'clear-history'})")
         }
         "welcome" => {
-            let keys: serde_json::Map<_, _> = keys::ACTIONS.iter().map(|a| (a.0.to_string(), keys::shown(keys::current(a.0, &st.settings.keys)).into())).collect();
+            let keys: serde_json::Map<_, _> = keys::ACTIONS.iter().map(|a| (a.0.to_string(), keys::shown(keys::current(a.0, &st.settings.keys, keys::mac()), keys::mac()).into())).collect();
             let known: Vec<u32> = st.settings.rooms.iter().map(|r| r.id).collect();
             page(
                 "Velkommen",
                 "welcome",
                 theme,
-                &include_str!("welcome.html").replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
-                &[&data(serde_json::json!({"settings": st.settings, "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), include_str!("standard.js"), include_str!("anbefalt.js"), include_str!("welcome.js")].concat(),
+                &own(include_str!("welcome.html")).replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
+                &[&data(serde_json::json!({"mac": keys::mac(), "settings": st.settings, "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), &own(include_str!("standard.js")), include_str!("anbefalt.js"), &own(include_str!("welcome.js"))].concat(),
             )
         }
         "rooms" => page(
@@ -172,7 +182,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 .iter()
                 .filter(|n| from.is_none_or(|f| version(&n.v) > f))
                 .map(|n| {
-                    let points: String = n.points.iter().map(|(title, text)| format!("<li><b>{}</b><span>{}</span></li>", esc(title), esc(text))).collect();
+                    let points: String = n.points.iter().map(|(title, text)| format!("<li><b>{}</b><span>{}</span></li>", esc(title), esc(&own(text)))).collect();
                     format!("<section><h2>Versjon {}</h2><ul>{points}</ul></section>", esc(&n.v))
                 })
                 .collect();
@@ -182,7 +192,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             let js = format!("vis.checked={};vis.onchange=()=>send({{t:'news',on:vis.checked}})", st.settings.news);
             page("Nytt i Nattugle", "nytt", theme, &format!("<div class=logo>{}</div><h1>Nytt i Nattugle</h1>{lead}{new}{off}{more}", include_str!("../assets/logo/nattugle-liten.svg")), &js)
         }
-        "passwords" => page("Passord", "bookmarks", theme, include_str!("passwords.html"), include_str!("passwords.js")),
+        "passwords" => page("Passord", "bookmarks", theme, &own(include_str!("passwords.html")), &own(include_str!("passwords.js"))),
         "extensions" => page("Utvidelser", "extensions", theme, include_str!("extensions.html"), &[include_str!("anbefalt.js"), include_str!("extensions.js")].concat()),
         "warning" => {
             let target = decode(query);

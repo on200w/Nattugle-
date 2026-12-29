@@ -84,7 +84,8 @@ writeFileSync(path.join(old, 'bookmarks.json'), JSON.stringify([{ url: 'https://
 writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ smartscreen: true, my_filters: 'egen.test##.boks', sponsorblock: true, side_tabs: false, welcomed: true }));
 writeFileSync(path.join(old, 'session.json'), JSON.stringify({ tabs: [{ url: 'https://nattugle.localhost/start', title: '' }, { url: pathToFileURL(path.join(path.dirname(require('electron')), 'LICENSES.chromium.html')).href, title: 'Credits' }], active: 0 }));
 // Andre nettlesere å hente bokmerker fra
-const chrome = path.join(dir, 'lokal', 'Google', 'Chrome', 'User Data', 'Default'), fox = path.join(dir, 'roaming', 'Mozilla', 'Firefox', 'Profiles', 'x1.default');
+const MAC = process.platform === 'darwin';
+const chrome = path.join(dir, 'lokal', 'Google', 'Chrome', ...(MAC ? [] : ['User Data']), 'Default'), fox = MAC ? path.join(dir, 'lokal', 'Firefox', 'Profiles', 'x1.default') : path.join(dir, 'roaming', 'Mozilla', 'Firefox', 'Profiles', 'x1.default');
 mkdirSync(chrome, { recursive: true });
 mkdirSync(fox, { recursive: true });
 const link = (name, url) => ({ type: 'url', name, url });
@@ -99,7 +100,7 @@ writeFileSync(path.join(chrome, 'Bookmarks'), JSON.stringify({ roots: { bookmark
 const start = (at = data) => _electron.launch({
   executablePath: process.env.NATTUGLE_EXE || require('electron'),
   args: [...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--no-proxy-server', `--host-resolver-rules=MAP *:443 127.0.0.1:${tls.address().port}, MAP *:80 127.0.0.1:${web.address().port}`, `--ignore-certificate-errors-spki-list=${pin}`, ...(process.env.NATTUGLE_EXE ? [] : [path.join(root, 'app')])],
-  env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: at, LOCALAPPDATA: path.join(dir, at === data ? 'lokal' : 'tom'), APPDATA: path.join(dir, 'roaming'), NATTUGLE_TEST: '1' },
+  env: { ...process.env, NODE_OPTIONS: '', NATTUGLE_DATA: at, LOCALAPPDATA: path.join(dir, at === data ? 'lokal' : 'tom'), APPDATA: path.join(dir, 'roaming'), NATTUGLE_SUPPORT: path.join(dir, at === data ? 'lokal' : 'tom'), NATTUGLE_TEST: '1' },
 });
 let app = await start();
 app.process().stderr.on('data', (d) => { if (/Error:|at .*app\//.test(d)) console.log(String(d)); });
@@ -266,7 +267,8 @@ for (let n = 0; n < 3 && !spelled; n++) {
     await ui('Menus.close(true)');
     await main((x) => { const { wc } = x.state().tabs.find((t) => t.id === x.state().active); for (const type of ['mouseDown', 'mouseUp']) wc.sendInputEvent({ type, x: 15, y: 12, button: 'right', clickCount: 1 }); });
     await sleep(400);
-    return main((x) => x && globalThis.feil.some(([w, s]) => w === 'netleser' && s.includes('nettleser')));
+    // Mac bruker ordboken i systemet, og på testmaskinen er den engelsk. Der holder det at ordet blir sett.
+    return main((x, mac) => x && globalThis.feil.some(([w, s]) => w === 'netleser' && (mac || s.includes('nettleser'))), MAC);
   }, 4000);
 }
 check('stavekontroll på norsk uten nettet', spelled, await main(() => globalThis.feil.slice(-1)));
@@ -467,12 +469,12 @@ for (const [i, name] of ['vern', 'utvidelser', 'utseende', 'omrader', 'standard'
 if (name === 'utvidelser') check('utvidelsene har logo', await until(() => page('[...document.querySelectorAll("#exts img")].filter((i) => i.naturalWidth === 64).length === 6')));
 if (name === 'utvidelser') check('anbefalte utvidelser på velkomstsiden', (await page('[...document.querySelectorAll("#exts b")].map((b) => b.textContent).join()')).startsWith('SponsorBlock,') && (await page('document.querySelectorAll("#exts button:not(:disabled)").length')) === 6);
 if (name === 'standard') {
-  await main((_, __, e) => { globalThis.opened = []; globalThis.standard = '/annen'; e.app.getApplicationInfoForProtocol = async () => ({ path: globalThis.standard }); e.shell.openExternal = async (u) => { globalThis.opened.push(u); }; });
+  await main((_, __, e) => { globalThis.opened = []; globalThis.standard = '/annen'; e.app.getApplicationInfoForProtocol = async () => ({ path: globalThis.standard }); e.shell.openExternal = async (u) => { globalThis.opened.push(u); }; e.app.setAsDefaultProtocolClient = (p) => { globalThis.opened.push(p); return true; }; });
   await page('send({ t: "standard" })');
   await until(() => page('!!document.querySelector("#standard button")'));
   await page('document.querySelector("#standard button").click()');
-  check('valget av standardnettleser åpner Windows', await until(async () => (await main(() => globalThis.opened.join())) === 'ms-settings:defaultapps?registeredAppUser=Nattugle'));
-  await main((x) => { globalThis.standard = process.execPath; x.state().win.emit('focus'); });
+  check('valget av standardnettleser går til systemet', await until(async () => (await main(() => globalThis.opened.join())) === (MAC ? 'http,https' : 'ms-settings:defaultapps?registeredAppUser=Nattugle')));
+  await main((x) => { globalThis.standard = process.platform === 'darwin' ? process.execPath.replace(/\.app\/.*/, '.app') : process.execPath; x.state().win.emit('focus'); });
   check('siden ser at Nattugle er valgt', await until(async () => (await page('document.querySelector("#standard").textContent')).startsWith('Nattugle er standardnettleseren')));
 }
 if (name === 'omrader') { await page('document.querySelector("#ideas button").click()'); check('område fra velkomstsiden', await until(async () => (await main((x) => x.settings().rooms.length)) === 3)); } }

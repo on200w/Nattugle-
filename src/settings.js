@@ -104,7 +104,10 @@ const alertLine = (t) => { const p = el('p', { className: 'error', textContent: 
 
 // Hurtigtaster
 const NAMES = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Space: 'Space', Comma: ',', Period: '.', Tab: 'Tab', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown' };
-const shown = (k) => k.replace('Shift', 'Skift').replace('Left', 'Venstre').replace('Right', 'Høyre').replace('Space', 'Mellomrom');
+const MARK = { Left: '←', Right: '→', Up: '↑', Down: '↓', Space: 'Mellomrom' };
+/** Det samme som i src/keys.rs. */
+const macShown = (k) => { const m = k.split('+'), key = m.pop(), tab = key === 'Tab', on = (n, s) => (m.includes(n) ? s : ''); return on('Ctrl', tab ? '⌃' : '') + on('Alt', '⌥') + on('Shift', '⇧') + on('Ctrl', tab ? '' : '⌘') + (MARK[key] || key); };
+const shown = (k) => DATA.mac ? macShown(k) : k.replace('Shift', 'Skift').replace('Left', 'Venstre').replace('Right', 'Høyre').replace('Space', 'Mellomrom');
 const keyOf = (id) => S.keys[id] ?? DATA.actions.find((a) => a[0] === id)[2];
 let rec = null, recMsg = '';
 const stopRec = () => { if (rec) { rec = null; send({ t: 'record', on: false }); } };
@@ -113,7 +116,7 @@ function gotKey(combo) {
   if (!id) return;
   const taken = DATA.actions.find((a) => a[0] !== id && keyOf(a[0]) === combo);
   if (taken) { recMsg = `${shown(combo)} brukes til «${taken[1]}»`; return keys(); }
-  if (/^(Ctrl\+[ACVXYZ]|Alt\+F4)$/.test(combo) || !/^((Ctrl|Alt)(\+Shift)?\+.+|(Shift\+)?F\d+)$/.test(combo)) { recMsg = 'Bruk Ctrl eller Alt sammen med en tast, eller en F-tast'; return keys(); }
+  if ((DATA.mac ? /^Ctrl\+([ACHMQVXZ]|Shift\+Z)$/ : /^(Ctrl\+[ACVXYZ]|Alt\+F4)$/).test(combo) || !/^((Ctrl|Alt)(\+Shift)?\+.+|(Shift\+)?F\d+)$/.test(combo)) { recMsg = `Bruk ${DATA.mac ? '⌘ eller ⌥' : 'Ctrl eller Alt'} sammen med en tast, eller en F-tast`; return keys(); }
   stopRec(); recMsg = '';
   set('keys', { ...S.keys, [id]: combo });
 }
@@ -123,7 +126,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { stopRec(); recMsg = ''; return keys(); }
   if (e.key === 'Delete' || e.key === 'Backspace') { const id = rec; stopRec(); recMsg = ''; return set('keys', { ...S.keys, [id]: '' }); }
   const n = NAMES[e.code] || (/^Key|^Digit/.test(e.code) ? e.code.slice(-1) : /^F\d+$/.test(e.code) ? e.code : '');
-  if (n) gotKey((e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + n);
+  if (n) gotKey(((DATA.mac && n !== 'Tab' ? e.metaKey : e.ctrlKey) ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + n);
 }, true);
 function keys() {
   const focus = document.activeElement?.dataset?.f;

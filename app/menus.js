@@ -3,13 +3,16 @@
 const { app, clipboard } = require('electron');
 const store = require('./store');
 const { internal, isWeb } = require('./tab');
+const { MAC } = require('./mac');
 
 const { op } = store;
 const line = { type: 'separator' };
 const short = (s, n = 60) => { const t = s.replace(/&/g, '&&'); return [...t].length > n ? [...t].slice(0, n).join('') + '…' : t; };
 
 module.exports = (a) => {
-  const show = a.menu;
+  /** Fast tast i en meny, skrevet slik systemet gjør det. */
+  const keyed = (list) => list.map((x) => ({ ...x, ...(x.label && { label: x.label.replace(/\t((?:Ctrl|Alt)\+.+)$/, (_, k) => `\t${op('shown', { combo: k.replace('Skift', 'Shift') })}`) }), ...(x.submenu && { submenu: keyed(x.submenu) }) }));
+  const show = MAC ? (list, ...x) => a.menu(keyed(list), ...x) : a.menu;
   /** Et menyvalg med hurtigtasten brukeren har valgt. */
   const act = (label, id, extra = {}) => ({ label: short(label) + (op('keys')[id] ? `\t${op('keys')[id]}` : ''), click: () => a.act(id), ...extra });
   /** Arbeidsområdene, hvert med sin farge. */

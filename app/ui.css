@@ -161,6 +161,14 @@ body.side{grid-template:"bar bar" auto "strip marks" auto "strip find" auto "str
 #addfav.alone span{display:inline}
 #addfav svg{flex:none}
 
+/* Mac har sine egne vindusknapper til venstre. De er borte i fullskjerm. */
+.mac #wins{display:none}
+.mac{--controls:8px;--left:8px}
+.mac.lights{--left:78px}
+.mac:not(.side) #strip{padding-left:var(--left)}
+.mac.side #bar{padding-left:var(--left)}
+@media(min-width:640px){.mac.side:not(.tuck) #lead{min-width:calc(var(--side) - var(--left) - 6px)}}
+
 /* Luft rundt nettsiden: alt rundt har samme farge, og siden ligger som et kort oppå. */
 .frame{--gap:8px}
 .frame.d0{--gap:4px}

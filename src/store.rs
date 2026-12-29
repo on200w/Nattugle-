@@ -179,7 +179,7 @@ impl Settings {
         }
         let Ok(mut new) = serde_json::from_value::<Settings>(all) else { return false };
         let color = |c: &str| c.is_empty() || parse_color(c).is_some();
-        if !color(&new.base) || !color(&new.accent) || !new.keys.iter().all(|(id, k)| crate::keys::ACTIONS.iter().any(|a| a.0 == id) && (k.is_empty() || crate::keys::valid(k))) {
+        if !color(&new.base) || !color(&new.accent) || !new.keys.iter().all(|(id, k)| crate::keys::ACTIONS.iter().any(|a| a.0 == id) && (k.is_empty() || crate::keys::valid(k, crate::keys::mac()))) {
             return false;
         }
         new.tidy();
