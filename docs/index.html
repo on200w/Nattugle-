@@ -73,7 +73,6 @@ figcaption{margin-top:12px;font-size:15px;color:var(--dus)}
 #last-ned h2+p{margin-top:16px}
 .filer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:40px}
 .fil .maskiner{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
-.fil .maskiner.en{grid-template-columns:minmax(0,1fr)}
 .maskiner>div{display:grid;gap:16px;justify-items:start;align-content:start}
 .maskiner .knapp{padding-inline:18px;font-size:17px}
 .fil{display:grid;grid-row:span 5;grid-template-rows:subgrid;gap:20px;justify-items:start;padding:clamp(22px,3vw,36px);background:var(--dyp);border-radius:16px;scroll-margin-top:190px}
@@ -223,13 +222,13 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
 
 <section class="b" id="last-ned"><div class="i">
   <h2>Last ned Nattugle</h2>
-  <p>Nyeste utgivelse er <span data-v>0.14.2</span>. Nattugle er gratis, og nye versjoner kommer av seg selv.</p>
+  <p>Nyeste utgivelse er <span data-v>0.14.2</span>. Nattugle er gratis, og koden er åpen.</p>
   <div class="filer">
     <div class="fil" id="last-ned-windows">
       <h3>Windows</h3>
       <p>Windows&nbsp;10 eller&nbsp;11. Nattugle installeres bare for deg, så du trenger ikke administratortilgang.</p>
-      <p class="varsel"><b>Dette er en tidlig versjon.</b> Noe kan svikte, så <a href="#problemer">meld fra</a> hvis du finner noe som ikke virker.</p>
-      <div class="maskiner en">
+      <p class="varsel"><b>Dette er en tidlig versjon.</b> Noe kan svikte, så <a href="#problemer">meld fra</a> hvis du finner noe som ikke virker. Feil blir rettet i nye versjoner, som kommer av seg selv.</p>
+      <div class="maskiner">
         <div>
           <h4>PC med 64-bit Windows</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Last ned for Windows</a>
@@ -241,7 +240,7 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     </div>
     <div class="fil" id="last-ned-mac">
       <h3>Mac</h3>
-      <p>macOS&nbsp;13 eller nyere. Vet du ikke hvilken Mac du har? Se etter «Apple M» eller «Intel» under det øverste valget i Apple-menyen.</p>
+      <p>macOS&nbsp;13 eller nyere. Øverste valg i Apple-menyen viser om du har «Apple M» eller «Intel».</p>
       <p class="varsel"><b>Mac-utgavene er ustabile.</b> Utvidelser kan slutte å svare, oftest på Intel, og de er ikke prøvd på en vanlig Mac ennå.</p>
       <div class="maskiner">
         <div>
