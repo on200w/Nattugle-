@@ -100,6 +100,8 @@ pub struct Settings {
     pub fingerprint_off: BTreeSet<String>,
 
     // Minne
+    /// Minnesparing: auto (på maskiner med lite minne), on, off
+    pub saver: String,
     /// Minutter før en ubrukt fane lukkes ned og frigjør minnet. 0 = aldri.
     pub sleep_minutes: u32,
     /// Over så mange MB lukkes de fanene som er minst brukt. 0 = ingen grense.
@@ -187,6 +189,7 @@ impl Default for Settings {
             save_passwords: true,
             fingerprint: 1,
             fingerprint_off: BTreeSet::new(),
+            saver: "auto".into(),
             sleep_minutes: 15,
             memory_limit: 1500,
             keys: BTreeMap::new(),
@@ -268,6 +271,9 @@ impl Settings {
         cut(&mut self.start_name, 40);
         cut(&mut self.start_greeting, 120);
         cut(&mut self.start_text, 5000);
+        if !["on", "off"].contains(&self.saver.as_str()) {
+            self.saver = "auto".into();
+        }
         self.fingerprint = self.fingerprint.min(2);
         // Informasjonskapsler gjelder hele domenet, så listene gjør det også.
         self.keep = self.keep.iter().map(|h| crate::scam::root(h).to_string()).collect();

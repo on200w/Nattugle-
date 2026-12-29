@@ -152,6 +152,7 @@ module.exports = (a) => {
       ...(a.gpuOff() ? [{ label: 'Bruk skjermkortet igjen', sign: 'update', click: () => a.useGpu() }] : []),
       { label: 'Lisenser', sign: 'licenses', click: () => a.licenses() },
       line,
+      { label: 'Frigjør minne nå', sign: 'moon', enabled: a.idle().length > 0, click: () => a.free() },
       { label: `Minnebruk nå: ${a.memory()} MB`, enabled: false },
       { label: `Nattugle ${app.getVersion()}, Chromium ${process.versions.chrome}`, enabled: false },
     ], at),
