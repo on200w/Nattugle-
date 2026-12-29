@@ -54,13 +54,14 @@ const click = async (sel) => { const at = await ui(`(() => { const r = document.
 const over = () => main((n) => { const s = n.state(); return s.win.contentView.children.at(-1) === s.ui; });
 const shot = async (name) => { if (shots) { await sleep(250); screenshot(path.join(shots, `boks-${name}.png`)); } };
 const files = () => readdirSync(downloads);
+const fetchFile = async () => { await main((n) => { const s = n.state(); s.tabs.find((t) => t.id === s.active).touched = Date.now(); }); await page("void(location.href='/fil')"); }; // som når brukeren klikker
 
 await until(() => main((n) => !!n.state().tabs.length));
 await main((n, d, e) => { e.app.setPath('downloads', d); globalThis.native = 0; for (const k of ['showMessageBox', 'showMessageBoxSync']) e.dialog[k] = () => { globalThis.native++; return k === 'showMessageBox' ? Promise.resolve({ response: 0 }) : 0; }; }, downloads);
 
 // Nedlasting
 await visit('https://en.test/');
-await page("void(location.href='/fil')");
+await fetchFile();
 let b = await open();
 check('filen ligger ikke under navnet sitt før svaret', !files().includes('oppsett.exe'), files());
 check('nedlasting spør i Nattugles egen boks', b?.title === 'Vil du laste ned filen?' && b.what === 'oppsett.exe' && b.text.startsWith('Fra en.test') && b.warn && b.whole, b);
@@ -72,9 +73,9 @@ await press('Tab'); await press('Tab');
 check('Tab holder seg i boksen', (await box()).focus === 'boxno', await box());
 await press('Enter');
 check('Enter velger det trygge', (await gone()) && await until(() => !files().length) && !(await over()), files());
-await page("void(location.href='/fil')"); await open(); await click('#boxtext'); await press('Escape');
+await fetchFile(); await open(); await click('#boxtext'); await press('Escape');
 check('Escape er nei, også etter et klikk i teksten', (await gone()) && await until(() => !files().length), files());
-await page("void(location.href='/fil')"); await until(box); await click('#boxyes');
+await fetchFile(); await until(box); await click('#boxyes');
 check('et klikk idet boksen dukker opp, teller ikke', !!(await box()) && !files().includes('oppsett.exe'));
 await sleep(500); await click('#boxyes');
 check('Last ned likevel laster ned', (await gone()) && await until(() => files().join() === 'oppsett.exe') && readFileSync(path.join(downloads, 'oppsett.exe'), 'utf8') === 'innhold', files());
@@ -82,7 +83,7 @@ check('Last ned likevel laster ned', (await gone()) && await until(() => files()
 // Tillatelse, og flere bokser etter hverandre
 await page('navigator.geolocation.getCurrentPosition(()=>{},(e)=>{window.nei=e.code})', false);
 await until(box);
-await page("void(location.href='/fil')");
+await fetchFile();
 b = await open();
 check('tillatelse', /^Tillate .*posisjon/.test(b?.title) && b.text.startsWith('en.test vil bruke') && !b.warn, b);
 await shot('tillatelse');
@@ -91,7 +92,7 @@ check('siden får nei, og neste boks står for tur', await until(async () => (aw
 await press('Escape'); await gone();
 
 await ui("(() => { const n = document.querySelector('#note'); n.querySelector('.x').click(); })()"); await until(() => ui("document.querySelector('#note').hidden"));
-await page("void(location.href='/fil')"); await open(); await press('Escape'); await gone(); await sleep(300);
+await fetchFile(); await open(); await press('Escape'); await gone(); await sleep(300);
 check('ingen beskjed om nedlasting etter et nei', await ui("document.querySelector('#note').hidden"));
 
 // Meldinger fra siden
@@ -143,11 +144,11 @@ await until(async () => (await page("document.querySelector('#i').value")) === '
 // Fullskjerm, lyst og mørkt
 await visit('https://en.test/');
 await main((n) => n.act('fullscreen')); await sleep(400);
-await page("void(location.href='/fil')"); await open();
+await fetchFile(); await open();
 check('boksen vises også i fullskjerm', (await over()) && await ui("document.querySelector('#box').offsetWidth === innerWidth && !document.querySelector('#bar').offsetWidth"));
 await shot('fullskjerm');
 await press('Escape'); await gone(); await main((n) => n.act('fullscreen')); await sleep(400);
-for (const mode of ['dark', 'light']) { await main((n, m, e) => { n.settings().mode = m; e.nativeTheme.themeSource = m; n.settingsChanged(); }, mode); await page("void(location.href='/fil')"); await open(); await shot(mode); await press('Escape'); await gone(); }
+for (const mode of ['dark', 'light']) { await main((n, m, e) => { n.settings().mode = m; e.nativeTheme.themeSource = m; n.settingsChanged(); }, mode); await fetchFile(); await open(); await shot(mode); await press('Escape'); await gone(); }
 
 check('ingen av Windows sine egne bokser ble brukt', (await main(() => globalThis.native)) === 0);
 const ended = new Promise((r) => app.once('exit', () => r(true)));

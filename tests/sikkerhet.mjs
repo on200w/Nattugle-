@@ -1,6 +1,6 @@
 // At nettsider og utvidelser ikke får mer enn de skal. Kjør: node tests/sikkerhet.mjs
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -87,6 +87,23 @@ const plain = await visit(at('ond.test', '/tom'));
 check('nettsider får ikke hente bildene til Nattugle', !(await run(plain, loads('nattugle://app/nytt/boks'))) && !(await run(plain, loads('nattugle://app/background'))));
 await visit('nattugle://app/nytt?fra=0.0.0');
 check('Nattugles egne sider viser bildene', await until(async () => run((await now()).id, "(() => { const i = document.querySelector('img'); i.loading = 'eager'; return i.complete && i.naturalWidth > 0; })()")));
+
+// ---- mange nedlastinger på en gang ----
+
+await visit(at('ond.test', '/mange'));
+const downloaded = path.join(dir, 'ned');
+mkdirSync(downloaded);
+await main((n, d, e) => { e.app.setPath('downloads', d); }, downloaded);
+const many = async (name, yes) => {
+  await main((n, y) => { globalThis.asked = []; n.answer = (o) => { globalThis.asked.push(o.title); return y; }; const s = n.state(); s.tabs.find((t) => t.id === s.active).touched = Date.now(); }, yes);
+  await run((await now()).id, `(async () => { for (let i = 0; i < 8; i++) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['x' + i])); a.download = '${name}' + i + '.txt'; document.body.append(a); a.click(); await new Promise((r) => setTimeout(r, 150)); } })()`);
+  await sleep(1500);
+  return [readdirSync(downloaded).filter((f) => f.startsWith(name)).sort().map((f) => f.slice(name.length)).join(' '), await main(() => globalThis.asked)];
+};
+const nei = await many('nei', false), ja = await many('ja', true);
+check('en side får bare hente tre filer uten å spørre', nei[0] === '0.txt 1.txt 2.txt' && nei[1].join() === 'Laste ned flere filer?', nei);
+check('sier brukeren ja, kommer alle, med ett spørsmål', ja[0].split(' ').length === 8 && !ja[0].includes('venter') && ja[1].length === 1, ja);
+await main((n) => { n.answer = undefined; });
 
 // ---- ikoner ----
 
