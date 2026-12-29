@@ -1,6 +1,6 @@
 [
   {"v": "0.14.1", "points": [
-    ["Eldre Mac", "Nattugle finnes nå også for Mac med Intel-prosessor."],
+    ["Eldre Mac", "Nattugle finnes nå også for Mac med Intel-prosessor. Den utgaven er ustabil, så meld gjerne fra om feil."],
     ["Bilder av det nye", "Nyheter som endrer utseendet, vises med bilde. Fra menyen ser du bare den nyeste versjonen."]
   ]},
   {"v": "0.14.0", "points": [
