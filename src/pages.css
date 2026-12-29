@@ -34,44 +34,173 @@ a.button.plain:hover{background:var(--line)}
 
 /* Startsiden */
 .start main{max-width:640px;padding-top:15vh;text-align:center}
-.start .logo svg{width:44px;height:44px;margin:0 auto 20px}
-.start.image body{background:url(/background) center/cover fixed}
-.start.image main{background:color-mix(in srgb,var(--bg) 86%,transparent);margin-top:12vh;padding:40px 36px;border-radius:18px}
-.clock{--size:76px;display:block;color:inherit;text-decoration:none;font-size:var(--size);letter-spacing:-.02em;line-height:1;font-weight:300;font-variant-numeric:tabular-nums}
-.start .clock{width:fit-content;margin:0 auto 28px;border-radius:12px}
+.start.wide main{max-width:980px}
+.start.middle main{min-height:100vh;display:grid;align-content:center;grid-template-columns:minmax(0,1fr);padding-block:40px}
+.start.left main{text-align:left}
+#page>*{margin:28px auto 0}
+#page>:first-child{margin-top:0}
+#page .logo+*{margin-top:20px}
+#page form+.count{margin-top:14px}
+#page p{overflow-wrap:anywhere}
+.start.left #page>*{margin-inline:0}
+.start .logo svg{width:44px;height:44px;margin:0 auto}
+.start.left .logo svg{margin:0}
+#hello{font-size:30px;font-weight:600;line-height:1.25;text-wrap:balance}
+#note{display:block;padding:16px 20px;border-radius:16px;border-color:transparent;font:inherit;color:var(--fg);resize:vertical}
+#q{width:100%;padding:15px 22px;font-size:16px;border-radius:16px;border-color:transparent;color:var(--fg)}
+:is(#q,#note):hover{border-color:var(--line)}
+.secret{max-width:560px;text-align:left;color:var(--dim)}
+.secret h2{margin:0 0 8px;color:var(--fg)}
+.secret p{margin:0 0 10px}
+.count{color:var(--dim)}
+.count strong{color:var(--accent);font-variant-numeric:tabular-nums}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.start.left .tiles{justify-content:flex-start}
+.tiles a{width:104px;padding:12px 8px;border-radius:12px;text-align:center;font-size:13px}
+.tiles i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 8px;border-radius:14px;background:var(--field);color:var(--accent);font:600 18px/1 "Segoe UI",system-ui,sans-serif}
+[data-tiles=cards] .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+[data-tiles=cards] .tiles a{display:flex;align-items:center;gap:12px;width:auto;padding:10px 14px 10px 10px;background:var(--field);color:var(--fg);text-align:left;font-size:14px}
+[data-tiles=cards] .tiles a:hover{background:var(--line)}
+[data-tiles=cards] .tiles i{flex:none;width:34px;height:34px;margin:0;border-radius:10px;background:var(--bg);font-size:15px}
+[data-tiles=names] .tiles i{display:none}
+[data-tiles=names] .tiles a{width:auto;max-width:220px;padding:7px 14px;font-size:14px}
+
+/* Bakgrunner. De er blandet med bakgrunnsfargen i temaet, så teksten kan leses både i lyst og mørkt. */
+[data-back=accent]{--back:radial-gradient(120% 90% at 50% 0,color-mix(in srgb,var(--accent) 26%,var(--bg)),var(--bg) 75%)}
+[data-back=aurora]{--back:radial-gradient(70% 55% at 20% 0,color-mix(in srgb,#35d69a 28%,var(--bg)),transparent),radial-gradient(80% 60% at 85% 10%,color-mix(in srgb,#6d7dff 26%,var(--bg)),transparent)}
+[data-back=dusk]{--back:linear-gradient(180deg,color-mix(in srgb,#5b5bd6 24%,var(--bg)),color-mix(in srgb,#e07a9a 22%,var(--bg)) 65%,color-mix(in srgb,#f2a65a 24%,var(--bg)))}
+[data-back=sea]{--back:linear-gradient(180deg,color-mix(in srgb,#4cc3e6 20%,var(--bg)),color-mix(in srgb,#1767a8 28%,var(--bg)))}
+[data-back=forest]{--back:radial-gradient(110% 80% at 50% 110%,color-mix(in srgb,#3b8a4f 34%,var(--bg)),var(--bg))}
+[data-back=berry]{--back:radial-gradient(80% 80% at 100% 100%,color-mix(in srgb,#c2307a 28%,var(--bg)),transparent),radial-gradient(80% 80% at 0 0,color-mix(in srgb,#7a45c9 26%,var(--bg)),transparent)}
+[data-back=sun]{--back:radial-gradient(60% 70% at 100% 0,color-mix(in srgb,#ffb52e 32%,var(--bg)),var(--bg))}
+[data-back=stars]{--back:radial-gradient(circle,color-mix(in srgb,var(--fg) 45%,var(--bg)) 1px,transparent 1.6px) 0 0/97px 89px,radial-gradient(circle,color-mix(in srgb,var(--fg) 30%,var(--bg)) .8px,transparent 1.4px) 31px 47px/61px 71px,radial-gradient(circle,color-mix(in srgb,var(--accent) 60%,var(--bg)) 1.2px,transparent 1.9px) 13px 23px/173px 151px}
+[data-back=dots]{--back:radial-gradient(circle,var(--line) 1.4px,transparent 2px) 0 0/22px 22px}
+[data-back=grid]{--back:linear-gradient(color-mix(in srgb,var(--line) 60%,var(--bg)) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,color-mix(in srgb,var(--line) 60%,var(--bg)) 1px,transparent 1px) 0 0/32px 32px}
+[data-back=waves]{--back:repeating-radial-gradient(circle at 50% 130%,color-mix(in srgb,var(--accent) 6%,var(--bg)) 0 46px,var(--bg) 47px 92px)}
+.start body{background:var(--back,none)}
+.start.image body{background-position:center;background-size:cover;background-attachment:fixed}
+.start.image main{background:color-mix(in srgb,var(--bg) 86%,transparent);margin-top:12vh;margin-bottom:5vh;padding:40px 36px;border-radius:18px}
+.start.image.middle main{min-height:0;margin-block:0;position:relative;top:50vh;translate:0 max(-50%,-50vh)}
+.start.image.plate1 main{--dim:color-mix(in srgb,var(--fg) 88%,var(--bg));background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(20px)}
+.start.image.plate0 main{--dim:#f2f2f2;background:none;color:#fff;text-shadow:0 1px 4px #000c}
+.plate0 .tiles a:hover{background:#0006}
+.plate0 :is(#q,#note,.tiles i,.clock svg){text-shadow:none}
+.plate0 .count strong{color:inherit}
+
+/* Klokka. Målene følger skriftstørrelsen, så prøvene i panelet er den samme klokka i mindre utgave. */
+.clock{--size:76px;display:block;font-size:var(--size);letter-spacing:-.02em;line-height:1;font-weight:300;font-variant-numeric:tabular-nums}
+button.clock{background:none;color:inherit;padding:0;width:fit-content;max-width:100%;border-radius:12px;text-align:inherit}
 .clock.size0{--size:52px}
 .clock.size2{--size:116px}
+.clock.size3{--size:164px}
 .clock.accent .time{color:var(--accent)}
-.clock .time{display:block}
+.clock .time{display:block;white-space:nowrap}
+.clock svg{display:block;margin:0 auto;overflow:visible}
+.start.left #page .clock svg,.start.left #page .clock[data-style=ring] .time{margin-inline:0}
+.clock :is(.fill,.pin){fill:currentColor}
+.clock .off{opacity:.14}
 .clock[data-style=bold]{font-weight:700;letter-spacing:-.04em}
 .clock[data-style=classic]{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-variant-numeric:lining-nums tabular-nums}
+.clock[data-style=italic]{font-family:"Palatino Linotype",Palatino,Georgia,serif;font-weight:400;font-style:italic;font-variant-numeric:lining-nums tabular-nums}
+.clock[data-style=narrow]{font-family:"Bahnschrift","Avenir Next Condensed","Arial Narrow",sans-serif;font-stretch:75%;font-weight:600;letter-spacing:0}
+.clock[data-style=wide]{font-weight:200;letter-spacing:.16em}
+.clock[data-style=wide] .time{margin-right:-.16em}
+.clock[data-style=poster]{font-family:Impact,"Arial Black",sans-serif;font-weight:400;letter-spacing:.01em}
+.clock[data-style=hand]{font-family:"Segoe Print","Bradley Hand","Ink Free",cursive;font-weight:400;line-height:1.3}
+.clock[data-style=type]{font-family:"Courier New",Courier,monospace;font-weight:700;letter-spacing:-.05em}
 .clock[data-style=digital]{font-family:"Cascadia Mono",Consolas,ui-monospace,Menlo,monospace;font-weight:400;letter-spacing:.02em}
+.clock[data-style=outline]{font-weight:800;letter-spacing:0}
+.clock[data-style=outline] .time{-webkit-text-stroke:max(1.2px,.025em) currentColor;-webkit-text-fill-color:transparent;text-shadow:none}
+.clock[data-style=shade]{font-weight:800;letter-spacing:-.03em}
+.clock[data-style=shade] .time{background:linear-gradient(100deg,var(--accent),color-mix(in srgb,var(--accent) 25%,currentColor) 90%);background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;padding-block:.06em}
+.clock[data-style=neon]{font-weight:400;letter-spacing:.02em}
+.clock[data-style=neon] .time{color:color-mix(in srgb,var(--accent) 70%,var(--fg));text-shadow:0 0 .08em color-mix(in srgb,var(--accent) 70%,transparent),0 0 .3em color-mix(in srgb,var(--accent) 60%,transparent),0 0 .6em color-mix(in srgb,var(--accent) 40%,transparent)}
+.clock[data-style=retro]{font-weight:900;letter-spacing:.01em}
+.clock[data-style=retro] .time{text-shadow:.035em .035em 0 var(--bg),.075em .075em 0 var(--accent)}
+.clock[data-style=retro].accent .time{text-shadow:.035em .035em 0 var(--bg),.075em .075em 0 var(--fg)}
 .clock[data-style=stack]{font-weight:700;letter-spacing:-.04em;line-height:.88}
 .clock[data-style=stack] .time span{display:block}
 .clock[data-style=stack] .time span+span{font-weight:300}
-.clock svg{display:block;width:2em;height:2em;margin:0 auto}
+.clock:is([data-style=cards],[data-style=flip]){font-weight:700;letter-spacing:0}
+.clock:is([data-style=cards],[data-style=flip]) .time{display:flex;justify-content:center;width:max-content}
+#clocks .time,.clocks .time{margin-inline:auto}
+.clock[data-style=cards] .time{gap:.12em}
+.clock[data-style=cards] .time span{padding:.2em .24em;border-radius:.2em;background:var(--field);text-shadow:none}
+.clock[data-style=flip] .time{gap:.05em;align-items:center}
+.clock[data-style=flip] .leaf{position:relative;padding:.14em .13em;border-radius:.1em;background:linear-gradient(var(--field) 50%,color-mix(in srgb,var(--field) 82%,var(--line)) 50%);text-shadow:none}
+.clock[data-style=flip] .leaf::after{content:"";position:absolute;inset:calc(50% - .012em) 0 auto;height:max(1px,.024em);background:var(--bg)}
+.clock[data-style=flip] .colon{padding:0 .04em}
+:is(.clock[data-style=cards],.clock[data-style=flip]):not(.accent) .time :is(span,.leaf):not(.colon){color:var(--fg)}
+.clock[data-style=segment] svg{height:.95em}
+.clock[data-style=segment] path{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.clock[data-style=segment] .off{opacity:.09}
+.clock[data-style=dots] svg{height:.9em}
+.clock[data-style=binary] svg{height:1.5em}
+.clock[data-style=words]{font-weight:300;font-size:calc(var(--size)*.62);line-height:1.15}
+.clock[data-style=words] .time{white-space:normal;text-wrap:balance}
+.clock[data-style=words] .time::first-letter{text-transform:uppercase}
+.clock[data-style=ring] .time{position:relative;width:2.3em;margin:0 auto}
+.clock[data-style=ring] svg{width:100%}
+.clock[data-style=ring] .time>span{position:absolute;inset:0;display:grid;place-items:center;font-size:.6em;font-weight:500}
+.clock[data-style=ring] circle{fill:none;stroke-width:4}
+.clock .track{stroke:currentColor;opacity:.16}
+.clock .part{stroke:var(--accent);stroke-linecap:round}
+.clock[data-style=day]{font-weight:600}
+.clock[data-style=day] .time{width:max-content}
+.clock[data-style=day] .bar{display:block;height:.08em;margin-top:.16em;border-radius:1em;background:color-mix(in srgb,currentColor 18%,transparent);overflow:hidden}
+.clock[data-style=day] .bar span{display:block;height:100%;border-radius:1em;background:var(--accent)}
+.clock:is([data-style=hands],[data-style=simple],[data-style=numbers],[data-style=roman],[data-style=station]) svg{width:2em;height:2em}
+.clock:not(.accent) .time:has(.face){color:var(--fg)}
 .clock .face{fill:var(--field);stroke:var(--line)}
-.clock :is(.tick,.hour,.minute){fill:none;stroke:currentColor;stroke-linecap:round}
+.clock :is(.tick,.hour,.minute,.second){fill:none;stroke:currentColor;stroke-linecap:round}
 .clock .tick{stroke-width:1.4;opacity:.5}
 .clock .hour{stroke-width:4.5}
 .clock .minute{stroke-width:3}
-.clock .pin{fill:currentColor}
+.clock .second{stroke:var(--accent);stroke-width:1.2}
+.clock.accent .second{stroke:var(--fg)}
+.clock .name{fill:currentColor;font:600 11px "Segoe UI",system-ui,sans-serif;letter-spacing:0;text-anchor:middle;dominant-baseline:central}
+.clock[data-style=roman] .name{font:400 9.5px Georgia,serif}
+.clock[data-style=simple] .face{stroke:currentColor;stroke-width:2.5}
+.clock[data-style=simple] .hour{stroke-width:3.5}
+.clock[data-style=simple] .minute{stroke-width:2}
+.clock[data-style=station] :is(.tick,.hour,.minute){stroke-linecap:butt;opacity:1}
+.clock[data-style=station] .big{stroke-width:3.4}
+.clock[data-style=station] .hour{stroke-width:6.5}
+.clock[data-style=station] .minute{stroke-width:4.5}
 .clock .date{display:block;margin-top:12px;font:400 17px/1.4 "Segoe UI",system-ui,sans-serif;letter-spacing:0;color:var(--dim)}
 .clock .date::first-letter{text-transform:uppercase}
-.clocks{display:grid;grid-template-columns:repeat(3,minmax(96px,1fr));gap:8px}
-#clocks button{display:grid;grid-template-rows:64px auto;place-items:center;gap:6px;padding:10px 6px 8px;border:2px solid transparent;font-size:13px}
-#clocks button[aria-pressed=true]{border-color:var(--accent)}
+
+/* Panelet der startsiden tilpasses */
+#edit-start{position:fixed;right:18px;bottom:18px;font-size:14px}
+.editing #edit-start{display:none}
+#panel{position:fixed;inset:0 0 0 auto;width:392px;max-width:100vw;display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--line);text-align:left}
+#panel header{display:flex;align-items:center;justify-content:space-between;padding:16px 14px 12px 20px}
+#panel header h2{margin:0;font-size:18px}
+#panel>.seg{margin:0 20px}
+#panel>.seg button{flex:1;padding-inline:6px;font-size:14px}
+#panel .body{flex:1;overflow-y:auto;padding:14px 20px 24px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#panel footer{padding:12px 20px;border-top:1px solid var(--line)}
+#panel h3{margin:24px 0 8px;font-size:14px;font-weight:600}
+#panel .row{gap:14px;border:0;padding:9px 0;flex-wrap:nowrap}
+#panel .row>div:first-child{flex:1 1 0}
+#panel .row>.seg{flex:none}
+#panel .row .seg button{padding:5px 9px;font-size:13px}
+#panel .tools input[type=text]{flex:1;min-width:0;padding:6px 10px;font-size:14px}
+#panel .tools li{border:0;padding:5px 0}
+.field{display:grid;gap:6px;margin:0 0 14px}
+.field button{justify-self:start}
+.clocks,.backs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+:is(.clocks,.backs) button{border:2px solid transparent;font-size:13px}
+:is(.clocks,.backs) button[aria-pressed=true]{border-color:var(--accent)}
+.clocks button{display:grid;grid-template-rows:64px auto;place-items:center;gap:6px;padding:8px 4px;overflow:hidden}
 .clocks .clock{--size:28px}
-#q{width:100%;padding:15px 22px;font-size:16px;border-radius:16px;border-color:transparent}
-#q:hover{border-color:var(--line)}
-.secret{max-width:560px;margin:28px auto 0;text-align:left;color:var(--dim)}
-.secret h2{margin:0 0 8px;color:var(--fg)}
-.secret p{margin:0 0 10px}
-.count{color:var(--dim);margin:14px 2px 0}
-.count strong{color:var(--accent);font-variant-numeric:tabular-nums}
-.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:32px -8px 0}
-.tiles a{width:104px;padding:12px 8px;border-radius:12px;text-align:center;font-size:13px}
-.tiles i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 8px;border-radius:14px;background:var(--field);color:var(--accent);font:600 18px/1 "Segoe UI",sans-serif;font-style:normal}
+.clocks .clock[data-style=flip]{--size:21px}
+.clocks .clock[data-style=words]{font-size:16px;padding:0 4px}
+.clocks .clock:is([data-style=flip],[data-style=cards]){--field:var(--bg)}
+.backs{margin-bottom:14px}
+.backs button{padding:6px 6px 8px}
+.backs i{display:block;height:58px;margin-bottom:6px;border-radius:6px;background:var(--back,none),var(--bg)}
+@media(min-width:740px){.start .editing main{max-width:min(640px,100vw - 392px);translate:0 0;margin-inline:max(0px,(100vw - 392px - 640px)/2) auto}.start.wide .editing main{max-width:min(980px,100vw - 392px);margin-inline:max(0px,(100vw - 392px - 980px)/2) auto}}
 
 /* Velkomst, arbeidsområder og bokmerker */
 .welcome main{max-width:640px;padding-top:9vh}

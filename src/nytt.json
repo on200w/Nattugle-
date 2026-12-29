@@ -1,4 +1,8 @@
 [
+  {"v": "0.16.0", "points": [
+    ["Gjør startsiden til din egen", "Trykk på Tilpass nederst til høyre på startsiden. Velg hva som vises og i hvilken rekkefølge, legg til egne snarveier, en hilsen og et notat, og velg bakgrunn.", "startside"],
+    ["28 klokker", "Blant annet bladtavle, neon, prikker, tiden med ord og klokker med romertall. Du kan også vise sekunder.", "klokker"]
+  ]},
   {"v": "0.15.1", "points": [
     ["Velg stil på klokka", "Trykk på klokka på startsiden. Du kan velge mellom seks stiler, og bestemme størrelse, farge og om datoen vises.", "klokke"]
   ]},

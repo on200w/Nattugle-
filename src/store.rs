@@ -32,16 +32,39 @@ pub struct Settings {
     pub newtab_home: bool,
     pub restore: bool,
     pub start_clock: bool,
-    /// "thin", "bold", "classic", "digital", "stack" eller "hands"
+    /// Et av navnene i src/clock.js. En ukjent stil vises som vanlig tekst.
     pub clock_style: String,
-    /// 0 = liten, 1 = vanlig, 2 = stor
+    /// 0 = liten, 1 = vanlig, 2 = stor, 3 = kjempestor
     pub clock_size: i32,
     pub clock_date: bool,
+    pub clock_seconds: bool,
     /// Klokka får uthevingsfargen.
     pub clock_accent: bool,
     pub start_count: bool,
     pub start_marks: bool,
     pub start_image: bool,
+    pub start_logo: bool,
+    pub start_search: bool,
+    /// Hilsenen: navnet i «God kveld, …», og en egen tekst i stedet for hele hilsenen.
+    pub start_hello: bool,
+    pub start_name: String,
+    pub start_greeting: String,
+    /// Brukerens egne snarveier. De er felles for arbeidsområdene, i motsetning til bokmerkene.
+    pub start_links: bool,
+    pub start_link_list: Vec<Link>,
+    pub start_note: bool,
+    pub start_text: String,
+    /// Delene på siden ovenfra og ned, også dem som er skjult.
+    pub start_order: Vec<String>,
+    /// "icons", "cards" eller "names"
+    pub start_tiles: String,
+    pub start_middle: bool,
+    pub start_left: bool,
+    pub start_wide: bool,
+    /// Ferdig bakgrunn, se pages.css. Et eget bilde går foran.
+    pub start_back: String,
+    /// Feltet bak innholdet når bakgrunnen er et bilde: 0 = ingen, 1 = gjennomsiktig, 2 = tett
+    pub start_plate: u8,
 
     // Søk
     pub search: usize,
@@ -121,10 +144,27 @@ impl Default for Settings {
             clock_style: "thin".into(),
             clock_size: 1,
             clock_date: false,
+            clock_seconds: false,
             clock_accent: false,
             start_count: true,
             start_marks: true,
             start_image: false,
+            start_logo: true,
+            start_search: true,
+            start_hello: false,
+            start_name: String::new(),
+            start_greeting: String::new(),
+            start_links: true,
+            start_link_list: Vec::new(),
+            start_note: false,
+            start_text: String::new(),
+            start_order: START_PARTS.map(String::from).to_vec(),
+            start_tiles: "icons".into(),
+            start_middle: false,
+            start_left: false,
+            start_wide: false,
+            start_back: String::new(),
+            start_plate: 2,
             search: 0,
             search_custom: String::new(),
             suggest: true,
@@ -217,6 +257,17 @@ impl Settings {
         }
         self.rooms.iter_mut().for_each(Room::tidy);
         self.density = self.density.min(2);
+        self.clock_size = self.clock_size.clamp(0, 3);
+        self.start_plate = self.start_plate.min(2);
+        let mut parts = BTreeSet::new();
+        self.start_order.retain(|p| START_PARTS.contains(&p.as_str()) && parts.insert(p.clone()));
+        self.start_order.extend(START_PARTS.iter().filter(|p| !parts.contains(**p)).map(|p| p.to_string()));
+        self.start_link_list.retain(|l| (l.url.starts_with("https://") || l.url.starts_with("http://")) && !host(&l.url).is_empty());
+        self.start_link_list.truncate(60);
+        self.start_link_list.iter_mut().for_each(|l| cut(&mut l.title, 60));
+        cut(&mut self.start_name, 40);
+        cut(&mut self.start_greeting, 120);
+        cut(&mut self.start_text, 5000);
         self.fingerprint = self.fingerprint.min(2);
         // Informasjonskapsler gjelder hele domenet, så listene gjør det også.
         self.keep = self.keep.iter().map(|h| crate::scam::root(h).to_string()).collect();
@@ -231,6 +282,22 @@ impl Settings {
 
     pub fn search_engine(&self) -> (&str, &str) {
         SEARCH.get(self.search).copied().unwrap_or(("egen søkemotor", &self.search_custom))
+    }
+}
+
+/// Delene startsiden er satt sammen av, i vanlig rekkefølge. Navnet er innstillingen uten `start_`.
+pub const START_PARTS: [&str; 8] = ["logo", "hello", "clock", "search", "count", "links", "marks", "note"];
+
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)]
+#[serde(default)]
+pub struct Link {
+    pub url: String,
+    pub title: String,
+}
+
+fn cut(s: &mut String, max: usize) {
+    if let Some((i, _)) = s.char_indices().nth(max) {
+        s.truncate(i);
     }
 }
 
@@ -402,6 +469,8 @@ impl Store {
         s.window = old.window;
         s.rooms = old.rooms;
         s.welcomed = old.welcomed;
+        s.start_link_list = old.start_link_list;
+        s.start_text = old.start_text;
         self.dirty = true;
     }
 
@@ -754,5 +823,18 @@ mod tests {
         assert!(s.remove_room(7) && !s.remove_room(0) && !s.settings.set("rooms", serde_json::json!([])));
         s.room = 0;
         assert!(s.bookmarks.len() == 1 && s.is_bookmarked("https://hjemme.no/") && s.complete("hjem").is_some());
+    }
+
+    #[test]
+    fn start_page_is_kept_tidy() {
+        let mut s = Store::open(r#"{"start_order":["search","x","search","clock"],"clock_size":9}"#, "", "");
+        assert_eq!(s.settings.start_order, ["search", "clock", "logo", "hello", "count", "links", "marks", "note"]);
+        assert_eq!(s.settings.clock_size, 3);
+        let links = serde_json::json!([{"url": "https://a.no/", "title": "å".repeat(99)}, {"url": "javascript:alert(1)"}, {"url": "file:///c:/"}, {"url": "https://"}]);
+        assert!(s.settings.set("start_link_list", links) && s.settings.set("start_text", "melk".into()));
+        assert!(s.settings.start_link_list.len() == 1 && s.settings.start_link_list[0].title.chars().count() == 60);
+        s.settings.start_wide = true;
+        s.reset();
+        assert!(!s.settings.start_wide && s.settings.start_text == "melk" && s.settings.start_link_list.len() == 1);
     }
 }

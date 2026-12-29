@@ -4,11 +4,6 @@ const set = (key, value) => { S[key] = value; send({ t: 'set', key, value }); dr
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 $('#presets').append(...presetButtons((base, accent) => { S.base = base; send({ t: 'set', key: 'base', value: base }); set('accent', accent); }));
-$('#clocks').append(...Object.entries({ thin: 'Tynn', bold: 'Fet', classic: 'Klassisk', digital: 'Digital', stack: 'Stablet', hands: 'Visere' }).map(([style, name]) => {
-  const clock = el('span', { className: 'clock', ariaHidden: 'true' });
-  showClock(clock, style, false);
-  return el('button', { className: 'plain', value: style, onclick: () => set('clock_style', style) }, clock, el('span', { textContent: name }));
-}));
 const ICONS = {
   utseende: '<circle cx="8" cy="8" r="5.8"/><path d="M8 2.2a5.8 5.8 0 0 1 0 11.6Z" fill="currentColor"/>', faner: '<rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6.5 3v10M2 6h4.5M2 9h4.5"/>',
   verktoylinje: '<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>', start: '<circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/>',
@@ -92,22 +87,6 @@ for (const key of ['allow', 'keep']) {
 $('#mine').value = S.my_filters;
 $('#savemine').onclick = () => { $('#minestate').textContent = 'Lagrer …'; set('my_filters', $('#mine').value); };
 
-// Bakgrunnsbilde: krympes her, så startsiden åpner raskt
-$('#pickimg').onclick = () => $('#img').click();
-$('#noimg').onclick = () => set('start_image', false);
-$('#img').onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
-  try {
-    const bmp = await createImageBitmap(f), k = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
-    const c = el('canvas', { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    send({ t: 'image', data: c.toDataURL('image/jpeg', 0.85) });
-    S.start_image = true; draw();
-  } catch { alertLine('Bildet kunne ikke åpnes. Prøv en JPG- eller PNG-fil.'); }
-};
-const alertLine = (t) => { const p = el('p', { className: 'error', textContent: t }); p.setAttribute('role', 'alert'); $('#pickimg').closest('.row').after(p); setTimeout(() => p.remove(), 6000); };
-
 // Hurtigtaster
 const NAMES = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Space: 'Space', Comma: ',', Period: '.', Tab: 'Tab', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown' };
 const MARK = { Left: '←', Right: '→', Up: '↑', Down: '↓', Space: 'Mellomrom' };
@@ -156,7 +135,6 @@ $('#reset').onclick = (e) => {
 
 function draw() {
   $$('[data-seg]').forEach((g) => $$('button', g).forEach((b) => b.setAttribute('aria-pressed', String(S[g.dataset.seg]) === b.value)));
-  $$('#clocks button').forEach((b) => { b.setAttribute('aria-pressed', b.value === S.clock_style); b.firstChild.classList.toggle('accent', S.clock_accent); });
   $$('[data-bool]').forEach((i) => (i.checked = S[i.dataset.bool]));
   $$('[data-num]').forEach((i) => (i.value = S[i.dataset.num]));
   $$('[data-range]').forEach((i) => (i.value = S[i.dataset.range]));
@@ -168,7 +146,6 @@ function draw() {
   $$('[data-unless]').forEach((e) => (e.hidden = S[e.dataset.unless]));
   $('#search').value = custom ? DATA.search.length : S.search;
   $('#customsearch').hidden = !custom;
-  $('#noimg').hidden = !S.start_image;
   tools(); keys();
   chips('allow', 'Ingen. Blokkeringen er på overalt.');
   chips('keep', 'Ingen ennå.');

@@ -1,7 +1,7 @@
 //! Nettleserens egne sider. De serveres direkte fra programmet og går aldri ut på nettet.
 use crate::{
     block, keys, scam,
-    store::{decode, encode, host, site, Page, Store, BUTTONS, SEARCH},
+    store::{decode, encode, host, Page, Store, BUTTONS, SEARCH},
 };
 
 pub const ORIGIN: &str = "nattugle://app/";
@@ -108,52 +108,34 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
     let (name, query) = path.split_once('?').unwrap_or((path, ""));
     Some(match name {
         "start" => {
-            let set = &st.settings;
-            let mut body = String::new();
-            body += concat!("<div class=logo>", include_str!("../assets/logo/nattugle-liten.svg"), "</div>");
-            if set.start_clock {
-                body += &format!(
-                    "<a class=\"clock size{}{}\" id=clock href=\"nattugle://app/settings#klokke\" title=\"Endre klokka\"></a>",
-                    set.clock_size.clamp(0, 2),
-                    if set.clock_accent { " accent" } else { "" }
-                );
-            }
-            body += &format!("<form id=f><input id=q autocomplete=off aria-label=Søk placeholder=\"Søk med {} eller skriv en adresse\"></form>", esc(set.search_engine().0));
             let secret = st.room == crate::store::SECRET;
+            // Bare det som gjelder startsiden. Resten av innstillingene har den ikke bruk for.
+            let own_part = |s: &crate::store::Settings| -> serde_json::Map<String, serde_json::Value> {
+                let all = serde_json::to_value(s).unwrap_or_default();
+                all.as_object().into_iter().flatten().filter(|(k, _)| k.starts_with("start_") || k.starts_with("clock_")).map(|(k, v)| (k.clone(), v.clone())).collect()
+            };
+            let mut settings = own_part(&st.settings);
             if secret {
-                body += "<div class=secret><h2>Du er i inkognito</h2><p>Når du lukker inkognito, slettes historikken, informasjonskapslene og innloggingene herfra. Utvidelser og lagrede passord er av.</p><p>Filer du laster ned og bokmerker du lager, blir værende. Nettstedene, jobben eller skolen og nettleverandøren kan fortsatt se hva du gjør.</p></div>";
+                settings.retain(|k, _| !["start_name", "start_greeting", "start_link_list", "start_text"].contains(&k.as_str()));
             }
-            if set.start_count && !secret {
-                body += &format!("<p class=count><strong>{}</strong> annonser og sporere blokkert til nå</p>", thousands(set.total_blocked));
-            }
-            if set.start_marks && !secret {
-                let tiles: String = st
-                    .marks()
-                    .filter(|p| p.folder.is_empty())
-                    .take(60)
-                    .map(|p| {
-                        let first = site(&p.url).chars().next().unwrap_or('?').to_uppercase().to_string();
-                        let name = if p.title.is_empty() { site(&p.url) } else { &p.title };
-                        format!("<a href=\"{}\" title=\"{}\"><i>{}</i><b>{}</b></a>", esc(&p.url), esc(name), esc(&first), esc(name))
-                    })
-                    .collect();
-                body += &if tiles.is_empty() { "<p class=dim style=margin-top:32px>Trykk på stjernen i adressefeltet for å lagre en side her.</p>".into() } else { format!("<nav class=tiles>{tiles}</nav>") };
-            }
+            let marks: Vec<_> = st.marks().filter(|p| p.folder.is_empty() && !secret).take(60).map(|p| serde_json::json!({"url": p.url, "title": p.title})).collect();
             page(
                 "Ny fane",
-                if set.start_image && !secret { "start image" } else { "start" },
+                "start",
                 theme,
-                &body,
+                concat!("<template id=logo>", include_str!("../assets/logo/nattugle-liten.svg"), "</template><div id=page></div>"),
                 &[
-                    &data(serde_json::json!({"style": set.clock_style, "date": set.clock_date})),
+                    &data(serde_json::json!({
+                        "settings": settings, "standard": own_part(&Default::default()), "marks": marks, "secret": secret,
+                        "blocked": thousands(st.settings.total_blocked), "search": st.settings.search_engine().0,
+                    })),
                     include_str!("clock.js"),
-                    "f.onsubmit=e=>{e.preventDefault();if(q.value.trim())send({t:'go',q:q.value})};\
-                     const c=document.getElementById('clock');if(c){const u=()=>{c.setAttribute('aria-label',`Klokka er ${showClock(c,DATA.style,DATA.date)}. Endre klokka`);setTimeout(u,60000-Date.now()%60000)};u()}",
+                    &own(include_str!("start.js")),
                 ]
                 .concat(),
             )
         }
-        "settings" => page("Innstillinger", "settings", theme, &own(include_str!("settings.html")), &[&settings_data(st), include_str!("presets.js"), include_str!("clock.js"), &own(include_str!("standard.js")), include_str!("settings.js")].concat()),
+        "settings" => page("Innstillinger", "settings", theme, &own(include_str!("settings.html")), &[&settings_data(st), include_str!("presets.js"), &own(include_str!("standard.js")), include_str!("settings.js")].concat()),
         "history" => {
             let rows: String = st.seen().rev().take(1000).map(row).collect();
             let body = if rows.is_empty() { "<p class=dim>Ingen historikk.</p>".into() } else { format!("<button id=c>Slett historikken</button><nav class=list>{rows}</nav>") };
@@ -285,6 +267,8 @@ mod tests {
         s.toggle_bookmark("https://x.no/\"><script>1</script>", "<img onerror=1>");
         s.settings.my_filters = "</script><script>1".into();
         s.bookmarks[0].folder = "<script>1".into();
+        s.settings.start_text = "</script><script>1".into();
+        s.settings.start_link_list = vec![crate::store::Link { url: "https://x.no/\"><script>1</script>".into(), title: "<img onerror=1>".into() }];
         s.settings.rooms[0].name = "</script><script>1".into();
         for u in [format!("{ORIGIN}welcome"), format!("{ORIGIN}rooms"), format!("{ORIGIN}bookmarks"), START.to_string(), SETTINGS.to_string(), warning_url("https://x.no/\"><script>1</script>"), HISTORY.to_string(), blocked_url("https://x.no/\"><script>1</script>"), error_url("ERR_<script>1", "https://x.no/\"><script>1</script>")] {
             let h = render(&u, &s, "").unwrap();

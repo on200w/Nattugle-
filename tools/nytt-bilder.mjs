@@ -87,9 +87,14 @@ await own('extensions', '#popular');
 await save('utvidelser', [0, 0, 900, 460]);
 await own('settings', '#presets');
 await save('fargesett', [0, 0, 900, 460]);
-await own('settings', '#klokke');
-await page('document.querySelector("#clocks button[value=stack]").click()'); await sleep(500);
-await save('klokke', [0, 0, 900, 420]);
+// Startsiden, med panelet der den tilpasses.
+for (const [k, v] of [['start_link_list', [{ url: 'https://tur.test/', title: 'Fjellturer' }, { url: 'https://mat.test/', title: 'Oppskrifter' }, { url: 'https://nytt.test/', title: 'Lokalavisen' }]], ['start_tiles', 'cards'], ['start_hello', true], ['start_back', 'aurora'], ['start_count', false], ['start_marks', false], ['clock_style', 'flip'], ['side_tabs', false]]) await set(k, v);
+await main((n) => n.open('nattugle://app/start')); await until(() => page('!!document.querySelector("#links")')); await sleep(500);
+await page('openPanel()'); await sleep(400);
+await save('startside', [0, 0, 900, 620]);
+await page('show("klokke");document.querySelector(".clocks button[value=neon]").click();document.querySelectorAll("#panel h3")[4].scrollIntoView()'); await sleep(400);
+await save('klokker', [0, 0, 900, 620]);
+await set('side_tabs', true);
 await visit('https://tur.test/');
 await page(`location.href = 'https://tur.test/fjelltur.mp4'`).catch(() => {});
 await main((n) => n.act('downloads')); await until(() => page('/deler/.test(document.body.textContent)')); await sleep(5000);

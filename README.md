@@ -37,7 +37,8 @@ På Mac brukes ⌘ der det står Ctrl, og ⌥ der det står Alt. Unntakene er �
 historikk og ⇧⌘F for fullskjerm.
 
 Tastene kan endres. I innstillingene (Ctrl+komma) kan du også velge farger, faner øverst eller på siden, knapper og
-rekkefølge i verktøylinjen, bokmerkelinje og innholdet på startsiden.
+rekkefølge i verktøylinjen og bokmerkelinje. Startsiden tilpasser du på siden selv, med knappen Tilpass: klokke, hilsen,
+snarveier, notat, bakgrunn og rekkefølge.
 
 ## Arbeidsområder
 

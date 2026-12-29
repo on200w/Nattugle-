@@ -571,6 +571,10 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'standard') tellStandard();
     if (m.t === 'choose-standard') standard.choose().catch(() => say(MAC ? 'Åpne Systeminnstillinger, og velg Skrivebord og Dock.' : 'Åpne Innstillinger i Windows, og velg Apper og Standardapper.'));
     if (m.t === 'record') recording = !!m.on;
+  }
+  // Startsiden tilpasses på siden selv, og får bare endre det som gjelder den.
+  if (on('start') && t.room !== SECRET) {
+    if (m.t === 'set' && /^(start|clock)_/.test(String(m.key))) set(String(m.key), m.value);
     if (m.t === 'image') {
       const b = /^data:image\/jpeg;base64,([\w+/=]+)$/.exec(m.data)?.[1];
       if (b) { fs.writeFileSync(store.file('background.jpg'), Buffer.from(b, 'base64')); set('start_image', true); }
