@@ -285,19 +285,19 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <div class="fil" id="last-ned-mac">
       <h3>Mac</h3>
       <p>macOS&nbsp;13 eller nyere. Øverste valg i Apple-menyen viser om du har «Apple M» eller «Intel».</p>
-      <p class="varsel"><b>Mac-utgavene er ustabile.</b> Utvidelser kan slutte å svare, oftest på Intel, og de er ikke prøvd på en vanlig Mac ennå.</p>
+      <p class="varsel"><b>Mac-utgavene er ustabile.</b> Utvidelser kan slutte å svare, oftest på Intel. M1-filen har virket på én vanlig Mac, også med SponsorBlock. Intel-filen er ikke prøvd slik ennå.</p>
       <div class="maskiner">
         <div>
           <h4>Mac med M1 eller nyere</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Last ned for M1</a>
           <p class="dus">Filen er på <span data-mb-arm64>114</span>&nbsp;MB.</p>
-          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for M1">Slik sjekker du</button></div><code data-sha-arm64>2f5072b5ac555c2dd3cda3b7c1c79cc77c71f1bb2418a2c5f2e07b0f9d63c7ec</code></div>
+          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for M1">Slik sjekker du</button></div><code data-sha-arm64>839b4fd403a7d91d8e0480715bb831ce39e2b88db96e47bf511ea99951cd9df0</code></div>
         </div>
         <div>
           <h4>Eldre Mac med Intel</h4>
           <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-x64.dmg">Last ned for Intel</a>
           <p class="dus">Filen er på <span data-mb-x64>120</span>&nbsp;MB.</p>
-          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for Intel">Slik sjekker du</button></div><code data-sha-x64>53cefc01673a6fea4a5846acce3a7ff3ea0c1ce1283a5526f6fc6d2cacb723df</code></div>
+          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="Slik sjekker du filen for Intel">Slik sjekker du</button></div><code data-sha-x64>d2652b22d912a2842a14fc6184dc826b3b38c51a3883b231a000c69e6a4ee610</code></div>
         </div>
       </div>
       <div class="hjelp"><button type="button" class="knapp to-valg" data-guide="guide-mac">Slik installerer du</button></div>
@@ -337,9 +337,9 @@ footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-betwee
     <li>Kopier linjen under, lim den inn og trykk Enter. Den gjelder Mac med M1 eller nyere og en fil i Nedlastinger.</li>
     <li>Slutter svaret med <b>OK</b>, er filen riktig. Står det <b>FAILED</b>, skal du ikke åpne den. Slett den og last ned på nytt.</li>
   </ol>
-  <div class="kode"><code id="linje-mac">echo "<span data-sha-arm64>2f5072b5ac555c2dd3cda3b7c1c79cc77c71f1bb2418a2c5f2e07b0f9d63c7ec</span>  $HOME/Downloads/Nattugle-Chromium-Mac-arm64.dmg" | shasum -a 256 -c</code><button id="kopier-mac" type="button">Kopier</button></div>
+  <div class="kode"><code id="linje-mac">echo "<span data-sha-arm64>839b4fd403a7d91d8e0480715bb831ce39e2b88db96e47bf511ea99951cd9df0</span>  $HOME/Downloads/Nattugle-Chromium-Mac-arm64.dmg" | shasum -a 256 -c</code><button id="kopier-mac" type="button">Kopier</button></div>
   <p>Har du en Mac med Intel, bruker du denne:</p>
-  <div class="kode"><code id="linje-intel">echo "<span data-sha-x64>53cefc01673a6fea4a5846acce3a7ff3ea0c1ce1283a5526f6fc6d2cacb723df</span>  $HOME/Downloads/Nattugle-Chromium-Mac-x64.dmg" | shasum -a 256 -c</code><button id="kopier-intel" type="button">Kopier</button></div>
+  <div class="kode"><code id="linje-intel">echo "<span data-sha-x64>d2652b22d912a2842a14fc6184dc826b3b38c51a3883b231a000c69e6a4ee610</span>  $HOME/Downloads/Nattugle-Chromium-Mac-x64.dmg" | shasum -a 256 -c</code><button id="kopier-intel" type="button">Kopier</button></div>
   </div></details>
   <ol class="steg">
     <li><h3>Åpne filen du lastet ned</h3><p>Filen ligger i Nedlastinger. Når du åpner den, kommer det opp et vindu. Dra Nattugle over på mappen Programmer der.</p></li>
