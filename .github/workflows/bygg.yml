@@ -41,11 +41,7 @@ jobs:
         if: always()
         with: { name: bilder, path: bilder }
   mac:
-    strategy:
-      fail-fast: false
-      matrix: # M-prosessor og Intel. Intel-maskinene er trege, så der lages bare diskfilen for Intel.
-        include: [{ os: macos-26, bygg: '' }, { os: macos-26-intel, bygg: '-- --x64 -c.mac.target=dmg' }]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -56,15 +52,14 @@ jobs:
       - run: node tests/bokser.mjs
       - run: node tests/passord-og-utvidelser.mjs
       - run: node tests/lukke.mjs && node tests/krasj.mjs
-      - run: npm run dist:mac ${{ matrix.bygg }}
+      - run: npm run dist:mac
       - run: node tests/mac-installert.mjs
         env: { SHOTS: bilder }
       - uses: actions/upload-artifact@v4
-        if: matrix.os == 'macos-26'
         with: { name: mac, path: dist/*.dmg, compression-level: 0 }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'bilder-${{ matrix.os }}', path: bilder }
+        with: { name: bilder-mac, path: bilder }
   nettmarked:
     runs-on: windows-latest
     timeout-minutes: 20

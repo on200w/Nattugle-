@@ -35,7 +35,7 @@
     },
     "win": { "target": "nsis", "icon": "assets/nattugle.ico", "executableName": "Nattugle", "extraFiles": [{ "from": "LICENSE.txt", "to": "LICENSE-Nattugle.txt" }, "THIRD-PARTY.md"] },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }, { "target": "zip", "arch": ["arm64", "x64"] }],
+      "target": [{ "target": "dmg", "arch": ["arm64"] }, { "target": "zip", "arch": ["arm64"] }],
       "artifactName": "Nattugle-Chromium-Mac-${arch}.${ext}", "icon": "assets/logo/nattugle-mac.png", "category": "public.app-category.productivity",
       "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false, "electronLanguages": ["nb", "en"],
       "extraResources": [{ "from": "LICENSE.txt", "to": "lisenser/LICENSE-Nattugle.txt" }, { "from": "THIRD-PARTY.md", "to": "lisenser/THIRD-PARTY.md" }],
