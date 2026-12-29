@@ -20,6 +20,8 @@ Motoren er Chromium, og følger med.
 Skjoldet viser hvor mye som er stoppet på siden. Klikk på det for å se hvem det var, eller for å slå av
 blokkeringen på et nettsted som ikke virker.
 
+Store filer hentes i flere deler samtidig når nettstedet tillater det. Nedlastinger kan settes på pause.
+
 | Tast | Gjør |
 | --- | --- |
 | Ctrl+T / Ctrl+W / Ctrl+Skift+T | Ny fane / lukk fane / åpne lukket fane |

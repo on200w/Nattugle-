@@ -55,6 +55,7 @@ jobs:
         env: { SHOTS: bilder }
       - run: node tests/app.mjs
       - run: node tests/bokser.mjs
+      - run: node tests/nedlasting.mjs
       - run: node tests/passord-og-utvidelser.mjs
       - run: node tests/utvidelser-samtidig.mjs
       - run: node tests/lukke.mjs && node tests/krasj.mjs
@@ -101,6 +102,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/klargjor
+      - run: node tests/nedlasting.mjs
       - run: node tests/vindu.mjs
       - run: node tests/lukke.mjs
       - run: node tests/krasj.mjs
