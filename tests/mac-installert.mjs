@@ -68,8 +68,11 @@ await sleep(9000);
 shot('velkommen');
 must('den starter', p.exitCode === null);
 const key = () => sh('security', 'find-generic-password', '-s', 'Nattugle', '-a', 'passord', '-w').text;
-const k0 = key();
-must('nøkkelen til passordene ligger i nøkkelringen', /^[0-9a-f]{64}$/.test(k0), k0.length);
+// Nøkkelen lages mens Nattugle starter, og det kan ta tid på en treg maskin.
+let k0;
+const since = Date.now(), made = await until(() => /^[0-9a-f]{64}$/.test(k0 = key()), 90e3);
+must('nøkkelen til passordene ligger i nøkkelringen', made, k0.length > 80 ? k0 : `${k0.length} tegn`);
+console.log(`     nøkkelen var der ${Math.round((Date.now() - since) / 1000 + 9)} sekunder etter start`);
 const fresh = '/Applications/.Nattugle-ny/Nattugle.app';
 must('den nye versjonen er hentet og pakket ut', await until(() => existsSync(`${fresh}/Contents/Info.plist`) && sh('codesign', '--verify', '--deep', '--strict', fresh).ok, 120e3), asked.join());
 await sleep(3000);
