@@ -1,4 +1,7 @@
 [
+  {"v": "0.17.2", "engine": true, "points": [
+    ["Sikkerhetsrettelser", "Motoren er oppdatert."]
+  ]},
   {"v": "0.17.1", "points": [
     ["Faner, meny og adressefelt er tilbake", "I 0.17.0 var hele den øverste linjen tom i den ferdig installerte utgaven. Det er rettet. Fanene og innstillingene dine er som før."]
   ]},
