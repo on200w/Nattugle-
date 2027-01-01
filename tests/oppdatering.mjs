@@ -1,8 +1,10 @@
 // Prøver hele oppdateringen på Windows: en installert Nattugle finner en nyere versjon, henter den og legger den inn når den lukkes.
 // Kjøres etter installert.mjs. Utgivelsen etterlignes av en liten tjener på maskinen.
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
+import { createServer as secure } from 'node:https';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -42,6 +44,31 @@ const link = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu'
 const target = (l = link) => { try { return ps(`(New-Object -ComObject WScript.Shell).CreateShortcut('${l}').TargetPath`); } catch { return ''; } };
 const inStart = () => { try { return ps(`(Get-StartApps | ? Name -eq '${build.productName}').AppID`); } catch { return ''; } };
 must('snarveien finnes før oppdateringen', existsSync(link));
+const entries = () => `${ps("Get-StartApps | ? { $_.Name -match 'nattugle|electron' -or $_.AppID -match 'nattugle|electron' } | % { $_.Name + ' = ' + $_.AppID }")} | ${readdirSync(path.dirname(link)).join(', ')} | ${target()}`;
+console.log('     før varselet:', entries());
+must('Start-menyen viser Nattugle før varselet', await until(() => inStart() === build.appId, 60e3));
+// Det første varselet om e-post får Windows til å skrive om snarveien. Programmet skal fortsatt finnes i Start-menyen etterpå.
+{
+  const tmp = mkdtempSync(path.join(tmpdir(), 'post-')), data = path.join(tmp, 'data'), key = path.join(tmp, 'k.pem'), cert = path.join(tmp, 'c.pem');
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '2', '-subj', '/CN=nattugle-test'], { stdio: 'ignore' });
+  const pin = createHash('sha256').update(execFileSync('openssl', ['pkey', '-pubout', '-outform', 'DER', '-in', key])).digest('base64');
+  let feeds = 0;
+  const mail = secure({ key: readFileSync(key), cert: readFileSync(cert) }, (q, a) => { if (!q.url.endsWith('/feed/atom')) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'Content-Type': 'application/atom+xml' }); a.end(`<feed><fullcount>${feeds++ ? 3 : 1}</fullcount></feed>`); }).listen(0, '127.0.0.1');
+  await new Promise((r) => mail.once('listening', r));
+  mkdirSync(data); writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ welcomed: true, news: false, mail: 'gmail' }));
+  const before = statSync(link).mtimeMs;
+  const n = spawn(exe, ['--no-proxy-server', `--host-resolver-rules=MAP mail.google.com:443 127.0.0.1:${mail.address().port}`, `--ignore-certificate-errors-spki-list=${pin}`], { env: { ...process.env, NATTUGLE_DATA: data }, stdio: 'ignore' });
+  let gone = false;
+  n.on('exit', () => { gone = true; });
+  must('e-posten sjekkes to ganger', await until(() => feeds > 1, 200e3));
+  await sleep(10e3);
+  ps(`(Get-Process -Id ${n.pid}).CloseMainWindow()`);
+  must('nettleseren lukkes etter varselet', await until(() => gone, 20e3));
+  mail.close();
+  console.log(`     etter varselet, snarveien ${statSync(link).mtimeMs === before ? 'er urørt' : 'ble skrevet om'}:`, entries());
+  must('Start-menyen viser fortsatt Nattugle', await until(() => inStart() === build.appId, 60e3));
+  must('med riktig mål, og bare én snarvei', target().toLowerCase() === exe.toLowerCase() && readdirSync(path.dirname(link)).filter((f) => /nattugle/i.test(f)).length === 1);
+}
 rmSync(link);
 // Brukes en snarvei mens filene byttes ut, peker Windows den til den gamle versjonen i en midlertidig mappe som så slettes.
 const desk = path.join(ps("[Environment]::GetFolderPath('Desktop')"), build.productName + '.lnk'), wrong = path.join(tmpdir(), 'nsaTest.tmp', 'old-install', build.productName + '.exe');
@@ -60,6 +87,7 @@ must('nettleseren lukkes', await until(() => done, 20e3));
 must(`${next} er lagt inn (${installed()})`, await until(() => installed().startsWith(next), 90e3));
 must('snarveien er lagt tilbake', await until(() => existsSync(link), 30e3));
 must(`den peker på programmet (${target()})`, target().toLowerCase() === exe.toLowerCase());
+console.log('     etter oppdateringen:', entries());
 must(`Start-menyen viser Nattugle (${inStart()})`, await until(() => inStart() === build.appId, 60e3));
 must(`den på skrivebordet er rettet (${target(desk)})`, target(desk).toLowerCase() === exe.toLowerCase());
 // En snarvei som er der, skal bli stående gjennom neste oppdatering.
