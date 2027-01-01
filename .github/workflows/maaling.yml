@@ -1,12 +1,14 @@
 name: Maaling
 on: { push: { branches: [maaling-microsoft] } }
 permissions: { contents: read }
+env: { NATTUGLE_LANG: nb }
 jobs:
   maal:
+    strategy: { fail-fast: false, matrix: { prove: [app, epost, sikkerhet, passord-og-utvidelser, microsoft] } }
     runs-on: windows-latest
     timeout-minutes: 15
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/klargjor
-      - run: node tests/microsoft.mjs
+      - run: mkdir -p bilder && node tests/${{ matrix.prove }}.mjs
