@@ -45,7 +45,8 @@
   const N = Navigator.prototype;
   wrap(N, 'hardwareConcurrency', () => (strict ? 4 : 8));
   wrap(N, 'deviceMemory', () => 8);
-  wrap(N, 'getBattery', () => Promise.reject(new DOMException('Not allowed', 'NotAllowedError')));
+  // Alle ser ut til å ha fullt batteri. Et nei ga feil inne i reCAPTCHA og på andre sider som ikke venter det.
+  if (window.BatteryManager) for (const [k, v] of [['charging', true], ['chargingTime', 0], ['dischargingTime', Infinity], ['level', 1]]) wrap(BatteryManager.prototype, k, () => v);
   if (window.NetworkInformation) { wrap(NetworkInformation.prototype, 'rtt', () => 50); wrap(NetworkInformation.prototype, 'downlink', () => 10); wrap(NetworkInformation.prototype, 'effectiveType', () => '4g'); }
   if (strict) {
     // Strengt: skjuler også skjermstørrelse, språkliste, nøyaktig tid og installerte skrifter

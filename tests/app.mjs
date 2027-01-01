@@ -180,6 +180,8 @@ await visit('andre.test', 'https://andre.test/');
 check('gjenkjenning: samme svar på samme nettsted', pic[0] === pic[1]);
 check('gjenkjenning: ulikt svar på to nettsteder', (await page('window.pic')) !== pic[0]);
 check('gjenkjenning: maskinvare skjult', (await page('navigator.hardwareConcurrency')) === 8);
+const battery = await page('navigator.getBattery().then((b) => [b.charging, b.chargingTime, b.dischargingTime === Infinity, b.level].join(), String)');
+check('gjenkjenning: alle har fullt batteri, uten at siden får en feil', battery === 'true,0,true,1', battery);
 await visit('butikk.test', 'https://butikk.test/');
 await sleep(600);
 check('kapselbanner: trykker bare på avslag', JSON.stringify(await page('[window.nei, window.ja, window.feil, location.pathname]')) === '[1,null,null,"/"]', await page('[window.nei, window.ja, window.feil, location.pathname]'));
