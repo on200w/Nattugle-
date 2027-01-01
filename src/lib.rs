@@ -1,5 +1,6 @@
 //! Kjernen i Nattugle: filtre, svindelvern, innstillinger, bokmerker og nettleserens egne sider.
 //! Alt er uavhengig av operativsystemet. app/core.js laster det som WebAssembly og snakker JSON med `call`.
+pub mod i18n;
 pub mod block;
 pub mod keys;
 pub mod pages;
@@ -30,6 +31,17 @@ impl Default for Core {
     fn default() -> Core {
         Core { store: Store::open("", "", ""), blocker: None, scam: ScamList::load(&[]), builder: None, seed: 0, proceed: BTreeSet::new(), http_ok: BTreeSet::new() }
     }
+}
+
+/// Verktøyet for å skjule elementer kjører inne i nettsiden, så tekstene settes inn her.
+fn picker(l: i18n::Lang) -> String {
+    let code = include_str!("picker.js");
+    let mut out = code.to_string();
+    for part in code.split("tr('").skip(1) {
+        let Some((text, _)) = part.split_once("')") else { continue };
+        out = out.replace(&format!("tr('{text}')"), &json!(l.t(text)).to_string());
+    }
+    out
 }
 
 fn is_web(u: &str) -> bool {
@@ -149,11 +161,16 @@ impl Core {
             "open" => {
                 keys::set_mac(on("mac"));
                 *st = Store::open(s("settings"), s("bookmarks"), s("history"));
+                st.system_english(!["nb", "nn", "no"].contains(&s("system").split(['-', '_']).next().unwrap_or("")) && !s("system").is_empty());
+                if s("settings").is_empty() && st.lang().0 {
+                    st.settings.rooms[0].name = "Private".into();
+                }
                 self.seed = n("seed") as u32;
                 serde_json::to_value(store::session(s("session"))).unwrap_or_default()
             }
             "save" => st.save().unwrap_or_default(),
             "settings" => st.shown_settings(),
+            "words" => st.lang().words(),
             "set" => {
                 let ok = st.settings.set(s("key"), m["value"].clone());
                 if ok {
@@ -324,10 +341,11 @@ impl Core {
                 let full = if on("complete") { st.complete(typed) } else { None };
                 let first = full.clone().unwrap_or_else(|| typed.into());
                 let mut rows = vec![];
+                let l = st.lang();
                 if st.settings.suggest {
                     rows.push(match store::to_url(&first) {
-                        Some(_) => json!({"icon": "page", "text": first, "side": "Gå til siden", "go": first}),
-                        None => json!({"icon": "search", "text": first, "side": format!("Søk med {}", st.settings.search_engine().0), "go": first}),
+                        Some(_) => json!({"icon": "page", "text": first, "side": l.t("Gå til siden"), "go": first}),
+                        None => json!({"icon": "search", "text": first, "side": l.t("Søk med {0}").replace("{0}", l.t(st.settings.search_engine().0)), "go": first}),
                     });
                     rows.extend(st.suggest(typed, 6).into_iter().map(|(p, mark)| json!({
                         "icon": if mark { "star" } else { "clock" }, "text": if p.title.is_empty() { &p.url } else { &p.title }, "side": store::site(&p.url), "go": p.url,
@@ -336,11 +354,11 @@ impl Core {
                 json!({"full": full, "rows": rows})
             }
             "action" => keys::action(s("combo"), &st.settings.keys, keys::mac()).into(),
-            "keys" => keys::ACTIONS.iter().map(|a| (a.0.to_string(), Value::from(keys::shown(keys::current(a.0, &st.settings.keys, keys::mac()), keys::mac())))).collect::<serde_json::Map<_, _>>().into(),
+            "keys" => keys::ACTIONS.iter().map(|a| (a.0.to_string(), Value::from(keys::shown_in(keys::current(a.0, &st.settings.keys, keys::mac()), keys::mac(), st.lang().0)))).collect::<serde_json::Map<_, _>>().into(),
             "defaults" => json!(keys::actions(keys::mac()).map(|a| (a.0, a.2)).collect::<Vec<_>>()),
-            "buttons" => json!(store::BUTTONS),
+            "buttons" => json!(store::BUTTONS.iter().map(|b| (b.0, st.lang().t(b.1))).collect::<Vec<_>>()),
             "is_scam" => self.is_scam(host(s("url"))).into(),
-            "shown" => keys::shown(s("combo"), keys::mac()).into(),
+            "shown" => keys::shown_in(s("combo"), keys::mac(), st.lang().0).into(),
             "file_risk" => json!(scam::file_risk(s("name"), keys::mac())),
             "proceed" => {
                 let url = store::decode(s("page").split_once('?').map_or("", |x| x.1));
@@ -366,7 +384,7 @@ impl Core {
                 b.page_script(url, host(url), x).into()
             }
             "css" => self.blocker.as_ref().map(|b| b.generic_css(s("url"), &strings("classes"), &strings("ids"))).unwrap_or_default().into(),
-            "picker" => include_str!("picker.js").into(),
+            "picker" => picker(st.lang()).into(),
             "news" => (self.store.settings.news && pages::has_news(s("from"))).into(),
             "page" => json!(pages::render(s("url"), &self.store, &self.theme(on("dark")).css())),
             "theme" => {

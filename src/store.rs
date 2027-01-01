@@ -128,6 +128,8 @@ pub struct Settings {
     pub lock_minutes: u32,
     /// Brukeren har sett velkomstsiden.
     pub welcomed: bool,
+    /// "auto" (følger PC-en), "nb" eller "en"
+    pub language: String,
     /// Fortell hva som er nytt etter en oppdatering.
     pub news: bool,
     /// Brukeren har fått vist e-postpanelet, på velkomstsiden eller etter oppdateringen som hadde det.
@@ -215,6 +217,7 @@ impl Default for Settings {
             lock_leave: true,
             lock_minutes: 15,
             welcomed: false,
+            language: "auto".into(),
             news: true,
             mail_told: false,
             window: None,
@@ -292,6 +295,9 @@ impl Settings {
         cut(&mut self.start_text, 5000);
         if !["on", "off"].contains(&self.saver.as_str()) {
             self.saver = "auto".into();
+        }
+        if !["auto", "nb", "en"].contains(&self.language.as_str()) {
+            self.language = "auto".into();
         }
         self.fingerprint = self.fingerprint.min(2);
         // Informasjonskapsler gjelder hele domenet, så listene gjør det også.
@@ -427,6 +433,8 @@ pub struct Session {
 
 pub struct Store {
     pub settings: Settings,
+    /// PC-en står på et annet språk enn norsk.
+    system_english: bool,
     pub bookmarks: Vec<Page>,
     pub history: Vec<Page>,
     /// Arbeidsområdet spørsmålet gjelder. Settes av `Core::op`.
@@ -488,7 +496,7 @@ impl Store {
         let mut settings = read_settings(settings);
         settings.tidy();
         let shut = settings.rooms.iter().filter(|r| !r.lock.is_empty()).map(|r| r.id).collect();
-        Store { settings, bookmarks: read_list(bookmarks), history: read_list(history), room: 0, base: 0, shut, dirty: false }
+        Store { system_english: false, settings, bookmarks: read_list(bookmarks), history: read_list(history), room: 0, base: 0, shut, dirty: false }
     }
 
     /// Arbeidsområdene slik resten av programmet og sidene får se dem: om de har lås og er låst, men aldri kontrollverdien.
@@ -497,6 +505,19 @@ impl Store {
     }
 
     /// Innstillingene til resten av programmet og til sidene.
+    pub fn system_english(&mut self, on: bool) {
+        self.system_english = on;
+    }
+
+    /// Språket Nattugle viser nå.
+    pub fn lang(&self) -> crate::i18n::Lang {
+        crate::i18n::Lang(match self.settings.language.as_str() {
+            "en" => true,
+            "nb" => false,
+            _ => self.system_english,
+        })
+    }
+
     pub fn shown_settings(&self) -> serde_json::Value {
         let mut all = serde_json::to_value(&self.settings).unwrap_or_default();
         all["rooms"] = self.rooms();

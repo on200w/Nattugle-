@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Utvidelser fra Chrome Nettmarked. Filene deles av alle arbeidsområdene, men hver økt har sin egen utgave
 // med egne data. Biblioteket som gir dem chrome.tabs og resten, lastes først når brukeren har en utvidelse.
 const fs = require('node:fs');
@@ -19,7 +20,7 @@ const onStore = (u) => (originOf(u) === STORE ? /^\/detail\/(?:[^/]+\/)?([a-p]{3
 
 const CAN = {
   tabs: 'se hvilke sider du har åpne', webNavigation: 'se hvilke sider du har åpne', history: 'lese og endre historikken', bookmarks: 'lese og endre bokmerker', downloads: 'styre nedlastinger', cookies: 'lese og endre informasjonskapsler',
-  clipboardRead: 'lese det du har kopiert', clipboardWrite: 'endre det du har kopiert', geolocation: 'se hvor du er', nativeMessaging: `snakke med programmer på ${PC}`, notifications: 'vise varsler', management: 'styre andre utvidelser',
+  clipboardRead: 'lese det du har kopiert', clipboardWrite: 'endre det du har kopiert', geolocation: 'se hvor du er', nativeMessaging: 'snakke med programmer på {0}', notifications: 'vise varsler', management: 'styre andre utvidelser',
   debugger: 'lese og endre alt på sidene, som et utviklerverktøy', proxy: 'styre nettforbindelsen', privacy: 'endre personverninnstillinger', desktopCapture: 'ta bilde av skjermen', tabCapture: 'ta opp sidene du ser på',
 };
 /** Det som krever at utvidelsen stopper trafikk selv. Nattugles egen blokkering går foran. */
@@ -28,8 +29,8 @@ function wants(m) {
   const all = [...(m.permissions || [])].filter((p) => typeof p === 'string');
   const hosts = [...(m.host_permissions || []), ...all.filter((p) => p === '<all_urls>' || p.includes('://')), ...(m.content_scripts || []).flatMap((c) => c.matches || [])];
   const names = [...new Set(hosts.map((h) => (/^(<all_urls>|(\*|https?|file):\/\/\*?\/)/.test(h) ? '*' : /^[^:]+:\/\/(?:\*\.)?([^/]+)/.exec(h)?.[1])).filter(Boolean))];
-  const list = names.includes('*') ? ['lese og endre alt på alle nettsteder, også det du skriver'] : names.length ? [`lese og endre alt på ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` og ${names.length - 4} til` : ''}`] : [];
-  return [...new Set([...list, ...all.map((p) => CAN[p]).filter(Boolean)])];
+  const list = names.includes('*') ? [tr('lese og endre alt på alle nettsteder, også det du skriver')] : names.length ? [tr('lese og endre alt på {0}{1}', names.slice(0, 4).join(', '), names.length > 4 ? tr(' og {0} til', names.length - 4) : '')] : [];
+  return [...new Set([...list, ...all.map((p) => CAN[p] && tr(CAN[p], tr(PC))).filter(Boolean)])];
 }
 
 /** Et navn i manifestet kan vise til en oversettelse. */
@@ -41,7 +42,7 @@ function text(value, m, read) {
   }
   return '';
 }
-const describe = (m, read) => ({ name: text(m.name, m, read).slice(0, 80) || 'Uten navn', about: text(m.description, m, read).slice(0, 300) });
+const describe = (m, read) => ({ name: text(m.name, m, read).slice(0, 80) || tr('Uten navn'), about: text(m.description, m, read).slice(0, 300) });
 
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 
@@ -110,7 +111,7 @@ function setup(ui) {
       },
       requestPermissions: (ext, p) => {
         const more = wants({ permissions: p.permissions, host_permissions: p.origins });
-        return !more.length || ui.ask(`Gi ${ext.name} flere tillatelser?`, `Utvidelsen vil også kunne:\n\n${more.map((x) => `• ${x}`).join('\n')}`, { yes: 'Tillat', no: 'Ikke tillat', sign: 'extensions' });
+        return !more.length || ui.ask(tr('Gi {0} flere tillatelser?', ext.name), tr('Utvidelsen vil også kunne:\n\n{0}', more.map((x) => `• ${x}`).join('\n')), { yes: tr('Tillat'), no: tr('Ikke tillat'), sign: 'extensions' });
       },
     });
     ses.registerPreloadScript({ id: 'nattugle-utvidelser', type: 'frame', filePath: path.join(__dirname, 'extension-preload.js') });
@@ -196,7 +197,7 @@ function setup(ui) {
   async function get(url, room, opts) {
     for (let left = 2; ; left--) {
       const stop = new AbortController();
-      const soon = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('Ikke noe svar')), 10e3); })]).finally(() => clearTimeout(t)); };
+      const soon = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(tr('Ikke noe svar'))), 10e3); })]).finally(() => clearTimeout(t)); };
       try {
         const r = await soon(ui.session(room).fetch(url, { credentials: 'omit', ...opts, signal: stop.signal })), parts = [];
         if (r.ok) for (const body = r.body.getReader(); ;) { const { done, value } = await soon(body.read()); if (done) break; parts.push(value); }
@@ -210,7 +211,7 @@ function setup(ui) {
   }
   async function fetchFrom(url, room) {
     const r = await get(url, room);
-    if (!r.ok) throw new Error(`Fikk svaret ${r.status}`);
+    if (!r.ok) throw new Error(tr('Fikk svaret {0}', r.status));
     return r.data;
   }
   const crxUrl = (id) => `https://clients2.google.com/service/update2/crx?response=redirect&acceptformat=crx3&prodversion=${process.versions.chrome}&x=${encodeURIComponent(`id=${id}&uc`)}`;
@@ -218,7 +219,7 @@ function setup(ui) {
   /** Pakker ut en hentet pakke og gjør den klar, uten å slå den på. */
   function unpack(id, packed) {
     const { key, zip } = crx.open(packed, id), files = crx.unzip(zip), m = crx.manifest(files);
-    if (!/^\d+(\.\d+){0,3}$/.test(m.version)) throw new Error('Ugyldig versjonsnummer');
+    if (!/^\d+(\.\d+){0,3}$/.test(m.version)) throw new Error(tr('Ugyldig versjonsnummer'));
     const read = (f) => crx.json(files.find(([n]) => n === f)[1]);
     const opt = m.options_ui?.page || m.options_page;
     return {
@@ -233,22 +234,22 @@ function setup(ui) {
     if (find(id)) return 'ok';
     busy.add(id);
     try {
-      if (!packed) ui.say('Henter utvidelsen …', 0);
+      if (!packed) ui.say(tr('Henter utvidelsen …'), 0);
       const { entry, write } = unpack(id, packed || await fetchFrom(crxUrl(id), room));
       ui.say('');
-      const text = [entry.allowed.length ? `Den vil kunne:\n\n${entry.allowed.map((x) => `• ${x}`).join('\n')}` : 'Den ber ikke om noen spesielle tillatelser.', ...(entry.blocks ? ['Nattugle blokkerer reklame selv. Det denne utvidelsen skal blokkere, virker derfor trolig ikke her.'] : []), 'Installer bare utvidelser du stoler på.'].join('\n\n');
-      if (!(await ui.ask(`Installere ${entry.name}?`, text, { yes: 'Installer', no: 'Avbryt', sign: 'extensions' }))) return 'nei';
+      const text = [entry.allowed.length ? tr('Den vil kunne:\n\n{0}', entry.allowed.map((x) => `• ${x}`).join('\n')) : tr('Den ber ikke om noen spesielle tillatelser.'), ...(entry.blocks ? [tr('Nattugle blokkerer reklame selv. Det denne utvidelsen skal blokkere, virker derfor trolig ikke her.')] : []), tr('Installer bare utvidelser du stoler på.')].join('\n\n');
+      if (!(await ui.ask(tr('Installere {0}?', entry.name), text, { yes: tr('Installer'), no: tr('Avbryt'), sign: 'extensions' }))) return 'nei';
       write();
       const x = { ...entry, on: true, pinned: true };
       list.push(x);
       await loadAll([x]);
-      if (x.error) { await remove(id); throw new Error('Kunne ikke lastes'); }
+      if (x.error) { await remove(id); throw new Error(tr('Kunne ikke lastes')); }
       save();
-      ui.say(`${x.name} er installert.`);
+      ui.say(tr('{0} er installert.', x.name));
       return 'ok';
     } catch (e) {
       console.error(e);
-      ui.say('Utvidelsen kunne ikke installeres.');
+      ui.say(tr('Utvidelsen kunne ikke installeres.'));
       return 'feil';
     } finally { busy.delete(id); ui.changed(); }
   }
@@ -290,7 +291,7 @@ function setup(ui) {
     const { entry, write } = unpack(x.id, packed);
     if (!newer(entry.version, x.version)) return false;
     const more = entry.allowed.filter((a) => !x.allowed.includes(a));
-    if (more.length && !(await ui.ask(`Oppdatere ${x.name}?`, `Den nye versjonen vil også kunne:\n\n${more.map((a) => `• ${a}`).join('\n')}\n\nSvarer du nei, beholdes den gamle versjonen.`, { yes: 'Oppdater', no: 'Behold den gamle', sign: 'extensions' }))) return false;
+    if (more.length && !(await ui.ask(tr('Oppdatere {0}?', x.name), tr('Den nye versjonen vil også kunne:\n\n{0}\n\nSvarer du nei, beholdes den gamle versjonen.', more.map((a) => `• ${a}`).join('\n')), { yes: tr('Oppdater'), no: tr('Behold den gamle'), sign: 'extensions' }))) return false;
     write();
     unload(x.id);
     Object.assign(x, entry);
@@ -320,7 +321,7 @@ function setup(ui) {
   }
   async function askRemove(id) {
     const x = find(id);
-    if (!x || !(await ui.ask(`Fjerne ${x.name}?`, 'Utvidelsen og alt den har lagret i Nattugle, blir slettet.', { yes: 'Fjern', no: 'Avbryt', sign: 'extensions', warn: true }))) return false;
+    if (!x || !(await ui.ask(tr('Fjerne {0}?', x.name), tr('Utvidelsen og alt den har lagret i Nattugle, blir slettet.'), { yes: tr('Fjern'), no: tr('Avbryt'), sign: 'extensions', warn: true }))) return false;
     await remove(id);
     return true;
   }

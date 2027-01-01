@@ -33,13 +33,13 @@ $$('[data-reset]').forEach((i) => (i.onclick = () => set(i.dataset.reset, '')));
 $$('[data-text]').forEach((i) => (i.onchange = () => set(i.dataset.text, i.value.trim())));
 
 DATA.search.forEach((n, i) => $('#search').append(el('option', { value: i, textContent: n })));
-$('#search').append(el('option', { value: DATA.search.length, textContent: 'Egen …' }));
+$('#search').append(el('option', { value: DATA.search.length, textContent: tr('Egen …') }));
 let custom = S.search === DATA.search.length;
 $('#search').onchange = (e) => { custom = +e.target.value === DATA.search.length; if (!custom || S.search_custom.startsWith('https://')) set('search', +e.target.value); else draw(); };
 $('[data-text=search_custom]').onchange = (e) => {
   set('search_custom', e.target.value.trim());
   const ok = S.search_custom.startsWith('https://');
-  e.target.setCustomValidity(ok ? '' : 'Adressen må starte med https://'); e.target.reportValidity();
+  e.target.setCustomValidity(ok ? '' : tr('Adressen må starte med https://')); e.target.reportValidity();
   if (ok) set('search', DATA.search.length);
 };
 
@@ -55,8 +55,8 @@ function tools() {
     const move = (d) => { const t = [...on]; t.splice(i, 1); t.splice(i + d, 0, id); set('toolbar', t); };
     const arrow = (d, text, label, ok) => { const b = el('button', { className: 'plain sq', textContent: text, disabled: !ok, onclick: () => move(d) }); b.setAttribute('aria-label', `${label}: ${name}`); b.dataset.f = id + d; return b; };
     const box = el('input', { type: 'checkbox', checked: i >= 0, disabled: fixed.includes(id), onchange: () => set('toolbar', i >= 0 ? on.filter((x) => x !== id) : [...on.slice(0, on.indexOf('menu') < 0 ? on.length : on.indexOf('menu')), id, ...on.slice(on.indexOf('menu') < 0 ? on.length : on.indexOf('menu'))]) });
-    box.setAttribute('aria-label', 'Vis ' + name); box.dataset.f = id;
-    li.append(el('span', { className: 'grip', textContent: i >= 0 ? '⠿' : '' }), el('span', { className: 'name', textContent: name }), arrow(-1, '↑', 'Flytt mot venstre', i > 0), arrow(1, '↓', 'Flytt mot høyre', i >= 0 && i < on.length - 1), box);
+    box.setAttribute('aria-label', tr('Vis ') + name); box.dataset.f = id;
+    li.append(el('span', { className: 'grip', textContent: i >= 0 ? '⠿' : '' }), el('span', { className: 'name', textContent: name }), arrow(-1, '↑', tr('Flytt mot venstre'), i > 0), arrow(1, '↓', tr('Flytt mot høyre'), i >= 0 && i < on.length - 1), box);
     li.ondragstart = (e) => { drag = id; e.dataTransfer.effectAllowed = 'move'; li.classList.add('drag'); };
     li.ondragend = () => { drag = null; tools(); };
     li.ondragover = (e) => { if (drag && i >= 0) e.preventDefault(); };
@@ -75,7 +75,7 @@ for (const [file, name, about] of DATA.lists) {
 function chips(key, none) {
   $('#' + key).replaceChildren(...(S[key].length ? S[key].map((h) => {
     const x = el('button', { textContent: '×', onclick: () => set(key, S[key].filter((y) => y !== h)) });
-    x.setAttribute('aria-label', 'Fjern ' + h);
+    x.setAttribute('aria-label', tr('Fjern ') + h);
     return el('span', { className: 'chip' }, h, x);
   }) : [el('span', { className: 'dim', textContent: none })]));
 }
@@ -88,14 +88,14 @@ for (const key of ['allow', 'keep']) {
   };
 }
 $('#mine').value = S.my_filters;
-$('#savemine').onclick = () => { $('#minestate').textContent = 'Lagrer …'; set('my_filters', $('#mine').value); };
+$('#savemine').onclick = () => { $('#minestate').textContent = tr('Lagrer …'); set('my_filters', $('#mine').value); };
 
 // Hurtigtaster
 const NAMES = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Space: 'Space', Comma: ',', Period: '.', Tab: 'Tab', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown' };
-const MARK = { Left: '←', Right: '→', Up: '↑', Down: '↓', Space: 'Mellomrom' };
+const MARK = { Left: '←', Right: '→', Up: '↑', Down: '↓', Space: tr('Mellomrom') };
 /** Det samme som i src/keys.rs. */
 const macShown = (k) => { const m = k.split('+'), key = m.pop(), tab = key === 'Tab', on = (n, s) => (m.includes(n) ? s : ''); return on('Ctrl', tab ? '⌃' : '') + on('Alt', '⌥') + on('Shift', '⇧') + on('Ctrl', tab ? '' : '⌘') + (MARK[key] || key); };
-const shown = (k) => DATA.mac ? macShown(k) : k.replace('Shift', 'Skift').replace('Left', 'Venstre').replace('Right', 'Høyre').replace('Space', 'Mellomrom');
+const shown = (k) => DATA.mac ? macShown(k) : k.replace('Shift', tr('Skift')).replace('Left', tr('Venstre')).replace('Right', tr('Høyre')).replace('Space', tr('Mellomrom'));
 const keyOf = (id) => S.keys[id] ?? DATA.actions.find((a) => a[0] === id)[2];
 let rec = null, recMsg = '';
 const stopRec = () => { if (rec) { rec = null; send({ t: 'record', on: false }); } };
@@ -103,8 +103,8 @@ function gotKey(combo) {
   const id = rec;
   if (!id) return;
   const taken = DATA.actions.find((a) => a[0] !== id && keyOf(a[0]) === combo);
-  if (taken) { recMsg = `${shown(combo)} brukes til «${taken[1]}»`; return keys(); }
-  if ((DATA.mac ? /^Ctrl\+([ACHMQVXZ]|Shift\+Z)$/ : /^(Ctrl\+[ACVXYZ]|Alt\+F4)$/).test(combo) || !/^((Ctrl|Alt)(\+Shift)?\+.+|(Shift\+)?F\d+)$/.test(combo)) { recMsg = `Bruk ${DATA.mac ? '⌘ eller ⌥' : 'Ctrl eller Alt'} sammen med en tast, eller en F-tast`; return keys(); }
+  if (taken) { recMsg = tr('{0} brukes til «{1}»', shown(combo), taken[1]); return keys(); }
+  if ((DATA.mac ? /^Ctrl\+([ACHMQVXZ]|Shift\+Z)$/ : /^(Ctrl\+[ACVXYZ]|Alt\+F4)$/).test(combo) || !/^((Ctrl|Alt)(\+Shift)?\+.+|(Shift\+)?F\d+)$/.test(combo)) { recMsg = tr('Bruk {0} sammen med en tast, eller en F-tast', DATA.mac ? tr('⌘ eller ⌥') : tr('Ctrl eller Alt')); return keys(); }
   stopRec(); recMsg = '';
   set('keys', { ...S.keys, [id]: combo });
 }
@@ -119,11 +119,11 @@ addEventListener('keydown', (e) => {
 function keys() {
   const focus = document.activeElement?.dataset?.f;
   $('#keys').replaceChildren(...DATA.actions.map(([id, name, def]) => {
-    const k = keyOf(id), b = el('button', { className: 'key' + (rec === id ? ' rec' : ''), textContent: rec === id ? 'Trykk tastene …' : k ? shown(k) : 'Ingen' });
-    b.dataset.f = 'k' + id; b.setAttribute('aria-label', `${name}: ${k ? shown(k) : 'ingen tast'}`);
+    const k = keyOf(id), b = el('button', { className: 'key' + (rec === id ? ' rec' : ''), textContent: rec === id ? tr('Trykk tastene …') : k ? shown(k) : tr('Ingen') });
+    b.dataset.f = 'k' + id; b.setAttribute('aria-label', `${name}: ${k ? shown(k) : tr('ingen tast')}`);
     b.onclick = () => { if (rec === id) stopRec(); else { rec = id; send({ t: 'record', on: true }); } recMsg = ''; keys(); };
     b.onblur = () => { if (rec === id && b.isConnected) { stopRec(); setTimeout(keys); } };
-    const back = el('button', { className: 'plain', textContent: 'Standard', onclick: () => { const c = { ...S.keys }; delete c[id]; set('keys', c); } });
+    const back = el('button', { className: 'plain', textContent: tr('Standard'), onclick: () => { const c = { ...S.keys }; delete c[id]; set('keys', c); } });
     back.style.visibility = id in S.keys && S.keys[id] !== def ? '' : 'hidden';
     return el('div', { className: 'row' }, el('div', {}, el('b', { textContent: name }), el('small', { textContent: rec === id ? recMsg : '', className: 'error' })), el('div', { className: 'pick' }, back, b));
   }));
@@ -132,7 +132,7 @@ function keys() {
 
 let sure = 0;
 $('#reset').onclick = (e) => {
-  if (!sure) { e.target.textContent = 'Klikk igjen for å nullstille'; sure = setTimeout(() => { sure = 0; e.target.textContent = 'Nullstill …'; }, 4000); return; }
+  if (!sure) { e.target.textContent = tr('Klikk igjen for å nullstille'); sure = setTimeout(() => { sure = 0; e.target.textContent = tr('Nullstill …'); }, 4000); return; }
   send({ t: 'reset' });
 };
 
@@ -150,8 +150,8 @@ function draw() {
   $('#search').value = custom ? DATA.search.length : S.search;
   $('#customsearch').hidden = !custom;
   tools(); keys();
-  chips('allow', 'Ingen. Blokkeringen er på overalt.');
-  chips('keep', 'Ingen ennå.');
+  chips('allow', tr('Ingen. Blokkeringen er på overalt.'));
+  chips('keep', tr('Ingen ennå.'));
 }
 send({ t: 'standard' });
 nattugle.on((m) => {
@@ -159,7 +159,7 @@ nattugle.on((m) => {
   if (m.t === 'theme') { document.documentElement.style.cssText = m.css; draw(); }
   if (m.t === 'state') { S = m.settings; draw(); }
   if (m.t === 'key') gotKey(m.key);
-  if (m.t === 'filters') $('#minestate').textContent = m.ok ? 'Lagret og i bruk.' : 'Reglene kunne ikke tas i bruk.';
+  if (m.t === 'filters') $('#minestate').textContent = m.ok ? tr('Lagret og i bruk.') : tr('Reglene kunne ikke tas i bruk.');
 });
 const spy = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) $$('#nav a').forEach((a) => a.setAttribute('aria-current', a.hash === '#' + e.target.id)); }), { rootMargin: '-10% 0px -80%' });
 $$('section').forEach((s) => spy.observe(s));

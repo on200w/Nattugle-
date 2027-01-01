@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Merker om Nattugle krasjet sist, skriver hvor i feil.log, og starter uten skjermkortet når det kan være årsaken.
 // Ingenting sendes noe sted. Dumpen kan inneholde passord og sider, så bare feilkoden og navnet på delen som sviktet, blir igjen.
 const fs = require('node:fs');
@@ -53,7 +54,7 @@ module.exports = (dir, log) => {
     let info = null;
     try { info = readDump(fs.readFileSync(d.file)); } catch {}
     const whole = !!was.running && d.time > was.at && Math.abs(d.time - (was.childDied || 0)) > 5000;
-    if (info) log(`Krasj i ${whole ? 'hele Nattugle' : 'en del av Nattugle'} ${was.version || ''}: ${info.code} i ${info.module} ${info.offset}, ${new Date(d.time).toISOString()}`);
+    if (info) log(tr('Krasj i {0} {1}: {2} i {3} {4}, {5}', whole ? tr('hele Nattugle') : tr('en del av Nattugle'), was.version || '', info.code, info.module, info.offset, new Date(d.time).toISOString()));
     if (whole) { crashed = true; found = { ...info, after: d.time - was.at }; }
     try { fs.unlinkSync(d.file); } catch {}
   }
@@ -74,12 +75,12 @@ module.exports = (dir, log) => {
     log(`${what} stoppet: ${d.reason}, kode ${d.exitCode}`);
   };
   app.on('child-process-gone', (_, d) => died(d.type, d));
-  app.on('render-process-gone', (_, wc, d) => died('Side', d));
+  app.on('render-process-gone', (_, wc, d) => died(tr('Side'), d));
 
   return {
     crashed, soon, weak, get gpuOff() { return now.gpuOff; },
     /** Kort nok til å stå i en melding, og uten noe om brukeren. */
-    text: found?.code ? `${found.code} i ${found.module} ${found.offset}` : crashed || weak ? 'skjermkortdelen stoppet flere ganger' : '',
+    text: found?.code ? `${found.code} i ${found.module} ${found.offset}` : crashed || weak ? tr('skjermkortdelen stoppet flere ganger') : '',
     /** Versjonen brukeren sist fikk vite om. Den samme som nå, når det ikke er noe nytt å fortelle. */
     get told() { return now.told; },
     tell: () => { now.told = app.getVersion(); save(); },

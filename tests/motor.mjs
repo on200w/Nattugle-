@@ -13,4 +13,7 @@ assert.equal(JSON.parse(note(readFileSync(new URL('../src/nytt.json', import.met
 const order = (v) => v.split('.').reduce((n, x) => n * 1000 + Number(x), 0);
 assert(news.every((n, i) => !i || order(n.v) < order(news[i - 1].v)), 'nyeste øverst');
 assert.equal(news[1].v, JSON.parse(readFileSync(new URL('../app/package.json', import.meta.url))).version, 'versjonen mangler tekst i src/nytt.json');
+const en = JSON.parse(readFileSync(new URL('../src/en.json', import.meta.url), 'utf8'));
+const mangler = news.flatMap((n) => (n.engine ? [] : n.points.flatMap((p) => p.slice(0, 2)))).filter((t) => t && !(t in en));
+assert.deepEqual(mangler, [], 'nyheter uten engelsk tekst i src/en.json');
 console.log('valget ok');

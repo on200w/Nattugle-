@@ -746,7 +746,7 @@ await stop();
   const news = async () => (await state()).tabs.filter((t) => t.url.startsWith('nattugle://app/nytt'));
   const again = async () => { const gone = new Promise((r) => app.process().once('exit', r)); await main((x) => { setTimeout(() => x.state().win.close(), 50); }); await Promise.race([gone, sleep(6000)]); app = await start(path.join(dir, 'ny')); await until(async () => (await state()).tabs.length > 0); await sleep(700); };
   before(); app = await start(path.join(dir, 'ny'));
-  const versions = () => page('[...document.querySelectorAll("section:not([hidden]) h2")].map((x) => x.textContent.replace("Versjon ", "")).join()');
+  const versions = () => page('[...document.querySelectorAll("section:not([hidden], .mailnews) h2")].map((x) => x.textContent.replace("Versjon ", "")).join()');
   const all = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../src/nytt.json'))).map((n) => n.v), since = (v) => all.slice(0, all.indexOf(v)).join();
   check('nytt vises etter en oppdatering, med alle versjonene siden sist', await until(async () => (await url()) === 'nattugle://app/nytt?fra=0.10.0' && (await versions()) === since('0.10.0')), [await url(), await versions()]);
   const html = (from) => main((x, u) => x.op('page', { url: u, dark: false }), 'nattugle://app/nytt?fra=' + from), listed = async (from) => [...(await html(from)).matchAll(/<h2>Versjon ([\d.]+)/g)].map((m) => m[1]).join();

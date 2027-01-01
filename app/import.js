@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Henter bokmerker fra andre nettlesere på maskinen. Alt skjer lokalt, og filene deres blir bare lest.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -48,7 +49,7 @@ function fromChromium(file) {
     if (n.type === 'url') out.push({ url: n.url, title: n.name || '', folder });
     for (const c of n.children || []) walk(c, c.type === 'folder' ? [folder, clean(c.name)].filter(Boolean).join('/') : folder);
   };
-  for (const [key, node] of Object.entries(roots)) if (node?.children) walk(node, key === 'bookmark_bar' ? '' : 'Andre bokmerker');
+  for (const [key, node] of Object.entries(roots)) if (node?.children) walk(node, key === 'bookmark_bar' ? '' : tr('Andre bokmerker'));
   return out;
 }
 
@@ -69,7 +70,7 @@ function fromFirefox(file) {
       for (let r = byId.get(id), n = 0; r && n < 50; r = byId.get(r.parent), n++) {
         if (r.guid === 'tags________') return null; // etiketter er ikke bokmerker
         if (r.guid === 'toolbar_____') return names.join('/');
-        if (/_{4,}$/.test(r.guid)) return ['Andre bokmerker', ...names].join('/');
+        if (/_{4,}$/.test(r.guid)) return [tr('Andre bokmerker'), ...names].join('/');
         names.unshift(clean(r.title));
       }
       return names.join('/');
@@ -80,12 +81,12 @@ function fromFirefox(file) {
   }
 }
 
-const clean = (name) => (name || 'Uten navn').replaceAll('/', '-').trim();
+const clean = (name) => (name || tr('Uten navn')).replaceAll('/', '-').trim();
 
 /** Bokmerkene fra en av kildene `sources` fant. */
 function read(id) {
   const s = sources()[id];
-  if (!s) throw new Error('Fant ikke nettleseren.');
+  if (!s) throw new Error(tr('Fant ikke nettleseren.'));
   return s.kind === 'firefox' ? fromFirefox(s.file) : fromChromium(s.file);
 }
 

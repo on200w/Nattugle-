@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Spørsmål og beskjeder som må besvares. De tegnes av box.js i Nattugles egen stil, og vises én om gangen.
 
 /** Så lenge etter at boksen kom frem, regnes ikke et ja. Da kan ingen lure brukeren til å klikke der den dukker opp. */
@@ -21,7 +22,7 @@ module.exports = (ui) => {
     // Prøvene kan svare selv der boksen ikke er det som prøves.
     const given = process.env.NATTUGLE_TEST && globalThis.nattugle?.answer?.(o);
     if (typeof given === 'boolean') return Promise.resolve({ yes: given, mute: false });
-    return new Promise((done) => { list[first ? 'unshift' : 'push']({ yes: 'Ja', no: 'Nei', ...o, n: nextId++, done }); changed(); });
+    return new Promise((done) => { list[first ? 'unshift' : 'push']({ yes: tr('Ja'), no: tr('Nei'), ...o, n: nextId++, done }); changed(); });
   }
 
   return {

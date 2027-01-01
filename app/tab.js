@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Én fane: siden i den og det som skal vises om den.
 const path = require('node:path');
 const { WebContentsView } = require('electron');
@@ -40,9 +41,9 @@ class Tab {
   get wc() { return this.view && !this.view.webContents.isDestroyed() ? this.view.webContents : null; }
 
   get label() {
-    if (this.crashed) return `${this.title || this.url} (krasjet)`;
+    if (this.crashed) return tr('{0} (krasjet)', this.title || this.url);
     if (this.title) return this.title;
-    return internal(this.url) ? (NAMES[this.url.slice(ORIGIN.length).split(/[?#]/)[0]] || 'Ny fane') : this.op('site', { url: this.url }).site || this.url;
+    return internal(this.url) ? tr(NAMES[this.url.slice(ORIGIN.length).split(/[?#]/)[0]] || 'Ny fane') : this.op('site', { url: this.url }).site || this.url;
   }
 
   /** En favoritt blir stående med samme adresse og ikon, også når siden i den er lukket. */
@@ -114,7 +115,7 @@ class Tab {
   async dialog({ frame, dialogType: kind, messageText: text }, done) {
     if (this.quiet || kind === 'prompt') return done(false, '');
     const origin = frame?.origin || originOf(this.url), host = /^https?:/.test(origin) ? new URL(origin).host : '';
-    const r = await this.ui.speak(this, { kind: 'page', title: host ? `${host} sier` : 'Siden sier', text: String(text).slice(0, 4000), yes: 'OK', no: kind === 'alert' ? '' : 'Avbryt', ready: true, mute: this.spoken++ > 0 });
+    const r = await this.ui.speak(this, { kind: 'page', title: host ? tr('{0} sier', host) : tr('Siden sier'), text: String(text).slice(0, 4000), yes: 'OK', no: kind === 'alert' ? '' : tr('Avbryt'), ready: true, mute: this.spoken++ > 0 });
     this.quiet = r.mute;
     done(r.yes, '');
   }

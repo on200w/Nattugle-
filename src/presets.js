@@ -1,9 +1,9 @@
 const PRESETS = [
-  ['Standard', '', ''], ['Midnatt', '#12172b', '#8ea2ff'], ['Skog', '#16241d', '#7fd1a0'], ['Hav', '#0e2a36', '#5cc8e8'],
-  ['Plomme', '#2a1830', '#e59be8'], ['Glo', '#2b1a16', '#ff9d6c'], ['Kull', '#101010', '#d8d8d8'],
-  ['Nordlys', '#0d2030', '#5cf0b0'], ['Neon', '#170f30', '#ff66cc'], ['Rav', '#261c0b', '#ffc33d'], ['Vin', '#300e1c', '#ff8ba3'], ['Terminal', '#06140b', '#4dff7c'],
-  ['Papir', '#e6e0d4', '#8a4b20'], ['Himmel', '#cfe2f3', '#1d5fa8'], ['Rose', '#f3d3da', '#a82850'], ['Mynte', '#cfeadd', '#16704a'],
-  ['Vanilje', '#f5e8bd', '#855400'], ['Lavendel', '#dcd4f4', '#5b3cab'], ['Salvie', '#d3dcc8', '#46602c'], ['Snø', '#edf1f6', '#2559d0'],
+  [tr('Standard'), '', ''], [tr('Midnatt'), '#12172b', '#8ea2ff'], [tr('Skog'), '#16241d', '#7fd1a0'], [tr('Hav'), '#0e2a36', '#5cc8e8'],
+  [tr('Plomme'), '#2a1830', '#e59be8'], [tr('Glo'), '#2b1a16', '#ff9d6c'], [tr('Kull'), '#101010', '#d8d8d8'],
+  [tr('Nordlys'), '#0d2030', '#5cf0b0'], [tr('Neon'), '#170f30', '#ff66cc'], [tr('Rav'), '#261c0b', '#ffc33d'], [tr('Vin'), '#300e1c', '#ff8ba3'], [tr('Terminal'), '#06140b', '#4dff7c'],
+  [tr('Papir'), '#e6e0d4', '#8a4b20'], [tr('Himmel'), '#cfe2f3', '#1d5fa8'], [tr('Rose'), '#f3d3da', '#a82850'], [tr('Mynte'), '#cfeadd', '#16704a'],
+  [tr('Vanilje'), '#f5e8bd', '#855400'], [tr('Lavendel'), '#dcd4f4', '#5b3cab'], [tr('Salvie'), '#d3dcc8', '#46602c'], [tr('Snø'), '#edf1f6', '#2559d0'],
 ];
 /** Knappene for ferdige farger. `pick(base, accent)` kalles når en velges. */
 const presetButtons = (pick) => PRESETS.map(([name, base, accent]) => {

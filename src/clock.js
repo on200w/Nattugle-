@@ -1,14 +1,19 @@
 // Klokka på startsiden, og de små prøvene av den når brukeren velger stil. Utseendet er i pages.css.
 const CLOCKS = {
-  Skrift: { thin: 'Tynn', bold: 'Fet', classic: 'Klassisk', italic: 'Kursiv', narrow: 'Smal', wide: 'Luftig', poster: 'Plakat', hand: 'Håndskrift', type: 'Skrivemaskin', digital: 'Digital' },
-  Effekter: { outline: 'Kontur', shade: 'Toning', neon: 'Neon', retro: 'Retro' },
-  Former: { stack: 'Stablet', cards: 'Kort', flip: 'Bladtavle', segment: 'Vekkerklokke', dots: 'Prikker', binary: 'Binær', words: 'Med ord', ring: 'Ring', day: 'Dagslinje' },
-  Visere: { hands: 'Vanlig', simple: 'Enkel', numbers: 'Tall', roman: 'Romertall', station: 'Stasjon' },
+  Skrift: { thin: tr('Tynn'), bold: tr('Fet'), classic: tr('Klassisk'), italic: tr('Kursiv'), narrow: tr('Smal'), wide: tr('Luftig'), poster: tr('Plakat'), hand: tr('Håndskrift'), type: tr('Skrivemaskin'), digital: tr('Digital') },
+  Effekter: { outline: tr('Kontur'), shade: tr('Toning'), neon: tr('Neon'), retro: tr('Retro') },
+  Former: { stack: tr('Stablet'), cards: tr('Kort'), flip: tr('Bladtavle'), segment: tr('Vekkerklokke'), dots: tr('Prikker'), binary: tr('Binær'), words: tr('Med ord'), ring: tr('Ring'), day: tr('Dagslinje') },
+  Visere: { hands: tr('Vanlig'), simple: tr('Enkel'), numbers: tr('Tall'), roman: tr('Romertall'), station: tr('Stasjon') },
 };
 /** Tiden slik man sier den, til nærmeste fem minutter. */
 const spoken = (h, m) => {
-  const n = Math.round(m / 5) % 12, next = n > 3 || m > 57, hour = 'tolv ett to tre fire fem seks sju åtte ni ti elleve'.split(' ')[(h + next) % 12];
-  return ['', 'fem over ', 'ti over ', 'kvart over ', 'ti på halv ', 'fem på halv ', 'halv ', 'fem over halv ', 'ti over halv ', 'kvart på ', 'ti på ', 'fem på '][n] + hour;
+  const n = Math.round(m / 5) % 12, en = document.documentElement.lang === 'en';
+  // På norsk hører «ti på halv» til neste time, på engelsk først «twenty-five to».
+  const hour = (en ? 'twelve one two three four five six seven eight nine ten eleven' : 'tolv ett to tre fire fem seks sju åtte ni ti elleve').split(' ')[(h + (n > (en ? 6 : 3) || m > 57 ? 1 : 0)) % 12];
+  const parts = en
+    ? ['', 'five past ', 'ten past ', 'quarter past ', 'twenty past ', 'twenty-five past ', 'half past ', 'twenty-five to ', 'twenty to ', 'quarter to ', 'ten to ', 'five to ']
+    : ['', 'fem over ', 'ti over ', 'kvart over ', 'ti på halv ', 'fem på halv ', 'halv ', 'fem over halv ', 'ti over halv ', 'kvart på ', 'ti på ', 'fem på '];
+  return parts[n] + hour;
 };
 const showClock = (() => {
   const NS = 'http://www.w3.org/2000/svg';
@@ -85,7 +90,7 @@ const showClock = (() => {
     if (shapes[style]) shapes[style](t, parts, time); else t.textContent = time;
     let d = e.querySelector('.date');
     if (!date) d?.remove();
-    else { if (!d) e.append(d = span('', 'date')); d.textContent = now.toLocaleDateString('nb', { weekday: 'long', day: 'numeric', month: 'long' }); }
+    else { if (!d) e.append(d = span('', 'date')); d.textContent = now.toLocaleDateString(document.documentElement.lang, { weekday: 'long', day: 'numeric', month: 'long' }); }
     return parts.slice(0, 2).join(':');
   };
 })();

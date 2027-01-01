@@ -1,4 +1,6 @@
 'use strict';
+const lang = require('./lang');
+const { tr } = lang;
 // Vinduet, fanene og handlingene. Vernet ligger i net.js, og alt som ikke er avhengig av Electron i src/ (Rust).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,7 +10,6 @@ const store = require('./store');
 const { Tab, internal, isWeb, originOf, pageUrl, plainUrl } = require('./tab');
 const importer = require('./import');
 const standard = require('./standard');
-const { tr } = require('./lang');
 const extensions = require('./extensions');
 const { MAC, bundle, menuBar } = require('./mac');
 const saver = require('./saver');
@@ -70,7 +71,7 @@ let menu = null; // menyen som er åpen: { run, back }, der `run` er handlingene
 const tabsIn = (room = store.room) => tabs.filter((t) => t.room === room);
 let base = 0; // området brukeren var i før inkognito
 /** Arbeidsområdene, med inkognito til slutt når det er åpent. */
-const allRooms = () => [...store.settings.rooms, ...(tabs.some((t) => t.room === SECRET) ? [{ id: SECRET, name: 'Inkognito', color: '#b79bff' }] : [])];
+const allRooms = () => [...store.settings.rooms, ...(tabs.some((t) => t.room === SECRET) ? [{ id: SECRET, name: tr('Inkognito'), color: '#b79bff' }] : [])];
 /** Er arbeidsområdet låst med PIN eller passord? Da skal ingenting fra det vises. */
 const shut = (room = store.room) => !!store.settings.rooms.find((r) => r.id === room)?.shut;
 const roomNow = () => allRooms().find((r) => r.id === store.room);
@@ -179,7 +180,7 @@ function showMenu(items, at, soft = false) {
   const plain = (list) => list.map((x) => {
     if (x.type === 'separator') return { line: true };
     const [label, key] = x.label.split('\t');
-    return { label: label.replace(/&&/g, '&'), key: key?.replace('Shift', 'Skift'), sign: x.sign, image: x.image, color: x.color, locked: x.locked, kind: x.type, checked: !!x.checked, off: x.enabled === false, ...(x.submenu ? { items: plain(x.submenu) } : { n: run.push(x.click) - 1 }) };
+    return { label: label.replace(/&&/g, '&'), key: key?.replace('Shift', tr('Skift')), sign: x.sign, image: x.image, color: x.color, locked: x.locked, kind: x.type, checked: !!x.checked, off: x.enabled === false, ...(x.submenu ? { items: plain(x.submenu) } : { n: run.push(x.click) - 1 }) };
   });
   const list = plain(items);
   menu = { run, soft, back: wc?.isFocused() ? wc : null };
@@ -223,12 +224,21 @@ function settingsChanged() { net.settingsChanged(); applyTheme(); menuLine(); }
 function set(key, value) {
   const before = store.settings.mail;
   if (!op('set', { key, value })) return tellPages();
+  if (key === 'language') languageChanged();
   settingsChanged();
   if (key === 'mail') { op('mail_told'); mail.chosen(before); }
   if (key === 'lock_leave' && value) for (const r of store.settings.rooms) if (r.id !== store.room) lockRoom(r.id);
   if (key === 'lists_off' || key === 'my_filters') refilter();
   // Åpne startsider viser det nye med en gang.
   if (/^(start|clock)_/.test(key)) for (const t of tabs) if (t.wc && t.id !== active && t.url === pageUrl('start')) t.wc.reload();
+}
+
+/** Vinduet og de egne sidene tegnes på nytt. Menyene lages hver gang de vises. */
+function languageChanged() {
+  lang.set(op('words'));
+  hideMenu();
+  ui.webContents.reload();
+  for (const t of tabs) if (t.wc && internal(t.url)) t.wc.reload();
 }
 
 async function refilter() {
@@ -260,7 +270,7 @@ const tabUi = {
   contextMenu: (t, p) => menus.page(t, p, { x: p.x + inset.left, y: p.y + inset.top, flip: p.x + inset.left }),
   found: (r) => ui.webContents.send('ui', { t: 'found', at: r.activeMatchOrdinal, of: r.matches }),
   authEnd: () => { stack(); push(); },
-  leave: (t) => { boxes.drop(t.id, 'leave'); return boxes.inTab(t.id, { kind: 'leave', title: 'Vil du forlate siden?', text: 'Det du har skrevet, er kanskje ikke lagret.', yes: 'Forlat siden', no: 'Bli', sign: 'page', warn: true }).then((r) => r.yes); },
+  leave: (t) => { boxes.drop(t.id, 'leave'); return boxes.inTab(t.id, { kind: 'leave', title: tr('Vil du forlate siden?'), text: tr('Det du har skrevet, er kanskje ikke lagret.'), yes: tr('Forlat siden'), no: tr('Bli'), sign: 'page', warn: true }).then((r) => r.yes); },
   speak: (t, o) => boxes.inTab(t.id, o), unasked: (t, kind) => boxes.drop(t.id, kind),
   async icon(t, urls) {
     const page = t.url;
@@ -440,10 +450,10 @@ async function unlock(code) {
 async function changeLock(t, { id, now, code }) {
   const r = store.settings.rooms.find((x) => x.id === id), tell = (error = '') => t.post({ t: 'locked', id, error });
   if (!r || r.shut) return;
-  if (code && !locks.valid(code)) return tell('Bruk minst fire tegn.');
+  if (code && !locks.valid(code)) return tell(tr('Bruk minst fire tegn.'));
   if (r.lock && !(await locks.check(id, now))) {
     const s = Math.ceil(locks.wait(id) / 1000);
-    return tell(s ? `Feil for mange ganger. Prøv igjen om ${s < 90 ? `${s} sekunder` : `${Math.ceil(s / 60)} minutter`}.` : r.lock === 'pin' ? 'Den nåværende PIN-en er feil.' : 'Det nåværende passordet er feil.');
+    return tell(s ? tr('Feil for mange ganger. Prøv igjen om {0}.', s < 90 ? tr('{0} sekunder', s) : tr('{0} minutter', Math.ceil(s / 60))) : r.lock === 'pin' ? tr('Den nåværende PIN-en er feil.') : tr('Det nåværende passordet er feil.'));
   }
   if (!op('lock_set', { id, lock: code ? await locks.make(code) : '' })) return;
   store.save(sessionNow());
@@ -453,16 +463,16 @@ async function changeLock(t, { id, now, code }) {
   tell();
   if (id !== store.room) left(id);
   const key = op('keys').lock;
-  say(code ? `${r.name} har fått lås.${key ? ` Trykk ${key} for å låse med en gang.` : ''}` : `Låsen på ${r.name} er fjernet.`);
+  say(code ? tr('{0} har fått lås.{1}', r.name, key ? tr(' Trykk {0} for å låse med en gang.', key) : '') : tr('Låsen på {0} er fjernet.', r.name));
 }
 
 /** Et område med lås slettes aldri uten et spørsmål. Det er også veien ut når koden er glemt. */
 async function dropLocked(id) {
   const r = store.settings.rooms.find((x) => x.id === id);
-  if (!r || !(await ask(`Vil du slette ${r.name}?`, 'Faner, bokmerker, historikk, lagrede passord og innlogginger i området blir borte for godt. Det kan ikke angres. Filer du har lastet ned, blir liggende.', { yes: 'Slett området', no: 'Avbryt', sign: 'trash', warn: true }))) return;
+  if (!r || !(await ask(tr('Vil du slette {0}?', r.name), tr('Faner, bokmerker, historikk, lagrede passord og innlogginger i området blir borte for godt. Det kan ikke angres. Filer du har lastet ned, blir liggende.'), { yes: tr('Slett området'), no: tr('Avbryt'), sign: 'trash', warn: true }))) return;
   if (store.settings.rooms.length < 2) addRoom('Privat');
   await removeRoom(id);
-  say(`${r.name} er slettet.`);
+  say(tr('{0} er slettet.', r.name));
 }
 
 /** Låser det som ikke er brukt på en stund. Lyd regnes som bruk, så en film ikke blir avbrutt. */
@@ -519,14 +529,14 @@ function endSecret() {
   lastIn.delete(SECRET);
   for (let i = closed.length; i--;) if (closed[i].room === SECRET) closed.splice(i, 1);
   net.endSecret(store.room);
-  say('Inkognito er lukket. Historikk, informasjonskapsler og innlogginger derfra er slettet.');
+  say(tr('Inkognito er lukket. Historikk, informasjonskapsler og innlogginger derfra er slettet.'));
 }
 
 /** Åpner siden på nytt i et annet område. Innloggingen følger ikke med. */
 function sendToRoom(t, room) {
   open(t.url, { room, background: true, pinned: t.pinned });
   closeTab(t.id, true);
-  say(`Fanen er flyttet til ${shut(room) ? 'det låste området ' : ''}${store.settings.rooms.find((r) => r.id === room).name}.`);
+  say(tr('Fanen er flyttet til {0}{1}.', shut(room) ? tr('det låste området ') : '', store.settings.rooms.find((r) => r.id === room).name));
 }
 
 function step(d) {
@@ -536,13 +546,13 @@ function step(d) {
 
 /** Gjør fanen til en favoritt i arbeidsområdet sitt, eller til en vanlig fane igjen. */
 function pin(t) {
-  if (t.room === SECRET) return say('Favoritter lagres, så de kan ikke lages i inkognito.');
+  if (t.room === SECRET) return say(tr('Favoritter lagres, så de kan ikke lages i inkognito.'));
   if (t.pinned) {
     if (!t.wc && t.id !== active) return closeTab(t.id, true);
     t.pinned = false;
   } else {
-    if (!isWeb(t.url)) return say('Åpne nettstedet du vil ha som favoritt først.');
-    if (favorite(t.url, t.room)) return say('Denne siden er allerede en favoritt.');
+    if (!isWeb(t.url)) return say(tr('Åpne nettstedet du vil ha som favoritt først.'));
+    if (favorite(t.url, t.room)) return say(tr('Denne siden er allerede en favoritt.'));
     t.keep();
   }
   tabs = [...tabs.filter((x) => x.pinned), ...tabs.filter((x) => !x.pinned)];
@@ -603,7 +613,7 @@ function tellFull(t) {
   if (!t) return;
   let host = '';
   try { host = new URL(t.url).host; } catch {}
-  const v = hint = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, transparent: true } }), text = `${host || 'Siden'} vises i fullskjerm. Trykk Esc for å avslutte.`.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const v = hint = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, transparent: true } }), text = tr('{0} vises i fullskjerm. Trykk Esc for å avslutte.', host || tr('Siden')).replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
   v.setBackgroundColor('#00000000');
   v.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta http-equiv=Content-Security-Policy content="default-src 'none';style-src 'unsafe-inline'"><title>Fullskjerm</title><style>html{overflow:hidden}body{margin:0;height:100vh;display:grid;place-items:center;font:15px "Segoe UI",system-ui,sans-serif;color:#fff}p{margin:0;max-width:92vw;box-sizing:border-box;padding:10px 18px;border-radius:10px;background:#1b1e23;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}</style><p>${text}</p>`)}`).catch(() => {});
   const place = () => { if (hint !== v || win.isDestroyed()) return; const [w] = win.getContentSize(), width = Math.min(640, w); v.setBounds({ x: Math.round((w - width) / 2), y: 24, width, height: 48 }); win.contentView.addChildView(v); };
@@ -635,10 +645,10 @@ function act(id) {
   const actions = {
     newtab: () => open(s.newtab_home ? home() : pageUrl('start')), close: () => closeTab(active), reopen: () => { const i = closed.findLastIndex((p) => p.room === store.room); if (i >= 0) open(closed.splice(i, 1)[0].url); },
     secret: () => openSecret(), nextroom: () => stepRoom(1), prevroom: () => stepRoom(-1), rooms: () => openPage('rooms'), welcome: () => openPage('welcome'), bookmarks: () => openPage('bookmarks'),
-    lock: () => { const done = lockAll(); if (!done.length) openPage('rooms'); else if (!shut()) say(`${done.map((r) => r.name).join(' og ')} er låst.`); },
+    lock: () => { const done = lockAll(); if (!done.length) openPage('rooms'); else if (!shut()) say(tr('{0} er låst.', done.map((r) => r.name).join(tr(' og ')))); },
     next: () => step(1), prev: () => step(-1), pin: () => t && pin(t), mute: () => t?.mute(!t.muted), address: focusField,
     back: () => wc && t.move(() => wc.navigationHistory.goBack()), forward: () => wc && t.move(() => wc.navigationHistory.goForward()), reload: () => reload(false), hardreload: () => reload(true), home: () => t?.load(home()),
-    bookmark: () => { if (t?.room === SECRET && shut(base)) return say(`Bokmerket hører til ${store.settings.rooms.find((r) => r.id === base).name}, som er låst.`); if (t && isWeb(t.url)) { op('mark', { url: t.url, title: t.title }); push(); } },
+    bookmark: () => { if (t?.room === SECRET && shut(base)) return say(tr('Bokmerket hører til {0}, som er låst.', store.settings.rooms.find((r) => r.id === base).name)); if (t && isWeb(t.url)) { op('mark', { url: t.url, title: t.title }); push(); } },
     marksbar: () => set('marks_bar', s.marks_bar === 'always' ? 'never' : 'always'), sidetabs: () => set('side_tabs', !s.side_tabs), sidehide: () => s.side_tabs && set('side_hide', !s.side_hide),
     history: () => openPage('history'), passwords: () => openPage('passwords'), extensions: () => openPage('extensions'), downloads: () => openPage('downloads'), settings: () => openPage('settings'), nytt: () => openPage('nytt'),
     mail: () => { if (!mail.toggle()) openPage('settings#epost'); },
@@ -759,9 +769,9 @@ ipcMain.on('page', (e, m) => {
   const on = (name) => url.split(/[?#]/)[0] === pageUrl(name);
   if (on('settings') || on('welcome')) {
     if (m.t === 'set') set(String(m.key), m.value);
-    if (m.t === 'reset') { op('reset'); settingsChanged(); refilter(); }
+    if (m.t === 'reset') { op('reset'); languageChanged(); settingsChanged(); refilter(); }
     if (m.t === 'standard') tellStandard();
-    if (m.t === 'choose-standard') standard.choose().catch(() => say(MAC ? 'Åpne Systeminnstillinger, og velg Skrivebord og Dock.' : 'Åpne Innstillinger i Windows, og velg Apper og Standardapper.'));
+    if (m.t === 'choose-standard') standard.choose().catch(() => say(MAC ? tr('Åpne Systeminnstillinger, og velg Skrivebord og Dock.') : tr('Åpne Innstillinger i Windows, og velg Apper og Standardapper.')));
     if (m.t === 'record') recording = !!m.on;
     if (m.t === 'mail-out') mail.logout().then(() => say(tr('Du er logget ut av e-posten.')));
   }
@@ -801,7 +811,7 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'ext-remove') ext.askRemove(m.id).then(tell);
     if (m.t === 'ext-options') ext.openOptions(m.id);
     if (m.t === 'ext-find') open(ext.storeUrl(), { opener: t });
-    if (m.t === 'ext-update') ext.update().then((n) => { say(n ? `${n} ${n === 1 ? 'utvidelse' : 'utvidelser'} er oppdatert.` : 'Alle utvidelsene er oppdatert.'); tell(); }, () => say('Fikk ikke sjekket om det finnes nye versjoner.'));
+    if (m.t === 'ext-update') ext.update().then((n) => { say(n ? tr('{0} {1} er oppdatert.', n, n === 1 ? tr('utvidelse') : tr('utvidelser')) : tr('Alle utvidelsene er oppdatert.')); tell(); }, () => say(tr('Fikk ikke sjekket om det finnes nye versjoner.')));
     if (m.t === 'extensions' || m.t === 'ext-pin') tell();
     function tell() { t.post({ t: 'extensions', list: ext.shown() }); }
   }
@@ -842,9 +852,9 @@ ipcMain.on('login', (e, m) => {
     const fill = (user, password, fresh) => { try { if (f.origin === origin) f.send('login', { t: 'fill', origin, user, password, fresh }); } catch {} };
     if (!all.length && !(m.fresh && passwords.state() === 'ok')) return;
     showMenu([
-      ...all.map((x) => ({ label: x.user || 'Uten brukernavn', sign: 'key', click: () => { fill(x.user, x.password); passwords.used(room, x.id); } })),
-      ...(m.fresh ? [{ label: 'Lag et sterkt passord', sign: 'shield', click: () => fill('', passwords.strong(), true) }] : []),
-      { type: 'separator' }, { label: 'Lagrede passord', click: () => act('passwords') },
+      ...all.map((x) => ({ label: x.user || tr('Uten brukernavn'), sign: 'key', click: () => { fill(x.user, x.password); passwords.used(room, x.id); } })),
+      ...(m.fresh ? [{ label: tr('Lag et sterkt passord'), sign: 'shield', click: () => fill('', passwords.strong(), true) }] : []),
+      { type: 'separator' }, { label: tr('Lagrede passord'), click: () => act('passwords') },
     ], { x: inset.left + m.x * z, y: inset.top + (m.y + 4) * z, w: Math.min(m.w * z, 360) }, true);
   }
 });
@@ -857,16 +867,16 @@ function offerPassword(t) {
   if (!login || Date.now() - login.time > 60e3) return;
   const { origin, user, password } = login, kind = passwords.question(room, origin, user, password), host = new URL(origin).host;
   if (!kind) return;
-  say(kind === 'new' ? `Vil du lagre passordet${user ? ` for ${user}` : ''} på ${host}?` : `Vil du bytte det lagrede passordet for ${user || host}?`, () => { passwords.put(room, origin, user, password); push(); }, kind === 'new' ? 'Lagre' : 'Bytt', 60e3,
-    kind === 'new' ? ['Aldri her', () => passwords.never(room, origin)] : ['Ikke nå', () => {}]);
+  say(kind === 'new' ? tr('Vil du lagre passordet{0} på {1}?', user ? tr(' for {0}', user) : '', host) : tr('Vil du bytte det lagrede passordet for {0}?', user || host), () => { passwords.put(room, origin, user, password); push(); }, kind === 'new' ? tr('Lagre') : tr('Bytt'), 60e3,
+    kind === 'new' ? [tr('Aldri her'), () => passwords.never(room, origin)] : [tr('Ikke nå'), () => {}]);
 }
 
 /** Kontoene som er lagret for siden, fra nøkkelen i adressefeltet. */
 function passwordMenu(t, at) {
-  showMenu([...passwords.match(t.room, originOf(t.url)).map((x) => ({ label: x.user || 'Uten brukernavn', sign: 'key', submenu: [
-    { label: 'Fyll inn på siden', click: () => t.wc?.mainFrame.send('login', { t: 'fill', origin: x.origin, user: x.user, password: x.password }) },
-    { label: 'Kopier brukernavnet', enabled: !!x.user, click: () => clipboard.writeText(x.user) }, { label: 'Kopier passordet', click: () => passwordPage(t, { t: 'password-copy', id: x.id }) },
-  ] })), { type: 'separator' }, { label: 'Lagrede passord', click: () => act('passwords') }], at);
+  showMenu([...passwords.match(t.room, originOf(t.url)).map((x) => ({ label: x.user || tr('Uten brukernavn'), sign: 'key', submenu: [
+    { label: tr('Fyll inn på siden'), click: () => t.wc?.mainFrame.send('login', { t: 'fill', origin: x.origin, user: x.user, password: x.password }) },
+    { label: tr('Kopier brukernavnet'), enabled: !!x.user, click: () => clipboard.writeText(x.user) }, { label: tr('Kopier passordet'), click: () => passwordPage(t, { t: 'password-copy', id: x.id }) },
+  ] })), { type: 'separator' }, { label: tr('Lagrede passord'), click: () => act('passwords') }], at);
 }
 
 async function passwordPage(t, m) {
@@ -878,21 +888,23 @@ async function passwordPage(t, m) {
   if (m.t === 'password-copy' && x) {
     clipboard.writeText(x.password);
     setTimeout(() => { if (clipboard.readText() === x.password) clipboard.clear(); }, 60e3);
-    say('Passordet er kopiert. Det fjernes fra utklippstavlen om et minutt.');
+    say(tr('Passordet er kopiert. Det fjernes fra utklippstavlen om et minutt.'));
   }
   if (m.t === 'password-save') { const ok = x ? passwords.edit(room, x.id, String(m.url), String(m.user), String(m.password)) : !!passwords.add(room, [m]); tell({ saved: ok }); }
   if (m.t === 'password-delete' && x) { passwords.remove(room, x.id); tell(); }
   if (m.t === 'password-never') { passwords.never(room, String(m.origin), false); tell(); }
   if (m.t === 'password-import') tell({ added: passwords.add(room, m.list) });
-  if (m.t === 'password-export' && await ask('Lagre passordene i en fil?', 'Filen er ikke kryptert. Alle som får tak i den, kan lese passordene dine. Slett den når du er ferdig med den.', { yes: 'Lagre fil', no: 'Avbryt', sign: 'key', warn: true })) {
+  if (m.t === 'password-export' && await ask(tr('Lagre passordene i en fil?'), tr('Filen er ikke kryptert. Alle som får tak i den, kan lese passordene dine. Slett den når du er ferdig med den.'), { yes: tr('Lagre fil'), no: tr('Avbryt'), sign: 'key', warn: true })) {
     const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), 'Nattugle-passord.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
-    if (r.filePath && !shut(room)) try { fs.writeFileSync(r.filePath, passwords.csv(room)); say('Passordene er lagret i filen.'); } catch { say('Filen kunne ikke lagres.'); }
+    if (r.filePath && !shut(room)) try { fs.writeFileSync(r.filePath, passwords.csv(room)); say(tr('Passordene er lagret i filen.')); } catch { say(tr('Filen kunne ikke lagres.')); }
   }
 }
 
 ipcMain.handle('suggest', (e, typed, complete) => (e.sender === ui.webContents ? op('suggest', { typed, complete }) : null));
 /** Det grensesnittet får be om mens området er låst. */
 const WHEN_SHUT = new Set(['ready', 'inset', 'raise', 'act', 'page', 'box', 'note', 'width', 'win', 'menu-pick', 'menu-close', 'menu-main', 'menu-rooms', 'room', 'unlock', 'forgot']);
+ipcMain.on('words', (e) => { e.returnValue = lang.words(); });
+
 ipcMain.on('ui', (e, m) => {
   if (e.sender !== ui.webContents || (shut() && !WHEN_SHUT.has(m.t))) return;
   const t = tabs.find((x) => x.id === m.id), at = { x: m.x, y: m.y, w: m.w };
@@ -964,7 +976,7 @@ function rest(list) { for (const t of list) if (canRest(t)) t.sleep(); push(); }
 function free() {
   const list = tabs.filter(canRest), n = list.length;
   rest(list);
-  say(`${n} ${n === 1 ? 'fane' : 'faner'} er lagt i dvale. Trykk på en av dem for å åpne den igjen.`);
+  say(tr('{0} {1} er lagt i dvale. Trykk på en av dem for å åpne den igjen.', n, n === 1 ? tr('fane') : tr('faner')));
 }
 
 /** Grensesnittet har en egen adresse og en egen økt som ingen nettside deler. Med file:// ville den ferdige utgaven ikke fått lese det i app.asar. */
@@ -1011,13 +1023,13 @@ function createWindow() {
 }
 
 /** Skjemaet på nettsiden. Det etter # sendes ikke til tjeneren, og siden viser det før brukeren sender noe. */
-const reportUrl = (crashed = '') => `https://on200w.github.io/Nattugle-/#problemer?${new URLSearchParams({ ...(crashed && { krasj: crashed }), om: `Nattugle ${app.getVersion()}, ${MAC ? 'macOS' : 'Windows'} ${process.getSystemVersion()} ${process.arch}${crash.gpuOff ? ', uten skjermkort' : ''}` })}`;
+const reportUrl = (crashed = '') => `https://on200w.github.io/Nattugle-/#problemer?${new URLSearchParams({ ...(crashed && { krasj: crashed }), om: tr('Nattugle {0}, {1} {2} {3}{4}', app.getVersion(), MAC ? 'macOS' : 'Windows', process.getSystemVersion(), process.arch, crash.gpuOff ? tr(', uten skjermkort') : '') })}`;
 
 let closing = false;
 async function quit() {
   if (quitting || closing) return;
   closing = net.downloads.lost();
-  const go = !closing || await ask('Vil du lukke Nattugle?', 'En nedlasting er ikke ferdig, og kan ikke fortsette senere.', { yes: 'Lukk', no: 'Avbryt', sign: 'downloads', warn: true, first: true });
+  const go = !closing || await ask(tr('Vil du lukke Nattugle?'), tr('En nedlasting er ikke ferdig, og kan ikke fortsette senere.'), { yes: tr('Lukk'), no: tr('Avbryt'), sign: 'downloads', warn: true, first: true });
   closing = false;
   if (!go) { if (!tabsIn().length) open(pageUrl('start')); return; }
   quitting = true;
@@ -1035,20 +1047,20 @@ async function quit() {
 }
 
 async function updateFilters() {
-  say('Henter nye filterlister …', null, '', 0);
+  say(tr('Henter nye filterlister …'), null, '', 0);
   const r = await filters.update(true);
-  say(r.n ? `${r.n} av ${r.of} filterlister er oppdatert.` : 'Filterlistene kunne ikke oppdateres. De gamle brukes fortsatt.');
+  say(r.n ? tr('{0} av {1} filterlister er oppdatert.', r.n, r.of) : tr('Filterlistene kunne ikke oppdateres. De gamle brukes fortsatt.'));
 }
 
 async function clearData() {
-  const id = store.room, where = store.settings.rooms.length > 1 ? ` i arbeidsområdet ${roomNow().name}` : '';
-  if (await ask('Slett nettleserdata?', `Dette sletter historikk, informasjonskapsler og hurtiglager${where}. Du blir logget ut av alle nettsteder${where && ' der'}. Bokmerkene beholdes.${store.settings.mail ? ` ${tr('E-postpanelet røres ikke.')}` : ''}`, { yes: 'Slett', no: 'Avbryt', sign: 'trash', warn: true })) { await net.room(id).clearAll(); say('Nettleserdataene er slettet.'); }
+  const id = store.room, where = store.settings.rooms.length > 1 ? tr(' i arbeidsområdet {0}', roomNow().name) : '';
+  if (await ask(tr('Slett nettleserdata?'), tr('Dette sletter historikk, informasjonskapsler og hurtiglager{0}. Du blir logget ut av alle nettsteder{1}. Bokmerkene beholdes.', where, where && tr(' der')) + (store.settings.mail ? ` ${tr('E-postpanelet røres ikke.')}` : ''), { yes: tr('Slett'), no: tr('Avbryt'), sign: 'trash', warn: true })) { await net.room(id).clearAll(); say(tr('Nettleserdataene er slettet.')); }
 }
 
 async function savePage(t) {
   const name = (t.title || 'side').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 100);
-  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), name + '.html'), filters: [{ name: 'Nettside', extensions: ['html'] }] });
-  if (r.filePath) await t.wc?.savePage(r.filePath, 'HTMLComplete').catch(() => say('Siden kunne ikke lagres.'));
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), name + '.html'), filters: [{ name: tr('Nettside'), extensions: ['html'] }] });
+  if (r.filePath) await t.wc?.savePage(r.filePath, 'HTMLComplete').catch(() => say(tr('Siden kunne ikke lagres.')));
 }
 
 /** En fil i Nattugles egen programmappe, som lisensene. Den skal bare åpnes fra menyen, ikke av Windows eller en gammel økt. */
@@ -1109,9 +1121,9 @@ app.whenReady().then(async () => {
     mail, ownName, visitStore: ext.visitStore, extensionOrigins: ext.origins,
     tabOf: (id) => tabs.find((t) => t.wc?.id === id) || (mail.wc?.id === id ? mail.tab : undefined), tabs: tabsIn, ask, shut, dark, settingsChanged,
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
-    started: (x) => { if (x.item && x.room === store.room && !shut()) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
+    started: (x) => { if (x.item && x.room === store.room && !shut()) say(tr('Laster ned {0}', x.name), 'downloads', tr('Vis')); },
   });
-  menus = require('./menus')({ ext, shut: () => shut(), menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, openSecret, endSecret, sendToRoom, open, go, close: closeTab, rest, canRest, idle: () => tabs.filter(canRest), free, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say('Nattugle bruker skjermkortet fra neste gang den starter.'); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ ext, shut: () => shut(), menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, openSecret, endSecret, sendToRoom, open, go, close: closeTab, rest, canRest, idle: () => tabs.filter(canRest), free, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say(tr('Nattugle bruker skjermkortet fra neste gang den starter.')); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   for (const n of ['lock-screen', 'suspend']) powerMonitor.on(n, lockAll);
   menuLine();
@@ -1121,7 +1133,7 @@ app.whenReady().then(async () => {
   nativeTheme.on('updated', () => applyTheme());
   await passwords.start();
   // Filtrene må være på plass før den første nettsiden åpnes.
-  if (!(await filters.start())) say('Filtrene kunne ikke lastes. Annonser blokkeres ikke nå.', null, '', 0);
+  if (!(await filters.start())) say(tr('Filtrene kunne ikke lastes. Annonser blokkeres ikke nå.'), null, '', 0);
   else if (store.trouble.length) say(store.trouble.join(' '), null, '', 0);
 
   const known = new Set(store.settings.rooms.map((r) => r.id)), old = (s.tabs || []).filter((p) => known.has(p.room || 0) && !ownFile(p.url || '') && !(p.url || '').startsWith(pageUrl('nytt')));
@@ -1154,8 +1166,8 @@ app.whenReady().then(async () => {
   else if (store.settings.restore && mine.length) activate((mine.includes(was) ? was : mine[0]).id);
   else open(home());
   if (updated) crash.tell();
-  if (crash.crashed || crash.weak) say(!crash.crashed ? 'Skjermkortet sviktet sist, så Nattugle bruker det ikke nå.' : crash.gpuOff ? 'Nattugle krasjet sist, og bruker derfor ikke skjermkortet nå.' : 'Nattugle krasjet sist. Fanene dine er her fortsatt.', () => open(reportUrl(crash.text)), 'Meld fra', 0);
-  net.downloads.restore().then((n) => { if (n && !note) say(n === 1 ? 'En nedlasting fortsetter der den slapp.' : `${n} nedlastinger fortsetter der de slapp.`, 'downloads', 'Vis'); }).catch(log);
+  if (crash.crashed || crash.weak) say(!crash.crashed ? tr('Skjermkortet sviktet sist, så Nattugle bruker det ikke nå.') : crash.gpuOff ? tr('Nattugle krasjet sist, og bruker derfor ikke skjermkortet nå.') : tr('Nattugle krasjet sist. Fanene dine er her fortsatt.'), () => open(reportUrl(crash.text)), tr('Meld fra'), 0);
+  net.downloads.restore().then((n) => { if (n && !note) say(n === 1 ? tr('En nedlasting fortsetter der den slapp.') : tr('{0} nedlastinger fortsetter der de slapp.', n), 'downloads', tr('Vis')); }).catch(log);
   setInterval(tick, 10e3);
   setTimeout(() => filters.update(false).catch(console.error), 20e3);
   setInterval(() => filters.update(false).catch(console.error), 3600e3);
@@ -1164,14 +1176,14 @@ app.whenReady().then(async () => {
   update.start(crash.soon);
   mail.start();
   // Rett fra diskfilen eller Nedlastinger kan Nattugle verken oppdateres eller bli standardnettleser.
-  if (MAC && app.isPackaged && !app.isInApplicationsFolder() && !process.env.NATTUGLE_DATA) ask('Flytte Nattugle til Programmer?', 'Der kan den holde seg oppdatert og være standardnettleser. Den starter på nytt etterpå.', { yes: 'Flytt', no: 'Ikke nå', sign: 'home' })
-    .then((ok) => { if (ok && !app.moveToApplicationsFolder({ conflictHandler: () => true })) say('Nattugle kunne ikke flyttes. Dra den til Programmer selv.'); }).catch(log);
+  if (MAC && app.isPackaged && !app.isInApplicationsFolder() && !process.env.NATTUGLE_DATA) ask(tr('Flytte Nattugle til Programmer?'), tr('Der kan den holde seg oppdatert og være standardnettleser. Den starter på nytt etterpå.'), { yes: tr('Flytt'), no: tr('Ikke nå'), sign: 'home' })
+    .then((ok) => { if (ok && !app.moveToApplicationsFolder({ conflictHandler: () => true })) say(tr('Nattugle kunne ikke flyttes. Dra den til Programmer selv.')); }).catch(log);
   setTimeout(require('./shortcuts'), 5e3);
 }).catch((e) => {
   // Uten dette ble Nattugle stående usynlig, og neste start gjorde ingenting.
   log(e);
   if (tabs.length && win?.isVisible()) return;
-  dialog.showErrorBox('Nattugle kunne ikke starte', `${e?.message || e}\n\nMer står i feil.log i mappen ${DIR}.`);
+  dialog.showErrorBox(tr('Nattugle kunne ikke starte'), tr('{0}\n\nMer står i feil.log i mappen {1}.', e?.message || e, DIR));
   crash.done();
   app.exit(1);
 });

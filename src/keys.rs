@@ -113,6 +113,15 @@ pub fn action(c: &str, user: &BTreeMap<String, String>, mac: bool) -> Option<&'s
 }
 
 /// Tasten slik den vises i menyer på norsk, eller med tegnene Mac bruker.
+/// Som `shown`, men med tastene på engelsk når Nattugle er det.
+pub fn shown_in(c: &str, mac: bool, english: bool) -> String {
+    match (english, mac) {
+        (true, false) => c.into(),
+        (true, true) => shown(c, true).replace("Mellomrom", "Space"),
+        _ => shown(c, mac),
+    }
+}
+
 pub fn shown(c: &str, mac: bool) -> String {
     if mac {
         let (mods, key) = c.rsplit_once('+').unwrap_or(("", c));

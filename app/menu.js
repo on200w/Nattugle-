@@ -28,7 +28,7 @@ const Menus = (() => {
     r.setAttribute('role', x.kind ? `menuitem${x.kind}` : 'menuitem');
     if (x.kind) r.setAttribute('aria-checked', !!x.checked);
     if (x.off) r.setAttribute('aria-disabled', 'true');
-    if (x.locked) { r.classList.add('locked'); r.setAttribute('aria-label', `${x.label}, låst`); }
+    if (x.locked) { r.classList.add('locked'); r.setAttribute('aria-label', tr('{0}, låst', x.label)); }
     r.onpointermove = () => {
       if (m.at === i && (!x.items || levels.length > depth + 1)) return;
       drop(depth + 1);
