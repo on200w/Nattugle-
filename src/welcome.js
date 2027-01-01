@@ -70,6 +70,7 @@ $$('[data-bool]').forEach((i) => (i.onchange = () => set(i.dataset.bool, i.check
 $('#search').append(...DATA.search.map((n, i) => el('option', { value: i, textContent: n })), ...(S.search === DATA.search.length ? [el('option', { value: S.search, textContent: tr('Egen') })] : []));
 $('#search').onchange = (e) => set('search', +e.target.value);
 
+$('#vault button').onclick = () => send({ t: 'vault-open' });
 popular($('#exts'), [], 6);
 const showMail = mailPicker(S.mail);
 
@@ -109,10 +110,12 @@ nattugle.on((m) => {
   if (m.t === 'state') { S = m.settings; draw(); showMail(S.mail); }
   if (m.t === 'standard') standard(m.state);
   if (m.t === 'extensions') popular($('#exts'), m.have, 6);
+  if (m.t === 'vault') { $('#vault').hidden = m.on; } // er den på, er det ingenting å gjøre
   if (m.t === 'sources') sources(m.list);
   if (m.t === 'imported') imported(m);
 });
 send({ t: 'sources' });
+if (DATA.mac) send({ t: 'vault' });
 send({ t: 'extensions' });
 send({ t: 'standard' });
 draw();

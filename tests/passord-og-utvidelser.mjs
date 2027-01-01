@@ -189,6 +189,19 @@ await click('#b');
 await sleep(1200);
 check('«Aldri her» huskes', !(await note()) && !(await saved()).some((x) => x.includes('enside')), await note());
 
+await login('https://www.dnb.no/logginn', 'ola', 'bank-1');
+await click('#b');
+await sleep(1500);
+check('tilbyr ikke å lagre passordet til banken', !(await note()), await note());
+await visit('https://www.dnb.no/ny'); await click('#p');
+check('og foreslår ikke et nytt der', !(await menu()).length, await menu());
+await main((n) => n.set('skip_banks', false));
+await login('https://www.dnb.no/logginn', 'ola', 'bank-1');
+await click('#b');
+check('men gjør det når brukeren har slått det på', await until(async () => /ola på www\.dnb\.no/.test(await note())), await note());
+await ui('document.querySelector("#note .other").click()');
+await main((n) => n.set('skip_banks', true));
+
 await login('https://steg.test/steg1', 'eva@steg.test');
 await click('#b');
 await until(async () => (await url()).endsWith('/steg2')); await sleep(300);

@@ -997,6 +997,15 @@
  "Nattugle på engelsk": "Nattugle in English",
  "Språket følger maskinen. Du kan bytte mellom norsk og engelsk under Utseende i innstillingene.": "The language follows your computer. You can switch between Norwegian and English under Appearance in settings.",
  "Tryggere passord og innlogging": "Safer passwords and sign-in",
- "Passord du kopierer, fjernes fra utklippstavlen etter et minutt og lagres ikke i utklippsloggen. Har Mac-en Touch ID, må du bekrefte med den før et passord vises. Banker og nettsteder du har lagret passord for, åpnes aldri ukryptert.": "Passwords you copy are removed from the clipboard after a minute and are not kept in the clipboard history. If your Mac has Touch ID, you confirm with it before a password is shown. Banks and websites you have saved a password for are never opened unencrypted.",
- "Vis sertifikatet": "Show certificate"
+ "Passord du kopierer, fjernes fra utklippstavlen etter et minutt og lagres ikke i utklippsloggen. Har Mac-en Touch ID, må du bekrefte med den før et passord vises. Banker og nettsteder du har lagret passord for, åpnes aldri ukryptert, og Nattugle tilbyr ikke lenger å lagre passordet til banken.": "Passwords you copy are removed from the clipboard after a minute and are not kept in the clipboard history. If your Mac has Touch ID, you confirm with it before a password is shown. Banks and websites you have saved a password for are never opened unencrypted, and Nattugle no longer offers to save your bank password.",
+ "Vis sertifikatet": "Show certificate",
+ "Ikke lagre passord hos banker": "Don't save passwords for banks",
+ "Nattugle tilbyr det ikke hos banker den kjenner. Det du har lagret fra før, blir liggende.": "Nattugle doesn't offer it at banks it knows. Anything you have already saved stays.",
+ "Slik bruker du den trygt": "How to stay safe",
+ "Vernet står på, men dette er også verdt å vite.": "Protection is on, but this is worth knowing too.",
+ "Ha få utvidelser": "Keep extensions few",
+ "En utvidelse kan ofte lese det du ser og skriver, også i nettbanken. Installer bare dem du stoler på, og fjern dem du ikke bruker.": "An extension can often read what you see and type, including in your online bank. Only install ones you trust, and remove ones you don't use.",
+ "Slå på FileVault": "Turn on FileVault",
+ "Det krypterer disken, så ingen kommer til innloggingene dine hvis Mac-en blir stjålet.": "It encrypts the disk, so nobody can get to your sign-ins if your Mac is stolen.",
+ "Åpne innstillingen": "Open the setting"
 }

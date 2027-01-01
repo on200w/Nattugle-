@@ -515,11 +515,12 @@ check('bokmerker hentes', await until(async () => (await page('[...document.quer
 await shot('velkommen-import');
 const got = await main((x) => x.op('marks').map((m) => `${m.folder || ''}:${m.title}`).join());
 check('mappene følger med', got === ':Avisen,:Butikk,Mat-drikke:Kake,Andre bokmerker:Gammel,Dyr:Rev', got);
-for (const [i, name] of ['vern', 'utvidelser', 'utseende', 'omrader', 'standard', 'ferdig'].entries()) { await page(`document.querySelector(".foot .next").click()`); await shot(`velkommen-${name}`); if (name === 'vern') {
+for (const [i, name] of ['vern', 'trygg', 'utvidelser', 'utseende', 'epost', 'omrader', 'standard', 'ferdig'].entries()) { await page(`document.querySelector(".foot .next").click()`); await shot(`velkommen-${name}`); if (name === 'vern') {
   await page('document.querySelector("[data-bool=check_downloads]").click(); document.querySelector("#search").value = 1; document.querySelector("#search").dispatchEvent(new Event("change"))');
   check('vern og søk velges på velkomstsiden', await until(() => main((x) => x.settings().check_downloads === false && x.settings().search === 1)));
   await main((x) => { x.op('set', { key: 'check_downloads', value: true }); x.op('set', { key: 'search', value: 0 }); });
 }
+if (name === 'trygg') check('rådene om trygg bruk, der banker er på fra før', (await page('steps[at].dataset.step + document.querySelector("[data-step=trygg] [data-bool=skip_banks]").checked')) === 'tryggtrue');
 if (name === 'utvidelser') check('utvidelsene har logo', await until(() => page('[...document.querySelectorAll("#exts img")].filter((i) => i.naturalWidth === 64).length === 6')));
 if (name === 'utvidelser') check('anbefalte utvidelser på velkomstsiden', (await page('[...document.querySelectorAll("#exts b")].map((b) => b.textContent).join()')).startsWith('SponsorBlock,') && (await page('document.querySelectorAll("#exts button:not(:disabled)").length')) === 6);
 if (name === 'standard') {

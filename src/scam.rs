@@ -180,6 +180,18 @@ pub fn is_official(root: &str) -> bool {
     BRANDS.iter().any(|b| b.official.contains(&root))
 }
 
+/// Banker der passordet ikke bør ligge i nettleseren, og BankID og Vipps.
+const BANKS: &[&str] = &[
+    "bankid.no", "bankid.com", "vipps.no", "vippsmobilepay.com", "dnb.no", "sparebank1.no", "sbanken.no", "skandiabanken.no", "bulder.no", "spv.no", "sor.no",
+    "nordea.no", "nordea.com", "nordea.se", "nordea.fi", "nordea.dk", "handelsbanken.no", "handelsbanken.com", "handelsbanken.se",
+    "danskebank.no", "danskebank.com", "danskebank.dk", "danskebank.se", "danskebank.fi", "santander.no", "santanderconsumer.no", "santander.com",
+    "eika.no", "storebrand.no", "landkredittbank.no", "banknorwegian.no", "nordnet.no", "seb.se", "swedbank.se", "revolut.com", "wise.com", "n26.com",
+];
+
+pub fn is_bank(root: &str) -> bool {
+    BANKS.contains(&root)
+}
+
 /// Merket adressen utgir seg for å være, hvis den ligner uten å tilhøre det.
 pub fn impersonates(host: &str) -> Option<&'static Brand> {
     let host = host.trim_end_matches('.').to_lowercase();

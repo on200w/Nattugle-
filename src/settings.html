@@ -68,6 +68,7 @@
 </section>
 
 <section id=personvern><h2>Personvern</h2>
+<label class=row><div><b>Ikke lagre passord hos banker</b><small>Nattugle tilbyr det ikke hos banker den kjenner. Det du har lagret fra før, blir liggende.</small></div><input type=checkbox data-bool=skip_banks></label>
 <label class=row><div><b>Si nei til informasjonskapsler for meg</b><small>Trykker på «Avvis» der boksen har en slik knapp. Informasjonskapsler nettstedet trenger for å virke, blokkeres ikke, så du kan fortsatt logge inn.</small></div><input type=checkbox data-bool=reject_cookies></label>
 <label class=row><div><b>Glem nettsteder når jeg lukker fanen</b><small>Sletter informasjonskapsler og lagrede data når den siste fanen med nettstedet lukkes. Har du logget inn, blir du spurt først.</small></div><input type=checkbox data-bool=forget_sites></label>
 <div class=stack data-if=forget_sites><b>Nettsteder som får huske meg</b><div id=keep></div><form id=addkeep class=pick><input type=text placeholder=eksempel.no aria-label="Nettsted som får huske deg"><button>Legg til</button></form></div>

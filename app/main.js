@@ -5,13 +5,13 @@ const { tr } = lang;
 const fs = require('node:fs');
 const path = require('node:path');
 const { fileURLToPath, pathToFileURL } = require('node:url');
-const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, powerMonitor, protocol, screen, session, clipboard, Menu } = require('electron');
+const { app, BaseWindow, WebContentsView, dialog, ipcMain, nativeTheme, powerMonitor, protocol, screen, shell, session, clipboard, Menu } = require('electron');
 const store = require('./store');
 const { Tab, internal, isWeb, originOf, pageUrl, plainUrl } = require('./tab');
 const importer = require('./import');
 const standard = require('./standard');
 const extensions = require('./extensions');
-const { MAC, bundle, menuBar, owner } = require('./mac');
+const { MAC, bundle, menuBar, owner, vault } = require('./mac');
 const secret = require('./copy');
 const saver = require('./saver');
 const locks = require('./lock')(() => store.save(sessionNow()));
@@ -780,6 +780,8 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'reset') { op('reset'); languageChanged(); settingsChanged(); refilter(); }
     if (m.t === 'standard') tellStandard();
     if (m.t === 'choose-standard') standard.choose().catch(() => say(MAC ? tr('Åpne Systeminnstillinger, og velg Skrivebord og Dock.') : tr('Åpne Innstillinger i Windows, og velg Apper og Standardapper.')));
+    if (m.t === 'vault') vault().then((yes) => t.post({ t: 'vault', on: yes }));
+    if (m.t === 'vault-open' && MAC) shell.openExternal('x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?FileVault').catch(log);
     if (m.t === 'record') recording = !!m.on;
     if (m.t === 'mail-out') mail.logout().then(() => say(tr('Du er logget ut av e-posten.')));
   }
@@ -856,16 +858,19 @@ ipcMain.on('login', (e, m) => {
   if (m.t === 'gone' && t.login?.origin === origin) offerPassword(t);
   if (m.t === 'looked') { if (m.password) t.login = null; else offerPassword(t); } // feltet står der ennå, så innloggingen gikk ikke
   if (m.t === 'field' && t.id === active && !menu) {
-    const all = passwords.match(room, origin), z = t.wc.getZoomFactor();
-    const fill = (user, password, fresh) => { try { if (f.origin === origin) f.send('login', { t: 'fill', origin, user, password, fresh }); } catch {} };
-    if (!all.length && !(m.fresh && passwords.state() === 'ok')) return;
+    const fresh = m.fresh && !skipBank(origin), all = passwords.match(room, origin), z = t.wc.getZoomFactor();
+    const fill = (user, password, made) => { try { if (f.origin === origin) f.send('login', { t: 'fill', origin, user, password, fresh: made }); } catch {} };
+    if (!all.length && !(fresh && passwords.state() === 'ok')) return;
     showMenu([
       ...all.map((x) => ({ label: x.user || tr('Uten brukernavn'), sign: 'key', click: () => { fill(x.user, x.password); passwords.used(room, x.id); } })),
-      ...(m.fresh ? [{ label: tr('Lag et sterkt passord'), sign: 'shield', click: () => fill('', passwords.strong(), true) }] : []),
+      ...(fresh ? [{ label: tr('Lag et sterkt passord'), sign: 'shield', click: () => fill('', passwords.strong(), true) }] : []),
       { type: 'separator' }, { label: tr('Lagrede passord'), click: () => act('passwords') },
     ], { x: inset.left + m.x * z, y: inset.top + (m.y + 4) * z, w: Math.min(m.w * z, 360) }, true);
   }
 });
+
+/** En bank Nattugle kjenner, der passord ikke skal lagres. Da foreslås det heller ikke et nytt, for det ville blitt borte. */
+const skipBank = (url) => store.settings.skip_banks && op('site', { url }).bank;
 
 /** Spør om passordet skal lagres, når innloggingen ser ut til å ha gått bra. */
 function offerPassword(t) {
@@ -874,7 +879,7 @@ function offerPassword(t) {
   if (shut(room)) return;
   if (!login || Date.now() - login.time > 60e3) return;
   const { origin, user, password } = login, kind = passwords.question(room, origin, user, password), host = new URL(origin).host;
-  if (!kind) return;
+  if (!kind || (kind === 'new' && skipBank(origin))) return;
   say(kind === 'new' ? tr('Vil du lagre passordet{0} på {1}?', user ? tr(' for {0}', user) : '', host) : tr('Vil du bytte det lagrede passordet for {0}?', user || host), () => { passwords.put(room, origin, user, password); push(); }, kind === 'new' ? tr('Lagre') : tr('Bytt'), 60e3,
     kind === 'new' ? [tr('Aldri her'), () => passwords.never(room, origin)] : [tr('Ikke nå'), () => {}]);
 }

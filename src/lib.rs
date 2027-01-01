@@ -255,6 +255,7 @@ impl Core {
             }
             "site" => json!({
                 "site": store::site(s("url")), "host": host(s("url")), "root": scam::root(host(s("url"))),
+                "bank": scam::is_bank(scam::root(host(s("url")))),
                 "off": st.is_allowed(s("url")), "marked": st.is_bookmarked(s("url")),
             }),
             "visit" => {
@@ -528,6 +529,7 @@ mod tests {
             assert_eq!(c.op("proceed", &json!({"page": page})), u);
             assert_eq!(nav(&mut c, u), json!({}), "{u}");
         }
+        assert_eq!((c.op("site", &json!({"url": "https://nettbank.dnb.no/"}))["bank"].clone(), c.op("site", &json!({"url": "https://dnb.no.test/"}))["bank"].clone()), (json!(true), json!(false)));
         // Svarer ikke banken over https, prøves den ikke ukryptert.
         assert_eq!((c.op("http_ok", &json!({"host": "www.dnb.no"})), c.op("http_ok", &json!({"host": "c.no"}))), (json!(false), json!(true)));
         // Innsendte skjemaer stoppes bare av svindelvernet.

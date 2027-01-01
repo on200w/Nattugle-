@@ -95,6 +95,8 @@ pub struct Settings {
     pub notifications: bool,
     /// Spør om å lagre passord og foreslår dem i skjemaer.
     pub save_passwords: bool,
+    /// Lar være å tilby lagring hos banker.
+    pub skip_banks: bool,
     /// Vern mot gjenkjenning: 0 av, 1 vanlig, 2 strengt
     pub fingerprint: u8,
     pub fingerprint_off: BTreeSet<String>,
@@ -201,6 +203,7 @@ impl Default for Settings {
             keep: BTreeSet::new(),
             notifications: false,
             save_passwords: true,
+            skip_banks: true,
             fingerprint: 1,
             fingerprint_off: BTreeSet::new(),
             saver: "auto".into(),

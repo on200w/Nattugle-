@@ -80,6 +80,9 @@ function safeStorage() {
   };
 }
 
+/** Er disken kryptert? Uten svar sier vi ja, så ingen blir bedt om noe de alt har gjort. */
+const vault = () => (MAC ? run('/usr/bin/fdesetup', ['status']).then((x) => !/FileVault is Off/.test(x), () => true) : Promise.resolve(true));
+
 let sure = 0;
 /** Er det eieren som sitter der? Spør med Touch ID der Mac-en har det, og ikke igjen de neste to minuttene. */
 async function owner() {
@@ -125,4 +128,4 @@ function swap(fresh) {
 const after = (what, arg) => spawn('/bin/sh', ['-c', `while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.2; done; ${what}`, 'sh', String(process.pid), arg], { detached: true, stdio: 'ignore' }).unref();
 const reopen = () => after('/usr/bin/open "$2"', bundle());
 
-module.exports = { MAC, PC: MAC ? 'Mac-en' : 'PC-en', bundle, run, menuBar, safeStorage, owner, quarantine, replaceable, unpack, swap, reopen };
+module.exports = { MAC, PC: MAC ? 'Mac-en' : 'PC-en', bundle, run, menuBar, safeStorage, owner, vault, quarantine, replaceable, unpack, swap, reopen };

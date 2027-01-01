@@ -2,7 +2,7 @@
   {"v": "0.18.0", "points": [
     ["E-post ved siden av fanen", "Velg Gmail, Outlook eller iCloud, så får du en konvolutt i verktøylinjen. Trykk på den for å åpne e-posten ved siden av siden du er på. Lukker du panelet, frigjøres minnet, men du får fortsatt varsel når det kommer noe nytt mens Nattugle er åpen.", "epost"],
     ["Nattugle på engelsk", "Språket følger maskinen. Du kan bytte mellom norsk og engelsk under Utseende i innstillingene."],
-    ["Tryggere passord og innlogging", "Passord du kopierer, fjernes fra utklippstavlen etter et minutt og lagres ikke i utklippsloggen. Har Mac-en Touch ID, må du bekrefte med den før et passord vises. Banker og nettsteder du har lagret passord for, åpnes aldri ukryptert."]
+    ["Tryggere passord og innlogging", "Passord du kopierer, fjernes fra utklippstavlen etter et minutt og lagres ikke i utklippsloggen. Har Mac-en Touch ID, må du bekrefte med den før et passord vises. Banker og nettsteder du har lagret passord for, åpnes aldri ukryptert, og Nattugle tilbyr ikke lenger å lagre passordet til banken."]
   ]},
   {"v": "0.17.3", "points": [
     ["Tydeligere innstillinger", "Innstillinger som var lette å misforstå, har fått nytt navn og en kort forklaring. «Norske nettsteder» heter nå «Annonser på norske nettsider», for den fjerner reklame der og blokkerer ikke sidene. Ingen av valgene dine er endret."],
