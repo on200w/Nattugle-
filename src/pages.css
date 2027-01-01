@@ -206,6 +206,8 @@ button.clock{background:none;color:inherit;padding:0;width:fit-content;max-width
 .welcome main{max-width:640px;padding-top:9vh}
 .welcome h1{font-size:32px;line-height:1.2;margin-bottom:12px;outline:0}
 .welcome section{padding:0}
+#spraak{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:32px}
+#spraak button{min-width:110px;padding:9px 20px;font-size:16px}
 .welcome .logo svg{width:88px;height:88px;margin-bottom:26px}
 .welcome section>.row:last-child,.welcome #standard .row{border:0}
 .lead{font-size:17px;margin-bottom:26px;max-width:56ch}

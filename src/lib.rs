@@ -174,6 +174,13 @@ impl Core {
             "set" => {
                 let ok = st.settings.set(s("key"), m["value"].clone());
                 if ok {
+                    // Det første arbeidsområdet får navnet på det nye språket, så lenge brukeren ikke har gitt det et eget.
+                    if s("key") == "language" && !st.settings.welcomed {
+                        let (from, to) = if st.lang().0 { ("Privat", "Private") } else { ("Private", "Privat") };
+                        if let Some(r) = st.settings.rooms.first_mut().filter(|r| r.name == from) {
+                            r.name = to.into();
+                        }
+                    }
                     st.touch();
                 }
                 ok.into()
