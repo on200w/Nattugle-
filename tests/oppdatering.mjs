@@ -43,6 +43,8 @@ const link = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu'
 const target = (l = link) => { try { return ps(`(New-Object -ComObject WScript.Shell).CreateShortcut('${l}').TargetPath`); } catch { return ''; } };
 const inStart = () => { try { return ps(`(Get-StartApps | ? Name -eq '${build.productName}').AppID`); } catch { return ''; } };
 must('snarveien finnes før oppdateringen', existsSync(link));
+// Prøvene av utviklingsutgaven kan ha latt motoren lage sin egen snarvei med samme app-ID. Da viser Start-menyen den i stedet.
+rmSync(path.join(path.dirname(link), 'Electron.lnk'), { force: true });
 const entries = () => `${ps("Get-StartApps | ? { $_.Name -match 'nattugle|electron' -or $_.AppID -match 'nattugle|electron' } | % { $_.Name + ' = ' + $_.AppID }")} | ${readdirSync(path.dirname(link)).join(', ')} | ${target()}`;
 console.log('     før varselet:', entries());
 must('Start-menyen viser Nattugle før varselet', await until(() => inStart() === build.appId, 60e3));

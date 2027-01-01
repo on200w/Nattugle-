@@ -159,7 +159,7 @@ module.exports = (ui, test) => {
     if (!store.settings.mail_notify) return;
     test?.told.push(unread);
     // Windows lar den som varsler, skrive om snarveien i Start-menyen. En prøve ville pekt den til utviklingsutgaven.
-    if (!Notification.isSupported() || (test && process.platform === 'win32')) return;
+    if ((test && process.platform === 'win32') || !Notification.isSupported()) return;
     note?.close();
     note = new Notification({ title: tr('Ny e-post'), body: unread === 1 ? tr('1 ulest i {0}', service().name) : tr('{0} uleste i {1}', unread, service().name) });
     note.on('click', () => { ui.show(); toggle(true); });
