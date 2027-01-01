@@ -740,11 +740,14 @@ function menuLine() {
 
 // ---- meldinger fra sidene og grensesnittet ----
 
+/** Motoren lar enhver side lukke fanen sin. Som i andre nettlesere skal bare et vindu en side har åpnet, kunne lukke seg selv. */
+const STAY = 'window.close = new Proxy(window.close, { apply() {} });\n';
+
 ipcMain.on('script', (e, url) => {
   let code = '';
-  const room = tabOf(e.sender)?.room;
+  const tab = tabOf(e.sender), room = tab?.room;
   // Rammen har ikke fått den nye adressen ennå, så den kommer fra preload.js, som siden ikke når.
-  try { code = op('script', { room, url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; code = tellGoogle(url) + code; } catch (x) { console.error(x); }
+  try { code = op('script', { room, url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; code = tellGoogle(url) + code; if (tab && !tab.given) code = STAY + code; } catch (x) { console.error(x); }
   e.returnValue = code; // sendes med en gang, så den kan bare settes én gang
 });
 

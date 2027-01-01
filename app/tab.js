@@ -28,7 +28,7 @@ class Tab {
   /** `ui` er vinduet: { attach, detach, changed, close, open, fullscreen, contextMenu, key, icon, theme } */
   constructor(ui, url, title = '', room = 0) {
     Object.assign(this, {
-      ui, room, session: ui.session(room), id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, home: '', homeIcon: '', crashed: false,
+      ui, room, session: ui.session(room), id: nextId++, url, title, view: null, loading: false, audio: false, muted: false, pinned: false, home: '', homeIcon: '', crashed: false, given: false,
       auth: null, login: null, loginName: null, dirty: false, icon: '', lastActive: Date.now(), history: null, origins: new Set(), upgraded: '', request: 0, touched: 0, redo: null, leaving: 0, spoken: 0, quiet: false,
     });
     this.resetTraffic();
@@ -157,6 +157,7 @@ class Tab {
     if (this.wc) return this.wc;
     const view = given ? new WebContentsView({ webContents: given }) : new WebContentsView({ webPreferences: { ...PREFS, session: this.session } });
     this.view = view;
+    this.given = !!given;
     this.paint();
     const wc = view.webContents;
     wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
