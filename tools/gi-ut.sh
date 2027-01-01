@@ -20,8 +20,10 @@ mac=$(sed -n 's/^version: *//p' dist/latest-mac.yml)
 if [ "$ute" ]; then
   [ "$mac" = "$v" ] || exit 0
   # latest-mac.yml til slutt, så ingen får vite om en fil som ikke er der.
-  gh release upload "v$v" dist/Nattugle-Chromium-Mac-* --clobber
-  gh release upload "v$v" dist/SHA256SUMS.txt dist/latest-mac.yml --clobber
+  # GitHub svarer av og til med en feil midt i byttet. Da mangler filer til de er lastet opp igjen.
+  last_opp() { for i in 1 2 3 4; do gh release upload "v$v" "$@" --clobber && return; sleep 30; done; return 1; }
+  last_opp dist/Nattugle-Chromium-Mac-*
+  last_opp dist/SHA256SUMS.txt dist/latest-mac.yml
   gh release edit "v$v" --notes-file tekst.md
 else
   gh release create "v$v" dist/Nattugle-Chromium-installer.exe dist/Nattugle-Chromium-installer.exe.blockmap dist/latest.yml dist/Nattugle-Chromium-Mac-* dist/latest-mac.yml dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Nattugle $v" --notes-file tekst.md
