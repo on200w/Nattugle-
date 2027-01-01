@@ -39,6 +39,7 @@ const PAGES = {
   'butikk.test/': doc(`<nav><button onclick="window.feil=1">Avvis</button></nav><div class=cookie-banner>Vi bruker informasjonskapsler <a href="/les-mer">Avvis</a><button onclick="window.ja=1">Godta alle</button><button onclick="window.nei=(window.nei||0)+1;this.closest('div').remove()">Kun nødvendige</button></div>`),
   'www.youtube.com/watch': doc(`<script>var ytInitialPlayerResponse={videoDetails:{title:'v'},adPlacements:[1],playerAds:[1],adSlots:[1]};window.parsed=JSON.parse('{"videoDetails":{"title":"v"},"adPlacements":[1],"playerAds":[1]}')</script>`),
   'sprett.test/': doc(`<button id=b onclick="window.open('https://andre.test/')">åpne</button><script>window.auto=window.open('https://andre.test/')</script>`),
+  'lukker.test/': doc(`<iframe srcdoc="<script>parent.close()</script>"></iframe><script>window.close();setTimeout(()=>{window.close();window.proevd=1},200)</script><button id=b onclick="window.open('https://lukker.test/vindu')">åpne</button>`), 'lukker.test/vindu': doc('<script>setTimeout(()=>window.close(),300)</script>'),
   'slem.test/': doc(`<iframe src="nattugle://app/settings"></iframe><script>setTimeout(()=>{location.href='nattugle://app/settings'},100)</script>`),
   'bar.test/': doc('<p>svart tekst</p>'), 'mork.test/': doc('<meta name=color-scheme content="dark"><p>lys tekst</p>'),
   'accounts.google.com/v3/signin': doc('<script>window.sett={ua:navigator.userAgent,app:navigator.appVersion,kjerner:navigator.hardwareConcurrency,merker:navigator.userAgentData?.brands.map((b)=>b.brand)}</script>'),
@@ -226,6 +227,14 @@ await click('#b');
 check('vindu brukeren åpner, får egen fane med forbindelse', await until(async () => (await state()).tabs.length === n + 1 && (await url()) === 'https://andre.test/' && (await page('window.hadOpener'))), await state());
 await main((x) => x.act('close'));
 check('lukket fane går tilbake til forrige', await until(async () => (await url()) === 'https://sprett.test/'));
+
+// Sider som lukker seg selv
+n = (await state()).tabs.length;
+await visit('lukker.test', 'https://lukker.test/');
+check('en side kan ikke lukke en fane brukeren har åpnet', (await until(() => page('window.proevd'))) === 1 && await sleep(400).then(async () => (await state()).tabs.length === n && (await url()) === 'https://lukker.test/'), await state());
+let opened = 0;
+await click('#b');
+check('et vindu siden har åpnet, kan lukke seg selv', await until(async () => { opened ||= +((await url()) === 'https://lukker.test/vindu'); return opened && (await state()).tabs.length === n && (await url()) === 'https://lukker.test/'; }), { opened, ...(await state()) });
 
 // Tillatelser
 check('varsler avslås uten å spørre', (await page('Notification.requestPermission()')) === 'denied' && !(await asked()).length);
