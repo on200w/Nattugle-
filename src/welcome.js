@@ -20,6 +20,12 @@ $$('.next').forEach((b) => (b.onclick = () => show(at + 1)));
 $('.back').onclick = () => show(at - 1);
 $$('.done').forEach((b) => (b.onclick = () => send({ t: 'welcomed' })));
 
+// Språket velges aller først. Det PC-en står på, er valgt på forhånd, og siden tegnes på nytt når det byttes.
+$$('#spraak button').forEach((b) => {
+  b.setAttribute('aria-pressed', b.value === DATA.lang);
+  b.onclick = () => { if (b.value !== DATA.lang) set('language', b.value); };
+});
+
 // Bokmerker
 const many = (n) => (n === 1 ? tr('1 bokmerke') : tr('{0} bokmerker', n.toLocaleString(document.documentElement.lang)));
 const say = (text) => { $('#result').textContent = text; };

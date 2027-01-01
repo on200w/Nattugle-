@@ -172,7 +172,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 "welcome",
                 theme,
                 &own(l, &l.html(&include_str!("welcome.html").replace("EPOST", include_str!("mail.html")))).replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
-                &[&data(serde_json::json!({"mac": keys::mac(), "settings": st.shown_settings(), "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), &own(l, include_str!("standard.js")), include_str!("anbefalt.js"), &own(l, include_str!("mail.js")), &own(l, include_str!("welcome.js"))].concat(),
+                &[&data(serde_json::json!({"mac": keys::mac(), "lang": l.code(), "settings": st.shown_settings(), "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), &own(l, include_str!("standard.js")), include_str!("anbefalt.js"), &own(l, include_str!("mail.js")), &own(l, include_str!("welcome.js"))].concat(),
             )
         }
         "rooms" => page(
