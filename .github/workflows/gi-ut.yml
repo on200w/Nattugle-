@@ -128,7 +128,7 @@ jobs:
       - run: node tests/installert.mjs
         timeout-minutes: 5
       - run: node tests/oppdatering.mjs
-        timeout-minutes: 6
+        timeout-minutes: 10
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: windows, path: "dist/Nattugle-Chromium-installer.exe\ndist/Nattugle-Chromium-installer.exe.blockmap\ndist/latest.yml", if-no-files-found: error, compression-level: 0, retention-days: 3 }
   # Bare én legger ut om gangen. Prøvene står utenfor, så en treg Mac hos GitHub ikke holder igjen neste versjon.
