@@ -35,7 +35,6 @@ await new Promise((r) => server.once('listening', r));
 const dir = [name, build.productName].map((d) => path.join(process.env.LOCALAPPDATA, 'Programs', d)).find(existsSync), exe = path.join(dir, build.productName + '.exe');
 const config = path.join(dir, 'resources', 'app-update.yml');
 must('den installerte ser etter utgivelser på GitHub', /provider: github/.test(readFileSync(config, 'utf8')) && /repo: Nattugle-/.test(readFileSync(config, 'utf8')));
-writeFileSync(config, `provider: generic\nurl: http://127.0.0.1:${server.address().port}/\nupdaterCacheDirName: ${name}-updater\n`);
 const installed = () => { try { return ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`); } catch { return ''; } };
 must(`har ${version} (${installed()})`, installed().startsWith(version));
 
@@ -69,6 +68,7 @@ must('Start-menyen viser Nattugle før varselet', await until(() => inStart() ==
   must('Start-menyen viser fortsatt Nattugle', await until(() => inStart() === build.appId, 60e3));
   must('med riktig mål, og bare én snarvei', target().toLowerCase() === exe.toLowerCase() && readdirSync(path.dirname(link)).filter((f) => /nattugle/i.test(f)).length === 1);
 }
+writeFileSync(config, `provider: generic\nurl: http://127.0.0.1:${server.address().port}/\nupdaterCacheDirName: ${name}-updater\n`);
 rmSync(link);
 // Brukes en snarvei mens filene byttes ut, peker Windows den til den gamle versjonen i en midlertidig mappe som så slettes.
 const desk = path.join(ps("[Environment]::GetFolderPath('Desktop')"), build.productName + '.lnk'), wrong = path.join(tmpdir(), 'nsaTest.tmp', 'old-install', build.productName + '.exe');
