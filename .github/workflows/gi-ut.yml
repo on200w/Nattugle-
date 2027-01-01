@@ -133,7 +133,7 @@ jobs:
         with: { name: windows, path: "dist/Nattugle-Chromium-installer.exe\ndist/Nattugle-Chromium-installer.exe.blockmap\ndist/latest.yml", if-no-files-found: error, compression-level: 0, retention-days: 3 }
   # Bare én legger ut om gangen. Prøvene står utenfor, så en treg Mac hos GitHub ikke holder igjen neste versjon.
   utgivelse:
-    needs: windows
+    needs: [windows, mac] # 0.18.0 går ut på begge samtidig. Etterpå venter ikke Windows på Mac igjen
     concurrency: utgivelse-windows
     runs-on: ubuntu-latest
     timeout-minutes: 10
