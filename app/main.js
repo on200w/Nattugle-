@@ -11,14 +11,18 @@ const { Tab, internal, isWeb, originOf, pageUrl, plainUrl } = require('./tab');
 const importer = require('./import');
 const standard = require('./standard');
 const extensions = require('./extensions');
-const { MAC, bundle, menuBar } = require('./mac');
+const { MAC, bundle, menuBar, owner } = require('./mac');
+const secret = require('./copy');
 const saver = require('./saver');
 const locks = require('./lock')(() => store.save(sessionNow()));
 
 const { op, SECRET } = store;
 const LOCAL = process.env.LOCALAPPDATA || app.getPath('appData');
-const DIR = process.env.NATTUGLE_DATA || path.join(LOCAL, 'Nattugle Chromium'); // «Nattugle» er datamappen til 0.2
-fs.mkdirSync(DIR, { recursive: true });
+const HOME = path.join(LOCAL, 'Nattugle Chromium'), DIR = process.env.NATTUGLE_DATA || HOME; // «Nattugle» er datamappen til 0.2
+fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });
+if (process.platform !== 'win32') try { fs.chmodSync(DIR, 0o700); } catch {} // andre brukere på maskinen skal ikke kunne se i den
+// Ingen andre programmer får fjernstyre Nattugle med brukerens egne data. Chrome gjør det samme. Prøvene har sin egen mappe.
+if (path.resolve(DIR) === path.resolve(HOME)) for (const s of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address', 'remote-allow-origins']) app.commandLine.removeSwitch(s);
 app.setPath('userData', path.join(DIR, 'profil'));
 app.setAppUserModelId('no.nattugle.chromium');
 
@@ -93,7 +97,7 @@ const boxes = require('./ask')({
 });
 const { ask } = boxes;
 /** Fanen eller e-postpanelet en melding kom fra. */
-const owner = (wc) => tabs.find((t) => t.wc === wc) || (wc && mail?.wc === wc ? mail.tab : undefined);
+const tabOf = (wc) => tabs.find((t) => t.wc === wc) || (wc && mail?.wc === wc ? mail.tab : undefined);
 /** Gir tastaturet til boksen som venter på svar. Den er tegnet når meldingen kommer frem. */
 function focusBox() { ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'boxfocus' })); }
 /** Gir tastaturet til feltet for PIN eller passord. */
@@ -291,6 +295,9 @@ const tabUi = {
 };
 
 const home = () => (store.settings.home ? op('resolve', { q: store.settings.home }) : pageUrl('start'));
+
+/** En http-adresse brukeren har lagret passord for over https. Den skal aldri åpnes ukryptert. */
+tabUi.strict = (t, url) => passwords.match(t.room, originOf(url)).length > 0;
 
 /** Åpner en ny fane. Med `webContents` har en side åpnet vinduet selv, og motoren laster adressen. */
 function open(url, { opener = null, background = false, webContents = null, pinned = false, title = '', room = opener?.room ?? store.room } = {}) {
@@ -529,6 +536,7 @@ function endSecret() {
   lastIn.delete(SECRET);
   for (let i = closed.length; i--;) if (closed[i].room === SECRET) closed.splice(i, 1);
   net.endSecret(store.room);
+  forgetCerts(SECRET);
   say(tr('Inkognito er lukket. Historikk, informasjonskapsler og innlogginger derfra er slettet.'));
 }
 
@@ -734,14 +742,14 @@ function menuLine() {
 
 ipcMain.on('script', (e, url) => {
   let code = '';
-  const room = owner(e.sender)?.room;
+  const room = tabOf(e.sender)?.room;
   // Rammen har ikke fått den nye adressen ennå, så den kommer fra preload.js, som siden ikke når.
   try { code = op('script', { room, url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; code = tellGoogle(url) + code; } catch (x) { console.error(x); }
   e.returnValue = code; // sendes med en gang, så den kan bare settes én gang
 });
 
 ipcMain.on('page', (e, m) => {
-  const f = e.senderFrame, t = owner(e.sender);
+  const f = e.senderFrame, t = tabOf(e.sender);
   if (!t || !f || f.parent || !m) return; // bare hovedrammen får snakke med nettleseren
   const url = f.url;
   if (t.room === store.MAIL) {
@@ -884,10 +892,11 @@ async function passwordPage(t, m) {
   const tell = (extra) => { t.post({ t: 'passwords', on: store.settings.save_passwords, ...passwords.all(room), ...extra }); push(); };
   if (m.t === 'passwords') tell();
   if (m.t === 'password-on') { set('save_passwords', !!m.on); tell(); }
+  // Har Mac-en Touch ID, må eieren bekrefte før et passord vises, kopieres eller lagres i en fil.
+  if (['password-show', 'password-copy', 'password-export'].includes(m.t) && (!(await owner()) || shut(room))) return;
   if (m.t === 'password-show' && x) t.post({ t: 'password', id: x.id, password: x.password });
   if (m.t === 'password-copy' && x) {
-    clipboard.writeText(x.password);
-    setTimeout(() => { if (clipboard.readText() === x.password) clipboard.clear(); }, 60e3);
+    await secret.copy(x.password);
     say(tr('Passordet er kopiert. Det fjernes fra utklippstavlen om et minutt.'));
   }
   if (m.t === 'password-save') { const ok = x ? passwords.edit(room, x.id, String(m.url), String(m.user), String(m.password)) : !!passwords.add(room, [m]); tell({ saved: ok }); }
@@ -1041,6 +1050,7 @@ async function quit() {
   if (store.settings.clear_on_exit) { for (const r of store.settings.rooms) await net.room(r.id).clearAll().catch(console.error); await net.room(store.MAIL).clearAll().catch(console.error); last.leftover = []; last.leftovers = {}; }
   store.save(last);
   await passwords.done();
+  await secret.clear().catch(log);
   for (const id of [...store.settings.rooms.map((r) => r.id), ...(store.settings.mail ? [store.MAIL] : [])]) await net.room(id).session.cookies.flushStore().catch(() => {});
   crash.done();
   if (!update.finish()) app.exit(0);
@@ -1102,6 +1112,26 @@ app.on('login', (e, wc, d, info, done) => {
   if (t.id === active) { stack(); push(); ui.webContents.focus(); }
 });
 
+// Et nettsted kan be om et sertifikat som viser hvem brukeren er. Uten dette sender motoren det første den finner, uten å spørre.
+const shownCerts = new Map(); // arbeidsområde og nettsted → svaret, til Nattugle lukkes
+const forgetCerts = (room) => { for (const k of shownCerts.keys()) if (k.startsWith(`${room} `)) shownCerts.delete(k); };
+app.on('select-client-certificate', async (e, wc, url, list, done) => {
+  e.preventDefault();
+  const t = tabOf(wc);
+  let host = '';
+  try { host = new URL(url.includes('://') ? url : `https://${url}`).host; } catch {}
+  if (!t || !host || shut(t.room === store.MAIL ? store.room : t.room)) return done();
+  const key = `${t.room} ${host}`;
+  if (!shownCerts.has(key)) shownCerts.set(key, (async () => {
+    for (const c of list.slice(0, 5)) {
+      if (await ask(tr('Vise hvem du er?'), `${tr('{0} ber om et sertifikat fra {1}. Da får nettstedet vite navnet som står i det.', host, MAC ? tr('Mac-en') : tr('PC-en'))}\n\n${tr('Velg bare å vise det hvis du skal logge inn der med et sertifikat.')}`, { what: tr('{0} (fra {1})', c.subjectName, c.issuerName), yes: tr('Vis sertifikatet'), no: tr('Ikke vis'), sign: 'key' })) return c.fingerprint;
+    }
+    return '';
+  })());
+  const print = await shownCerts.get(key), c = print && list.find((x) => x.fingerprint === print);
+  if (c) done(c); else done();
+});
+
 app.whenReady().then(async () => {
   const s = store.open(DIR, [path.join(LOCAL, 'Nattugle'), path.join(LOCAL, 'Vern')]);
   filters = require('./filters');
@@ -1114,7 +1144,7 @@ app.whenReady().then(async () => {
   });
   mail = require('./mail')({
     tab: { ...tabUi, key: mailKey, contextMenu: (t, p) => menus.page(t, p, { x: p.x + mailAt.x, y: p.y + mailAt.y, flip: p.x + mailAt.x }), place: (view, on) => { view.setVisible(on); win.contentView.addChildView(view, 0); stack(); layout(); } },
-    session: () => net.room(store.MAIL).session, clear: () => net.room(store.MAIL).clearAll(), hidden: () => shut() || full, changed: push, layout: () => { stack(); layout(); },
+    session: () => net.room(store.MAIL).session, clear: () => { forgetCerts(store.MAIL); return net.room(store.MAIL).clearAll(); }, hidden: () => shut() || full, changed: push, layout: () => { stack(); layout(); },
     front: () => !win.isDestroyed() && win.isFocused(), show, open: (url) => open(url), focusPage, ask,
   }, TEST);
   net = require('./net').setup({
@@ -1188,4 +1218,4 @@ app.whenReady().then(async () => {
   app.exit(1);
 });
 
-if (TEST) globalThis.nattugle = { crash, get mail() { return mail; }, set, machine: TEST, realMachine: saver.machine, get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, openSecret, endSecret, goRoom, addRoom, removeRoom, lockRoom, lockUnused, used, passwordNote: () => { const t = current(); t.login = { origin: originOf(t.url), user: 'hemmelig-ny', password: 'x', time: Date.now() }; offerPassword(t); }, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };
+if (TEST) globalThis.nattugle = { crash, secret, get mail() { return mail; }, set, machine: TEST, realMachine: saver.machine, get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, openSecret, endSecret, goRoom, addRoom, removeRoom, lockRoom, lockUnused, used, passwordNote: () => { const t = current(); t.login = { origin: originOf(t.url), user: 'hemmelig-ny', password: 'x', time: Date.now() }; offerPassword(t); }, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

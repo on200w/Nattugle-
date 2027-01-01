@@ -985,5 +985,18 @@
  "Innlogging": "Sign-in",
  "Den er skilt fra fanene og arbeidsområdene dine.": "It is separate from your tabs and workspaces.",
  "Logg ut av e-posten": "Sign out of email",
- " der": " there"
+ " der": " there",
+ "Vise hvem du er?": "Show who you are?",
+ "{0} ber om et sertifikat fra {1}. Da får nettstedet vite navnet som står i det.": "{0} is asking for a certificate from {1}. The website will then learn the name in it.",
+ "Velg bare å vise det hvis du skal logge inn der med et sertifikat.": "Only show it if you are going to sign in there with a certificate.",
+ "{0} (fra {1})": "{0} (from {1})",
+ "Ikke vis": "Don't show",
+ "vise lagrede passord": "show saved passwords",
+ "E-post ved siden av fanen": "Email next to your tab",
+ "Velg Gmail, Outlook eller iCloud, så får du en konvolutt i verktøylinjen. Trykk på den for å åpne e-posten ved siden av siden du er på. Lukker du panelet, frigjøres minnet, men du får fortsatt varsel når det kommer noe nytt mens Nattugle er åpen.": "Choose Gmail, Outlook or iCloud, and you get an envelope in the toolbar. Click it to open your email next to the page you're on. When you close the panel the memory is freed, but you're still notified when something new arrives while Nattugle is open.",
+ "Nattugle på engelsk": "Nattugle in English",
+ "Språket følger maskinen. Du kan bytte mellom norsk og engelsk under Utseende i innstillingene.": "The language follows your computer. You can switch between Norwegian and English under Appearance in settings.",
+ "Tryggere passord og innlogging": "Safer passwords and sign-in",
+ "Passord du kopierer, fjernes fra utklippstavlen etter et minutt og lagres ikke i utklippsloggen. Har Mac-en Touch ID, må du bekrefte med den før et passord vises. Banker og nettsteder du har lagret passord for, åpnes aldri ukryptert.": "Passwords you copy are removed from the clipboard after a minute and are not kept in the clipboard history. If your Mac has Touch ID, you confirm with it before a password is shown. Banks and websites you have saved a password for are never opened unencrypted.",
+ "Vis sertifikatet": "Show certificate"
 }

@@ -199,7 +199,11 @@
   ". Koden er åpen, så alle kan": ". The code is open, so anyone can",
   "kontrollere det som står her": "check what is written here",
   "Hva Nattugle lagrer på maskinen din, og hvem nettleseren kontakter på nettet.": "What Nattugle stores on your computer, and whom the browser contacts.",
-  "https://on200w.github.io/Nattugle-/personvern.html": "https://on200w.github.io/Nattugle-/en/privacy.html"
+  "https://on200w.github.io/Nattugle-/personvern.html": "https://on200w.github.io/Nattugle-/en/privacy.html",
+  "E-posttjenesten din, hvis du har valgt en": "Your email service, if you have chosen one",
+  "Velger du Gmail, Outlook eller iCloud til e-postpanelet, spør Nattugle tjenesten om antallet uleste omtrent hvert andre minutt. Bare antallet hentes, ikke avsender eller emne. Innloggingen blir på maskinen din.": "If you choose Gmail, Outlook or iCloud for the email panel, Nattugle asks the service for the number of unread emails about every two minutes. Only the number is fetched, not senders or subjects. The sign-in stays on your computer.",
+  "E-posten ved siden av fanen": "Email next to your tab",
+  "Velg Gmail, Outlook eller iCloud og åpne den i et panel. Når panelet er lukket, frigjøres minnet, men du får fortsatt varsel om ny e-post.": "Choose Gmail, Outlook or iCloud and open it in a panel. When the panel is closed the memory is freed, but you're still notified about new email."
  },
  "skript": {
   "Send lenken til datamaskinen": "Send the link to your computer",

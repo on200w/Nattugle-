@@ -366,8 +366,12 @@ impl Core {
                 url.into()
             }
             "http_ok" => {
-                self.http_ok.insert(s("host").into());
-                Value::Null
+                let h = s("host");
+                let ok = !scam::is_official(scam::root(h));
+                if ok {
+                    self.http_ok.insert(h.into());
+                }
+                ok.into()
             }
             "nav" => self.nav(s("url"), on("form"), s("upgraded")),
             "check" => self.check(s("url"), s("top"), s("source"), s("kind"), s("method")),
@@ -524,6 +528,8 @@ mod tests {
             assert_eq!(c.op("proceed", &json!({"page": page})), u);
             assert_eq!(nav(&mut c, u), json!({}), "{u}");
         }
+        // Svarer ikke banken over https, prøves den ikke ukryptert.
+        assert_eq!((c.op("http_ok", &json!({"host": "www.dnb.no"})), c.op("http_ok", &json!({"host": "c.no"}))), (json!(false), json!(true)));
         // Innsendte skjemaer stoppes bare av svindelvernet.
         assert_eq!(c.op("nav", &json!({"url": "http://b.no/", "form": true})), json!({}));
         assert!(c.op("nav", &json!({"url": "https://dnb-login.com/", "form": true}))["page"].is_string());

@@ -79,7 +79,9 @@
       "icon": "assets/logo/nattugle-mac.png",
       "category": "public.app-category.productivity",
       "identity": "-",
-      "hardenedRuntime": false,
+      "hardenedRuntime": true,
+      "entitlements": "assets/mac.entitlements",
+      "entitlementsInherit": "assets/mac.entitlements",
       "gatekeeperAssess": false,
       "electronLanguages": [
         "nb",

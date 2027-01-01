@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile, spawn } = require('node:child_process');
+const { systemPreferences } = require('electron');
 
 const MAC = process.platform === 'darwin';
 /** Selve programmet, som /Applications/Nattugle.app. */
@@ -79,6 +80,15 @@ function safeStorage() {
   };
 }
 
+let sure = 0;
+/** Er det eieren som sitter der? Spør med Touch ID der Mac-en har det, og ikke igjen de neste to minuttene. */
+async function owner() {
+  if (!MAC || Date.now() < sure || !systemPreferences.canPromptTouchID()) return true;
+  try { await systemPreferences.promptTouchID(tr('vise lagrede passord')); } catch { return false; }
+  sure = Date.now() + 120e3;
+  return true;
+}
+
 // ---- nedlastinger ----
 
 /** Merker filen som hentet fra nettet, så macOS kontrollerer den før den åpnes. */
@@ -115,4 +125,4 @@ function swap(fresh) {
 const after = (what, arg) => spawn('/bin/sh', ['-c', `while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.2; done; ${what}`, 'sh', String(process.pid), arg], { detached: true, stdio: 'ignore' }).unref();
 const reopen = () => after('/usr/bin/open "$2"', bundle());
 
-module.exports = { MAC, PC: MAC ? 'Mac-en' : 'PC-en', bundle, run, menuBar, safeStorage, quarantine, replaceable, unpack, swap, reopen };
+module.exports = { MAC, PC: MAC ? 'Mac-en' : 'PC-en', bundle, run, menuBar, safeStorage, owner, quarantine, replaceable, unpack, swap, reopen };

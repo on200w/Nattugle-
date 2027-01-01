@@ -27,6 +27,7 @@ execFileSync('ditto', [`${disk}/Nattugle.app`, app]);
 sh('hdiutil', 'detach', disk);
 const seal = sh('codesign', '--verify', '--deep', '--strict', '--verbose=2', app);
 must('signaturen henger sammen', seal.ok, seal.text);
+must('andre programmer får ikke legge kode inn i den', /flags=\S*runtime/.test(sh('codesign', '-dv', app).text), sh('codesign', '-dv', app).text);
 must(`versjonen er ${version}`, plist('CFBundleShortVersionString') === version);
 must('bygget for riktig prosessor', sh('lipo', '-archs', exe).text === (arch === 'x64' ? 'x86_64' : 'arm64'));
 must('motorens lisenser er med', existsSync(`${app}/Contents/Resources/lisenser/LICENSES.chromium.html`));

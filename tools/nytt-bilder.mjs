@@ -17,7 +17,8 @@ await sleep(800);
 process.env.DISPLAY = DISPLAY;
 
 const site = (title, text) => `<!doctype html><meta charset=utf-8><title>${title}</title><body style="margin:0;font:17px/1.6 system-ui;background:#f6f4ee;color:#23302a"><header style="height:170px;background:linear-gradient(160deg,#87b7a4,#2f6a55)"></header><main style="padding:26px 40px"><h1 style="margin:0 0 8px">${title}</h1><p>${text}`;
-const SITES = { 'tur.test': site('Fjellturer', 'Ti turer for en lang helg, med kart og overnatting.'), 'mat.test': site('Oppskrifter', 'Suppe til kalde dager.'), 'nytt.test': site('Lokalavisen', 'Biblioteket holder søndagsåpent.') };
+const inbox = `<!doctype html><meta charset=utf-8><title>Innboks</title><style>body{margin:0;font:14px/1.5 system-ui;background:#1c211f;color:#e6ebe8}p{margin:0;padding:12px 16px;border-bottom:1px solid #2e3532}b{display:block}.les{opacity:.6}</style><p><b>Biblioteket</b>Boken du venter på, er klar<p><b>Turlaget</b>Søndagens tur går til Vettakollen<p class=les><b>Kari</b>Takk for sist!<p class=les><b>Borettslaget</b>Dugnad lørdag klokken 11`;
+const SITES = { 'mail.google.com': inbox, 'tur.test': site('Fjellturer', 'Ti turer for en lang helg, med kart og overnatting.'), 'mat.test': site('Oppskrifter', 'Suppe til kalde dager.'), 'nytt.test': site('Lokalavisen', 'Biblioteket holder søndagsåpent.') };
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', `${dir}/k.pem`, '-out', `${dir}/c.pem`, '-days', '2', '-subj', '/CN=nattugle'], { stdio: 'ignore' });
 /** En stor fil som kommer sakte nok til at bildet rekkes, og kan hentes i deler. */
 function film(q, r) {
@@ -28,7 +29,7 @@ function film(q, r) {
   r.on('close', () => clearInterval(t));
 }
 const pin = createHash('sha256').update(execFileSync('openssl', ['pkey', '-pubout', '-outform', 'DER', '-in', `${dir}/k.pem`])).digest('base64');
-const web = createServer({ key: readFileSync(`${dir}/k.pem`), cert: readFileSync(`${dir}/c.pem`) }, (q, r) => q.url.endsWith('.mp4') ? film(q, r) : r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(SITES[q.headers.host.split(':')[0]] || '')).listen(0, '127.0.0.1');
+const web = createServer({ key: readFileSync(`${dir}/k.pem`), cert: readFileSync(`${dir}/c.pem`) }, (q, r) => q.url.endsWith('.mp4') ? film(q, r) : q.url.endsWith('/feed/atom') ? r.writeHead(200, { 'Content-Type': 'application/atom+xml' }).end('<feed><fullcount>2</fullcount></feed>') : r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(SITES[q.headers.host.split(':')[0]] || '')).listen(0, '127.0.0.1');
 await sleep(100);
 
 const data = path.join(dir, 'data');
@@ -105,4 +106,8 @@ await save('nedlasting', [0, 0, 900, 300]);
 await set('side_tabs', true);
 { const id = await main((n) => n.addRoom('Jobb', '#5b8def')); await main((n, id) => { n.goRoom(id); n.op('lock_set', { id, lock: 'pin scrypt 32768 8 1 AA== AA==' }); n.act('lock'); }, id); await until(() => ui('!document.querySelector("#lock").hidden')); await sleep(600); await ui('for (const x of [1, 2, 3, 4]) document.execCommand("insertText", false, x)'); }
 await save('laas', [0, 0, 900, 510]);
+await main((n) => n.goRoom(0)); await visit('https://tur.test/'); await main((n) => n.set('mail_width', 320));
+await main((n) => n.set('mail', 'gmail')); await main((n) => n.act('mail')); await until(() => ui('!document.querySelector("#mail").hidden && document.querySelector(".mail .badge")?.textContent === "2"')); await sleep(1500);
+await ui('document.querySelector("#note .x")?.click()'); await sleep(400);
+await save('epost', [0, 0, 900, 420]);
 app.kill(); await app.gone; web.close(); process.exit();

@@ -107,7 +107,8 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 
 #page{grid-area:page;pointer-events:none}
 /* E-postpanelet tar plass fra siden, ikke over den. */
-body{--mail:clamp(300px,var(--mailw,640px),62vw)}
+/* Prosenten er av plassen siden og panelet deler, så siden beholder minst 320 piksler så lenge det går. */
+body{--mail:clamp(300px,var(--mailw,640px),max(50%,100% - 320px))}
 #mail{grid-area:page;justify-self:end;position:relative;display:flex;flex-direction:column;width:var(--mail);min-width:0;margin:0 var(--gap,0px) var(--gap,0px) 0;background:var(--bg);border-left:1px solid var(--line)}
 .frame #mail{border:0;border-radius:10px}
 #mail header{display:flex;align-items:center;gap:8px;height:38px;padding:0 4px 0 14px}
