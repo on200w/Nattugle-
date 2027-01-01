@@ -127,7 +127,8 @@ await main((n) => n.secret.copy('hemmelig-kopi', 1500));
 check('et kopiert passord kan limes inn', await clip() === 'hemmelig-kopi', await clip());
 check('og er merket så det ikke lagres', await main(async (n, list, e) => (await Promise.all(list.map((f) => e.clipboard.has(`electron application/osclipboard;format="${f}"`)))).every(Boolean), FORMATS), FORMATS);
 if (process.platform === 'win32') {
-  const seen = execFileSync('powershell', ['-NoProfile', '-STA', '-Command', "Add-Type -AssemblyName System.Windows.Forms; $d = [Windows.Forms.Clipboard]::GetDataObject(); $d.GetFormats() -join ' '; ($d.GetData('CanIncludeInClipboardHistory').ToArray()) -join ','"]).toString();
+  await main((n) => n.secret.copy('hemmelig-kopi', 60e3)); // PowerShell kan bruke flere sekunder på å starte
+  const seen = execFileSync('powershell', ['-NoProfile', '-STA', '-Command', "Add-Type -AssemblyName System.Windows.Forms; $d = [Windows.Forms.Clipboard]::GetDataObject(); $d.GetFormats() -join ' '; $s = $d.GetData('CanIncludeInClipboardHistory'); if ($s) { $s.ToArray() -join ',' }"]).toString();
   check('Windows ser merkene', FORMATS.every((f) => seen.includes(f)) && /0,0,0,0/.test(seen), seen);
   await main((n) => n.secret.copy('hemmelig-kopi', 1500));
 }
