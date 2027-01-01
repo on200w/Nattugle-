@@ -36,7 +36,7 @@ function serve(q, r) {
     if (key === 'outlook.live.com/owa/') return r.writeHead(302, { Location: '/mail/' }).end();
     if (key === 'outlook.live.com/mail/0/' && u.searchParams.get('prompt') && !now.refuse) return r.writeHead(302, { 'Set-Cookie': 'RPSSecAuth=1; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=99999', Location: '/mail/0/' }).end();
     if (key === 'outlook.live.com/mail/0/' || key === 'outlook.live.com/mail/') {
-      if (!c.includes('RPSSecAuth=1') || now.out) return html(r, '<title>Outlook</title><script>setTimeout(() => { location.href = "https://www.microsoft.com/nb-no/outlook"; }, 50)</script>');
+      if (!c.includes('RPSSecAuth=1') || now.out) return html(r, '<title>Laster</title><script>setTimeout(() => { location.href = "https://www.microsoft.com/nb-no/outlook"; }, 50)</script>');
       return html(r, inbox('Outlook', `<img src="/bilde.png"><script>fetch('/owa/0/service.svc?action=FindItem&app=Mail', { method: 'POST', headers: { authorization: 'MSAuth1.0 usertoken="${now.token}", type="MSACT"', 'x-anchormailbox': 'PUID:1', action: 'FindItem' }, body: '{}' })</script>`));
     }
     if (key === 'outlook.live.com/owa/0/service.svc') {
