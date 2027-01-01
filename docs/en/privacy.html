@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy in Nattugle</title>
+<meta name="description" content="What Nattugle stores on your computer, and whom the browser contacts.">
+<link rel="canonical" href="https://on200w.github.io/Nattugle-/personvern.html">
+<meta property="og:url" content="https://on200w.github.io/Nattugle-/en/privacy.html">
+<meta property="og:title" content="Privacy in Nattugle">
+<meta property="og:description" content="What Nattugle stores on your computer, and whom the browser contacts.">
+<meta property="og:image" content="https://on200w.github.io/Nattugle-/bilder/deling.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c2a20">
+<link rel="icon" href="../favicon.ico">
+<style>
+@font-face{font-family:Bricolage;src:url(../skrift/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0c2a20;color:#eef7f0;font:17px/1.6 "Segoe UI",system-ui,sans-serif}
+h1,h2,h3{font-family:Bricolage,"Segoe UI",sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5vw,56px)}h2{font-size:clamp(27px,3.2vw,36px)}h3{font-size:20px}
+p{margin:0}a{color:#ffc93c;text-underline-offset:3px}
+:focus-visible{outline:3px solid #ffc93c;outline-offset:3px;border-radius:4px}
+code{font:15px/1.5 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
+section,header{padding:clamp(36px,5vw,64px) max(5vw,20px)}
+section:nth-of-type(odd){background:#071a14}
+section>div,header>div{max-width:760px;margin:0 auto;display:grid;gap:18px}
+.hvem{display:grid;gap:0;margin-top:6px}
+.hvem>div{display:grid;gap:6px;padding:20px 0;border-top:1px solid #24513f}
+.dus{color:#b4cfc0}
+</style>
+</head>
+<body>
+<header><div>
+  <p><a href="./">Back to Nattugle</a></p>
+  <h1>Privacy in Nattugle</h1>
+  <p>Nattugle has no account and no server of its own, and collects no statistics about what you do. Bookmarks, history and passwords stay on your computer. This page says what is stored, and whom the browser contacts.</p>
+  <p class="dus">Applies to Nattugle 0.8.5 and newer. Last updated 29 December 2026.</p>
+</div></header>
+<main>
+<section><div>
+  <h2>This is stored on your computer</h2>
+  <p>Tabs, history, bookmarks, settings, extensions and what websites have stored are in <code>%LOCALAPPDATA%\Nattugle Chromium</code> on Windows and <code>~/Library/Application Support/Nattugle Chromium</code> on Mac. Each workspace has its own bookmarks, its own history and its own logins.</p>
+  <p>Nattugle also keeps one backup of the settings and bookmarks from the previous start in the same folder, in case a file gets damaged.</p>
+  <p>Saved passwords are encrypted with a key that Windows holds for your user, or a key in the keychain on Mac. They are only sent to the website you log in to. A program running as you on the computer can still read them, as in other browsers.</p>
+  <p>You can lock a workspace with a PIN or password. The lock hides the content from others who use Nattugle, but does not encrypt the data on disk.</p>
+  <p>On Mac the cookies are not encrypted, unlike on Windows. Turn on FileVault, and the whole disk is protected.</p>
+  <p>When you uninstall Nattugle, the folder is left behind. Delete it yourself if you want to remove everything.</p>
+</div></section>
+<section><div>
+  <h2>What Nattugle contacts by itself</h2>
+  <p>Those who receive a request always see your IP address. Nattugle does not send along which websites you visit.</p>
+  <div class="hvem">
+    <div><h3>GitHub, for new versions</h3><p>Nattugle checks for a new version at startup and every four hours. No number that could recognise you is sent along. Versions before 0.8.5 sent a random, fixed number.</p></div>
+    <div><h3>GitHub, for filter lists</h3><p>The lists of ads, tracking and scams are fetched every other day, without cookies. The addresses you open are checked against the lists on the computer.</p></div>
+    <div><h3>Google, only if you have extensions</h3><p>Nattugle asks Google about new versions after startup and every twelve hours. Google learns which extensions you have. The extensions are also downloaded from there.</p></div>
+  </div>
+</div></section>
+<section><div>
+  <h2>Who learns something when you use the web</h2>
+  <div class="hvem">
+    <div><h3>The search engine</h3><p>Searches from the address bar go to DuckDuckGo until you choose another one in Settings. The suggestions while you type come from your bookmarks and history, and are not sent out.</p></div>
+    <div><h3>The websites you open</h3><p>They see your IP address and what you do with them. Nattugle stops much of the tracking, but not all of it.</p></div>
+    <div><h3>Extensions you install</h3><p>Many extensions can read the pages you open. Nattugle shows what each extension gets access to before you install it. What it does with the information is described in the extension's own terms.</p></div>
+    <div><h3>GitHub, when you report a problem or send a suggestion</h3><p>“Report a problem or send a suggestion” in Nattugle opens the form on the website, with the version of Nattugle and of Windows or macOS and any error code filled in. You see it before you send. The form opens GitHub, and the message is only sent when you press the button there. It can be read by everyone.</p></div>
+  </div>
+</div></section>
+<section><div>
+  <h2>This website</h2>
+  <p>The site is hosted by GitHub, which sees your IP address when you open it. It also fetches the latest version number from GitHub. We use no cookies, ads or visitor statistics.</p>
+  <p>If you find something that is not right, you can <a href="./#problemer">tell us</a>. The code is open, so anyone can <a href="https://github.com/on200w/Nattugle-">check what is written here</a>.</p>
+</div></section>
+</main>
+</body>
+</html>

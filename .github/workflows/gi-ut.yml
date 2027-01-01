@@ -14,6 +14,9 @@ permissions:
   id-token: write # beviset på hvor filen er bygget
   attestations: write
   issues: write # sier fra hvis en automatisk utgivelse stopper
+# Prøvene leser norsk tekst, og maskinene hos GitHub er engelske.
+env:
+  NATTUGLE_LANG: nb
 jobs:
   ny:
     if: github.ref == 'refs/heads/main'

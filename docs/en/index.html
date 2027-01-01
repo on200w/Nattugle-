@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nattugle, the browser that stops ads and tracking</title>
+<meta name="description" content="Nattugle is a small browser for Windows and Mac that stops ads and tracking and warns about scam sites. Free and open source.">
+<link rel="canonical" href="https://on200w.github.io/Nattugle-/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://on200w.github.io/Nattugle-/en/">
+<meta property="og:title" content="Nattugle">
+<meta property="og:description" content="A small browser for Windows and Mac that stops ads and tracking and warns about scam sites.">
+<meta property="og:image" content="https://on200w.github.io/Nattugle-/bilder/deling.png">
+<meta property="og:image:alt" content="The Nattugle logo, a green owl with yellow eyes.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c2a20">
+<link rel="icon" href="../favicon.ico">
+<link rel="preload" href="../skrift/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Bricolage;src:url(../skrift/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:dark;--natt:#0c2a20;--dyp:#071a14;--skog:#123b2d;--gronn:#1f8f5a;--gul:#ffc93c;--lys:#eef7f0;--dus:#b4cfc0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--natt);color:var(--lys);font:17px/1.6 "Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Bricolage,"Segoe UI",sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5.4vw,64px);font-weight:750;letter-spacing:-.02em}
+h2{font-size:clamp(30px,3.6vw,44px);font-weight:700;letter-spacing:-.015em}
+h3{font-size:21px;font-weight:650}
+p{margin:0;max-width:62ch}
+a{color:var(--gul);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--gul);outline-offset:3px;border-radius:4px}
+img{display:block;max-width:100%;height:auto}
+.b{padding:clamp(56px,8vw,104px) max(5vw,20px)}
+.i{max-width:1160px;margin:0 auto}
+.dus{color:var(--dus)}
+.knapp{display:inline-block;padding:15px 26px;border-radius:12px;background:var(--gul);color:var(--dyp);font-weight:700;font-size:18px;text-decoration:none}
+.knapp:hover{background:#ffd868}
+.nedlasting{display:flex;flex-wrap:wrap;gap:12px}
+.nedlasting .knapp{display:inline-flex;align-items:center;gap:12px}
+.nedlasting svg{width:20px;height:20px;flex:none;fill:currentColor}
+.nedlasting [data-mac] svg{width:22px;height:22px;margin-top:-3px}
+
+header{position:relative;overflow:hidden;background:linear-gradient(#0a241c,#14503a);min-height:min(max(760px,50vw),94vh);display:flex;flex-direction:column}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+nav{position:relative;display:flex;gap:4px;align-items:center;margin:18px max(5vw - 22px,12px,(100vw - 1204px)/2) 0;padding:7px 8px 7px 22px;background:var(--dyp);border-radius:14px}
+nav a{color:var(--lys);text-decoration:none;padding:8px 14px;border-radius:9px}
+nav a:hover{background:var(--skog)}
+nav a.last-ned{background:var(--gul);color:var(--dyp);font-weight:700;margin:0 6px}
+nav a.last-ned:hover{background:#ffd868}
+.hopp{position:absolute;left:-999px;z-index:2;padding:10px 18px;background:var(--gul);color:var(--dyp);font-weight:700}
+.hopp:focus{left:12px;top:12px}
+nav b{font:700 22px Bricolage,sans-serif;margin-right:auto;white-space:nowrap}
+.beta{margin-left:9px;padding:2px 8px 3px;border-radius:7px;box-shadow:inset 0 0 0 1.5px var(--gul);color:var(--gul);font:600 13px/1.4 "Segoe UI",system-ui,sans-serif;vertical-align:3px}
+.helt{position:relative;flex:1;display:flex;align-items:center;padding:24px max(5vw,20px) 110px}
+.helt .i{width:100%}
+.helt .tekst{max-width:560px;display:grid;gap:22px;justify-items:start}
+.helt p{font-size:19px}
+.helt small{font-size:15px;color:var(--dus)}
+
+.vern{background:var(--dyp)}
+.liste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 64px;margin-top:44px}
+.liste div{padding:22px 0;border-top:1px solid #24513f;display:grid;gap:6px;align-content:start}
+.liste p{color:var(--dus)}
+.to{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,72px);align-items:center}
+.to .tekst{display:grid;gap:18px}
+.snu .tekst{order:2}.snu{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+figure{margin:0}
+figure img{border-radius:12px;box-shadow:0 24px 60px #0006}
+figcaption{margin-top:12px;font-size:15px;color:var(--dus)}
+.last{display:grid;gap:12px;justify-items:start}
+.guide{width:min(720px,calc(100vw - 32px));max-height:min(860px,calc(100dvh - 32px));padding:0 clamp(20px,4vw,40px) clamp(24px,4vw,40px);border:1px solid #2f604c;border-radius:18px;background:var(--natt);color:var(--lys);overflow:auto;overscroll-behavior:contain}
+.guide::backdrop{background:#030b08cc}
+.guide .topp{position:sticky;top:0;z-index:1;display:flex;gap:20px;align-items:center;justify-content:space-between;padding:clamp(20px,3vw,32px) 0 18px;background:var(--natt)}
+.guide h2{font-size:clamp(25px,3.4vw,34px)}
+.lukk{flex:none;font:600 16px "Segoe UI",system-ui,sans-serif;padding:11px 18px;border:0;border-radius:10px;background:var(--skog);color:var(--lys);cursor:pointer}
+.lukk:hover{background:#1b5541}
+.steg{display:grid;gap:22px;margin:8px 0 30px;padding:0;list-style:none;counter-reset:steg}
+.steg li{display:grid;gap:5px;position:relative;padding-left:56px;counter-increment:steg}
+.steg li::before{content:counter(steg);position:absolute;left:0;top:0;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:var(--gul);color:var(--dyp);font:700 19px Bricolage,sans-serif}
+.steg h3{padding-top:7px}
+.guide details{margin:4px 0 26px}
+.guide .om{margin-bottom:18px}
+.guide .kode{background:var(--dyp)}
+.guide>.dus{margin-top:26px}
+html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
+.fil .hjelp{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.hjelp .knapp{border:0;cursor:pointer;font-family:inherit;font-size:17px;padding:14px 18px}
+.sum{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
+.lenke{padding:6px 0;border:0;background:none;color:var(--gul);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.utgivelse{margin-top:24px}
+#last-ned h2+p{margin-top:16px}
+.filer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:40px}
+.fil .maskiner{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.maskiner>div{display:grid;gap:16px;justify-items:start;align-content:start}
+.maskiner .knapp{padding-inline:18px;font-size:17px}
+.fil{display:grid;grid-row:span 5;grid-template-rows:subgrid;gap:20px;justify-items:start;padding:clamp(22px,3vw,36px);background:var(--dyp);border-radius:16px;scroll-margin-top:190px}
+.fil h3{font-size:28px}
+.fil h4{margin:0;font-size:17px}
+.fil>div{display:grid;gap:6px;width:100%}
+.varsel{width:100%;max-width:none;padding:16px 18px;border-radius:12px;background:#3a2f0c;color:#ffe9b0}
+.varsel a{color:inherit}
+.fil code{display:block;color:var(--dus)}
+.knapp.to-valg{background:none;color:var(--lys);box-shadow:inset 0 0 0 1.5px #6f9583}
+.knapp.to-valg:hover{background:var(--natt)}
+.telefon .fil div:has(>code),.telefon .lenke{display:none}
+.side{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px clamp(32px,5vw,72px);align-items:start}
+.side>div{display:grid;gap:22px}
+.grenser{margin:32px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 64px}
+.grenser b{display:block;font-size:18px}
+summary{cursor:pointer;width:max-content;max-width:100%;padding:12px 20px;border-radius:12px;font-weight:700;box-shadow:inset 0 0 0 1.5px #6f9583}
+summary:hover{background:var(--dyp)}
+details[open] summary{margin-bottom:22px}
+.innhold{display:grid;gap:22px}
+.tilpc{border:0;cursor:pointer;font-family:inherit}
+form{display:grid;gap:18px}
+form label{display:grid;gap:7px;font-weight:600}
+form label .dus{font-weight:400}
+form input,form select,form textarea{font:400 17px "Segoe UI",system-ui,sans-serif;width:100%;padding:12px 14px;color:var(--lys);background:var(--natt);border:1.5px solid #6f9583;border-radius:10px}
+form textarea{resize:vertical}
+form ::placeholder{color:var(--dus);opacity:1}
+form :is(input,select,textarea,button):focus-visible{outline:3px solid var(--gul);outline-offset:2px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:18px}
+fieldset[hidden]{display:none}
+.type{display:flex;flex-wrap:wrap;gap:10px}
+.type legend{font-weight:600;padding:0;margin-bottom:7px}
+.type label{position:relative;display:block;font-weight:700}
+.type input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.type span{display:block;padding:11px 20px;border-radius:10px;box-shadow:inset 0 0 0 1.5px #6f9583}
+.type input:hover+span{background:var(--natt)}
+.type input:checked+span{background:var(--gul);color:var(--dyp);box-shadow:none}
+.type input:focus-visible+span{outline:3px solid var(--gul);outline-offset:3px}
+.valg{display:flex;flex-wrap:wrap;gap:12px}
+.valg button{border:0;cursor:pointer;font-family:inherit}
+.valg .lys{padding:15px 22px;border-radius:12px;font-weight:700;font-size:18px;color:var(--lys);background:none;box-shadow:inset 0 0 0 1.5px #6f9583}
+.valg .lys:hover{background:var(--natt)}
+#svar{margin:0;min-height:1.5em}
+.innhold ol{margin:0;padding-left:1.3em;display:grid;gap:8px}
+code{font:15px/1.5 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
+.kode{display:flex;gap:16px;align-items:center;background:var(--natt);border-radius:12px;padding:16px 16px 16px 20px}
+.kode code{flex:1;white-space:pre-wrap}
+.kode button{flex:none;font:600 16px "Segoe UI",system-ui,sans-serif;padding:10px 18px;border:0;border-radius:9px;background:var(--gul);color:var(--dyp);cursor:pointer}
+footer{background:var(--dyp);padding:40px max(5vw,20px)}
+footer .i{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;font-size:15px}
+@media(max-width:1150px){
+ .scene{top:auto;height:max(400px,56vw)}
+ .helt{align-items:flex-start;padding-top:32px;padding-bottom:max(400px,56vw)}
+}
+@media(max-width:1240px){.filer{grid-template-columns:minmax(0,1fr)}.fil{scroll-margin-top:0}}
+@media(max-width:1100px){nav a:not(.mobil){display:none}}
+@media(max-width:820px){
+ .kode{flex-direction:column;align-items:stretch}
+ .to,.snu,.side,.liste,.grenser{grid-template-columns:minmax(0,1fr)}
+ .snu .tekst{order:0}
+ nav{margin:14px max(5vw,20px) 0;padding-left:16px}
+ nav a{padding:8px 9px;white-space:nowrap}nav b{font-size:20px}
+}
+@media(max-width:600px){.stor{display:none}.fil .maskiner{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:430px){nav{gap:0;padding-left:12px}nav a{font-size:15px;padding:9px 7px}nav b{font-size:19px}nav a[href="#problemer"]{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<a class="hopp" href="#innhold">Skip to content</a>
+<header>
+  <svg class="scene" id="scene" preserveAspectRatio="xMaxYMax slice" viewBox="0 0 1440 800" aria-hidden="true">
+    <defs>
+      <linearGradient id="stamme" x1="0" x2="1"><stop stop-color="#0e3426"/><stop offset="1" stop-color="#061611"/></linearGradient>
+      <linearGradient id="ugle-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fae74"/><stop offset="1" stop-color="#11694a"/></linearGradient>
+      <linearGradient id="ugle-d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f5a3e"/><stop offset="1" stop-color="#0a4430"/></linearGradient>
+      <linearGradient id="ugle-w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fe3ab"/><stop offset="1" stop-color="#35b97b"/></linearGradient>
+      <radialGradient id="ugle-y" cx=".5" cy=".6" r=".56"><stop offset="0" stop-color="#ffe28a"/><stop offset=".65" stop-color="#ffc93c"/><stop offset="1" stop-color="#f7a823"/></radialGradient>
+    </defs>
+    <g fill="#eef7f0"><circle cx="720" cy="120" r="2"/><circle cx="640" cy="60" r="1.5"/><circle cx="830" cy="70" r="2.5"/><circle cx="900" cy="220" r="1.5"/><circle cx="1400" cy="110" r="2"/><circle cx="1330" cy="50" r="1.5"/><circle cx="560" cy="180" r="1.5"/><circle cx="300" cy="90" r="1.5"/><circle cx="760" cy="300" r="2"/></g>
+    <circle cx="1090" cy="330" r="290" fill="#1a5f45"/><circle cx="1090" cy="330" r="232" fill="#ffe9a8"/>
+    <path d="M0 640Q180 560 390 620T800 590T1180 610T1440 570V800H0Z" fill="#0f4030"/>
+    <path fill="#0b3024" d="M0 700l50-110 45 90 40-130 55 140 45-80 50 100 60-130 50 120 40-70 60 90 50-120 55 120 60-90 50 80 60-140 50 130 60-80 60 90 50-110 60 120 60-90 60 80 60-120 60 110 50-90 60 110 60-70V800H0Z"/>
+    <path d="M1440 560C1330 570 1240 600 1120 604C1010 607 930 596 850 606L846 622C930 624 1010 640 1120 640C1250 640 1340 640 1440 660Z" fill="url(#stamme)"/>
+    <path d="M900 606C870 580 850 566 815 560C850 576 865 592 878 612Z" fill="#0b291f"/>
+    <g transform="translate(900 172) scale(1.7)">
+      <path d="M44 150C30 200 50 246 128 262C206 246 226 200 212 150Z" fill="#14633f"/>
+      <path fill="url(#ugle-b)" d="M24 10C64 16 102 32 128 52C154 32 192 16 232 10C240 54 244 98 236 134C225 188 184 230 128 251C72 230 31 188 20 134C12 98 16 54 24 10Z"/><path fill="url(#ugle-d)" d="M128 120C114 78 86 66 66 70C38 76 28 104 32 134C38 176 80 212 128 232C176 212 218 176 224 134C228 104 218 76 190 70C170 66 142 78 128 120Z"/><path fill="url(#ugle-w)" d="M128 112C119 76 84 52 24 10C24 50 28 74 38 92C50 74 102 70 128 112Z"/><path fill="url(#ugle-w)" transform="matrix(-1 0 0 1 256 0)" d="M128 112C119 76 84 52 24 10C24 50 28 74 38 92C50 74 102 70 128 112Z"/><circle cx="82" cy="134" r="40" fill="url(#ugle-y)"/><circle cx="174" cy="134" r="40" fill="url(#ugle-y)"/>
+      <g id="blikk"><circle cx="85" cy="134" r="25" fill="#08231a"/><circle cx="93.8" cy="125.2" r="6.8" fill="#fff"/><circle cx="171" cy="134" r="25" fill="#08231a"/><circle cx="179.8" cy="125.2" r="6.8" fill="#fff"/></g>
+      <path fill="#ffd661" d="M128 148L111 170L128 200Z"/><path fill="#f0961a" d="M128 148L145 170L128 200Z"/>
+      <g fill="#ffc93c"><path d="M88 244q8-9 16 0v20q-8 9-16 0ZM106 246q8-9 16 0v20q-8 9-16 0ZM136 246q8-9 16 0v20q-8 9-16 0ZM154 244q8-9 16 0v20q-8 9-16 0Z"/></g>
+    </g>
+  </svg>
+  <nav aria-label="Main menu"><b>Nattugle<span class="beta">Beta</span></b><a href="#vern">Protection</a><a href="#omrader">Workspaces</a><a href="#tilpass">Customisation</a><a href="#bytte">Switching</a><a class="mobil last-ned" href="#last-ned">Download</a><a class="mobil" href="#problemer">Feedback</a><a href="https://github.com/on200w/Nattugle-">Source code</a><a href="../" lang="nb" hreflang="nb">Norsk</a></nav>
+  <div class="helt"><div class="i"><div class="tekst">
+    <h1>The browser that keeps an eye on ads, tracking and scams</h1>
+    <p>Nattugle is a light browser for Windows and Mac, built on Chromium. The protection is built in, and almost everything is on from the first start.</p>
+    <div class="nedlasting">
+      <a class="knapp" href="#last-ned-windows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.5v10.5H1zM12.5 1H23v10.5H12.5zM1 12.5h10.5V23H1zM12.5 12.5H23V23H12.5z"/></svg>Download for Windows</a>
+      <a class="knapp" data-mac href="#last-ned-mac"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for Mac</a>
+    </div>
+    <small>Free and open source. This is a beta version, <span data-v>0.17.3</span>.</small>
+    <p><b>Windows gets new versions first.</b> Mac may get them later.</p>
+  </div></div></div>
+</header>
+<main id="innhold">
+<section class="b"><div class="i to">
+  <div class="tekst">
+    <h2>Stops you when the address looks like your bank</h2>
+    <p>Nattugle recognises addresses that imitate Norwegian banks, Vipps, BankID, Posten and the Norwegian Tax Administration. You get a warning and a link to the real site.</p>
+    <p class="dus">Addresses are also checked against lists of fake shops and scams. The lists are stored on your computer. No list catches everything, so stay careful.</p>
+  </div>
+  <figure><picture><source media="(max-width:600px)" srcset="bilder/svindeladvarsel-mobil.webp" width="940" height="790"><img src="../bilder/svindeladvarsel.webp" width="1380" height="1022" alt="Nattugle showing a warning: This may be a scam. The address vipps-betaling.com looks like Vipps, but does not belong to Vipps."></picture></figure>
+</div></section>
+
+<section class="b vern" id="vern"><div class="i">
+  <h2>What Nattugle takes care of</h2>
+  <div class="liste">
+    <div><h3>Ads and tracking</h3><p>Uses the filters from uBlock Origin, EasyList and Dandelion Sprout's Norwegian list. Tracking codes are also removed from links.</p></div>
+    <div><h3>Cookie banners</h3><p>Clicks “Reject” when the banner has such a button, and hides other banners.</p></div>
+    <div><h3>Traces after your visit</h3><p>What a website has stored is deleted when you close the last tab with it. You choose which ones may remember you.</p></div>
+    <div><h3>Fingerprinting</h3><p>Websites get slightly different answers about graphics card, audio and hardware, which makes you harder to follow.</p></div>
+    <div><h3>Notifications and pop-ups</h3><p>Websites cannot send notifications or open their own windows unless you turn it on.</p></div>
+    <div><h3>Dangerous downloads</h3><p>You are asked before program files are downloaded, and warned more clearly about names like <span style="white-space:nowrap">“invoice.pdf.exe”</span>.</p></div>
+    <div><h3>Ads inside YouTube videos</h3><p>Skipped with the SponsorBlock extension. You install it with one click on the welcome page.</p></div>
+    <div><h3>Tabs you don't use</h3><p>Are put to sleep after 15 minutes, and reload when you open them. If the computer has 8&nbsp;GB of memory or less, memory saver turns on by itself, so this happens sooner.</p></div>
+  </div>
+</div></section>
+
+<section class="b" id="omrader"><div class="i to">
+  <div class="tekst">
+    <h2>Keep work and private life apart</h2>
+    <p>A workspace has its own tabs, logins, bookmarks and history. You can be logged in with your work account in one and your own in another.</p>
+    <p>Don't want a visit remembered? Press Ctrl+Shift+N for incognito, or ⇧⌘N on Mac. History, cookies and logins from there are deleted when you close it.</p>
+    <p>If you share a computer, you can lock a workspace with a PIN or password. The lock hides the content in Nattugle, but does not encrypt the data on disk.</p>
+  </div>
+  <figure><picture><source media="(max-width:600px)" srcset="bilder/arbeidsomrader-mobil.webp" width="860" height="1020"><img src="../bilder/arbeidsomrader.webp" width="1380" height="1020" loading="lazy" alt="Nattugle with tabs on the left side and the workspace menu open, showing Private and Work."></picture></figure>
+</div></section>
+
+<section class="b vern" id="tilpass"><div class="i to snu">
+  <div class="tekst">
+    <h2>You decide how it looks</h2>
+    <p>Make the start page your own with shortcuts, a note, a background and one of 28 clocks.</p>
+    <p>Choose from ready-made colours or make your own. Put the tabs on top or on the side, move the toolbar buttons and change the keyboard shortcuts. On a small screen, the side tabs can hide until you move the mouse to the edge.</p>
+    <p class="dus">Press <b>Ctrl + comma</b>, or <b>⌘ + comma</b> on Mac, to open Settings.</p>
+  </div>
+  <figure><picture><source media="(max-width:600px)" srcset="bilder/startside-mobil.webp" width="508" height="576"><img src="../bilder/startside.webp" width="1120" height="772" loading="lazy" alt="The Nattugle start page with clock, search field and shortcuts. Next to it you choose between clocks such as flip board, dots, ring and the time in words."></picture></figure>
+</div></section>
+
+<section class="b" id="bytte"><div class="i to">
+  <div class="tekst">
+    <h2>Bring what you are used to</h2>
+    <p>The welcome page imports your bookmarks from Chrome, Edge, Firefox, Brave, Opera and more. If you use Safari, you import them from a file.</p>
+    <p>You import passwords from the file your old browser can make. Nattugle stores them encrypted on your computer and suggests the right account when you log in.</p>
+    <p class="dus">You install extensions from the Chrome Web Store. Nattugle suggests some of the most popular ones.</p>
+  </div>
+  <figure class="stor"><img src="../bilder/utvidelser.webp" width="812" height="434" loading="lazy" alt="Extensions Nattugle suggests: SponsorBlock, Return YouTube Dislike, Unhook, Video Speed Controller and Dark Reader, each with an install button."></figure>
+</div></section>
+
+<section class="b vern" id="grenser"><div class="i">
+  <h2>Good to know before you switch</h2>
+  <ul class="grenser">
+    <li><b>Heavy websites still use a lot of memory</b><span class="dus">With five websites open, Nattugle 0.8.3 used 770 MB and Chrome 159 used 1048 MB, about a quarter less. It is a single measurement from 27 December 2026, and the numbers vary with what you open. <a href="https://github.com/on200w/Nattugle-/blob/main/tests/minne.mjs">See the websites and how we measured</a></span></li>
+    <li><b>Not all extensions work</b><span class="dus">Dark Reader, Bitwarden and SponsorBlock start as they should, but scripts in Tampermonkey and extensions that block ads themselves do not fully work.</span></li>
+    <li><b>Some streaming services don't work</b><span class="dus">Netflix and others with copy protection require a licence Nattugle does not have.</span></li>
+    <li><b>Some pages may stop working</b><span class="dus">Click the shield to turn off blocking on one website.</span></li>
+  </ul>
+</div></section>
+
+<section class="b" id="last-ned"><div class="i">
+  <h2>Download Nattugle</h2>
+  <p>Nattugle is free, and the code is open.</p>
+  <p><b>Windows comes first.</b> New versions are released for Windows first, and may come to Mac later.</p>
+  <div class="filer">
+    <div class="fil" id="last-ned-windows">
+      <h3>Windows</h3>
+      <p>Windows&nbsp;10 or&nbsp;11. Nattugle is installed only for you, so you don't need administrator access.</p>
+      <p class="varsel"><b>This is a beta version.</b> Something may fail, so <a href="#problemer">let us know</a> if you find something that doesn't work. Bugs are fixed in new versions, which arrive by themselves.</p>
+      <div class="maskiner">
+        <div>
+          <h4>PC with 64-bit Windows</h4>
+          <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-installer.exe">Download for Windows</a>
+          <p class="dus">Version <span data-v>0.17.3</span>, <span data-mb>119</span>&nbsp;MB</p>
+          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-windows" data-sjekk="sjekk" aria-label="How to check the file for Windows">How to check</button></div><code data-sha>7bef7ea50d8ec662ddcbf2228d4243eb15505eea19f2b4478b996790cafbfcf3</code></div>
+        </div>
+      </div>
+      <div class="hjelp"><button type="button" class="knapp to-valg" data-guide="guide-windows">How to install</button></div>
+    </div>
+    <div class="fil" id="last-ned-mac">
+      <h3>Mac</h3>
+      <p>macOS&nbsp;13 or newer. The top item in the Apple menu shows whether you have “Apple M” or “Intel”.</p>
+      <p class="varsel"><b>The Mac versions are unstable.</b> Extensions may stop responding, most often on Intel. The M1 file has worked on one ordinary Mac, also with SponsorBlock. The Intel file has not been tried that way yet.</p>
+      <div class="maskiner">
+        <div>
+          <h4>Mac with M1 or newer</h4>
+          <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-arm64.dmg">Download for M1</a>
+          <p class="dus">Version <span data-v-arm64>0.17.3</span>, <span data-mb-arm64>114</span>&nbsp;MB</p>
+          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="How to check the file for M1">How to check</button></div><code data-sha-arm64>bd3e80ee4447877f8cccf9afe574d810e32c4c4108a53df477d814d8f53c9821</code></div>
+        </div>
+        <div>
+          <h4>Older Mac with Intel</h4>
+          <a class="knapp" href="https://github.com/on200w/Nattugle-/releases/latest/download/Nattugle-Chromium-Mac-x64.dmg">Download for Intel</a>
+          <p class="dus">Version <span data-v-x64>0.17.3</span>, <span data-mb-x64>120</span>&nbsp;MB</p>
+          <div><div class="sum"><h4>SHA-256</h4><button type="button" class="lenke" data-guide="guide-mac" data-sjekk="sjekk-mac" aria-label="How to check the file for Intel">How to check</button></div><code data-sha-x64>3da79a2532058535a8bb1b266ba0cdc7b0a85c271b4c45d6f7a944609a37a820</code></div>
+        </div>
+      </div>
+      <div class="hjelp"><button type="button" class="knapp to-valg" data-guide="guide-mac">How to install</button></div>
+    </div>
+  </div>
+  <p class="dus utgivelse"><a href="https://github.com/on200w/Nattugle-/releases/latest">See the release on GitHub</a></p>
+  <noscript><style>dialog.guide{display:block;position:static;max-height:none;margin-top:28px}.hjelp,.lukk{display:none}</style></noscript>
+</div></section>
+
+<dialog class="guide" id="guide-windows" aria-labelledby="guide-windows-navn">
+  <div class="topp"><h2 id="guide-windows-navn">How to install on Windows</h2><button type="button" class="lukk" data-lukk>Close</button></div>
+  <details id="sjekk"><summary>Optional: Check the file before you open it</summary>
+  <p class="om">If the fingerprint (SHA-256) of the file you downloaded is the same, it is exactly the one that was published. The check takes a couple of minutes.</p>
+  <div class="innhold">
+  <ol>
+    <li>Open the Start menu, type <b>PowerShell</b> and press Enter.</li>
+    <li>Copy the line below, paste it and press Enter. If the file is somewhere other than Downloads, change the location.</li>
+    <li>If it answers <b>True</b>, the file is correct. If it answers <b>False</b>, do not open it. Delete it and download again.</li>
+  </ol>
+  <div class="kode"><code id="linje">(Get-FileHash "$HOME\Downloads\Nattugle-Chromium-installer.exe").Hash -eq "<span data-sha>7bef7ea50d8ec662ddcbf2228d4243eb15505eea19f2b4478b996790cafbfcf3</span>"</code><button id="kopier" type="button">Copy</button></div>
+  <p class="dus">The fingerprint shows that the file is unchanged, not who made it. Each release is therefore built openly on GitHub, which also makes a signed proof of which source code the file comes from. If you have the GitHub CLI, check it with <code>gh attestation verify Nattugle-Chromium-installer.exe --repo on200w/Nattugle-</code></p>
+  </div></details>
+  <ol class="steg">
+    <li><h3>Open the file you downloaded</h3><p>The installer is in Downloads. It installs Nattugle only for you and does not need administrator access.</p></li>
+    <li><h3>Respond to the warning from Windows</h3><p>The installer has no paid certificate, so Windows may show “Windows protected your PC”. Choose “More info” and then “Run anyway”.</p><p>If it says Smart App Control blocked the file, Nattugle cannot be installed on this PC yet. It stops programs without a certificate, and cannot make an exception for a single program. We advise against turning it off to get Nattugle.</p></li>
+    <li><h3>Start Nattugle</h3><p>You find it in the Start menu. The first time, you can import the bookmarks from the browser you use today, and choose Nattugle as your default browser.</p></li>
+  </ol>
+  <p class="dus">To remove Nattugle, use Installed apps in Windows. Bookmarks and settings stay on the computer.</p>
+</dialog>
+<dialog class="guide" id="guide-mac" aria-labelledby="guide-mac-navn">
+  <div class="topp"><h2 id="guide-mac-navn">How to install on Mac</h2><button type="button" class="lukk" data-lukk>Close</button></div>
+  <details id="sjekk-mac"><summary>Optional: Check the file before you open it</summary>
+  <p class="om">If the fingerprint (SHA-256) of the file you downloaded is the same, it is exactly the one that was published. The check takes a couple of minutes.</p>
+  <div class="innhold">
+  <ol>
+    <li>Open <b>Terminal</b>. You find it by pressing ⌘ + space and typing the name.</li>
+    <li>Copy the line below, paste it and press Enter. It is for Macs with M1 or newer and a file in Downloads.</li>
+    <li>If the answer ends with <b>OK</b>, the file is correct. If it says <b>FAILED</b>, do not open it. Delete it and download again.</li>
+  </ol>
+  <div class="kode"><code id="linje-mac">echo "<span data-sha-arm64>bd3e80ee4447877f8cccf9afe574d810e32c4c4108a53df477d814d8f53c9821</span>  $HOME/Downloads/Nattugle-Chromium-Mac-arm64.dmg" | shasum -a 256 -c</code><button id="kopier-mac" type="button">Copy</button></div>
+  <p>If you have a Mac with Intel, use this one:</p>
+  <div class="kode"><code id="linje-intel">echo "<span data-sha-x64>3da79a2532058535a8bb1b266ba0cdc7b0a85c271b4c45d6f7a944609a37a820</span>  $HOME/Downloads/Nattugle-Chromium-Mac-x64.dmg" | shasum -a 256 -c</code><button id="kopier-intel" type="button">Copy</button></div>
+  </div></details>
+  <ol class="steg">
+    <li><h3>Open the file you downloaded</h3><p>The file is in Downloads. When you open it, a window appears. Drag Nattugle onto the Applications folder there.</p></li>
+    <li><h3>Approve it once</h3><p>Nattugle is not approved by Apple, because that costs money every year. Open it, and click “Done” when your Mac stops it. Then open System Settings and “Privacy & Security”, scroll down and choose “Open Anyway”.</p></li>
+    <li><h3>Start Nattugle</h3><p>You find it in Applications. After this it opens as usual, also after it has updated itself.</p></li>
+  </ol>
+  <p class="dus">To remove Nattugle, drag it from Applications to the Bin. Bookmarks and settings stay on the computer.</p>
+</dialog>
+
+<section class="b vern" id="problemer"><div class="i side">
+  <div>
+  <h2>Report a problem or send a suggestion</h2>
+  <p>Something not working, or missing something in Nattugle? Fill in the form, and the message is written for you.</p>
+  <p class="dus">“Send on GitHub” opens the message there, and you press the green button yourself at the end. That requires a free account. If you don't have one, you can copy the message and send it to whoever told you about Nattugle. Messages on GitHub can be read by everyone, so don't include passwords or private information.</p>
+  <p><a href="https://github.com/on200w/Nattugle-/issues">See what others have reported and suggested</a></p>
+  </div>
+  <form id="melding">
+    <fieldset class="type" id="forslag"><legend>What do you want to send?</legend>
+      <label><input type="radio" name="type" id="er-problem" value="problem" checked><span>A problem</span></label>
+      <label><input type="radio" name="type" id="er-forslag" value="forslag"><span>A suggestion</span></label>
+    </fieldset>
+    <fieldset id="om-problem">
+      <fieldset class="type"><legend>What do you use Nattugle on?</legend>
+        <label><input type="radio" name="system" value="Windows" required><span>Windows</span></label>
+        <label><input type="radio" name="system" value="Mac"><span>Mac</span></label>
+      </fieldset>
+      <label>What is it about?<select id="slag"><option>Nattugle crashes</option><option selected>A web page doesn't work</option><option>An ad or cookie box stays</option><option>Passwords or login</option><option>An extension</option><option>Installing or updating</option><option>Something else</option></select></label>
+      <label><span>Which web page? <span class="dus">May be left empty.</span></span><input id="side" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="for example bbc.com"></label>
+      <label>What happened?<textarea id="hva" rows="5" maxlength="3000" required></textarea></label>
+    </fieldset>
+    <fieldset id="om-forslag" hidden disabled>
+      <label>What kind of suggestion is it?<select id="forslagsslag"><option>New feature</option><option>Improvement of something that exists</option></select></label>
+      <label>The suggestion in a few words<input id="kort" type="text" maxlength="120" autocomplete="off" required placeholder="for example reading mode"></label>
+      <label>How should it work, and what do you want to use it for?<textarea id="hvorfor" rows="5" maxlength="3000" required></textarea></label>
+    </fieldset>
+    <p class="dus" id="om" hidden></p>
+    <div class="valg"><button class="knapp" type="submit">Send on GitHub</button><button class="lys" id="kopimelding" type="button">Copy the message</button></div>
+    <p id="svar" role="status"></p>
+  </form>
+</div></section>
+</main>
+<footer><div class="i"><span>Nattugle is free software under GPL-3.0.</span><span><a href="https://github.com/on200w/Nattugle-">Source code</a> · <a href="privacy.html">Privacy</a> · <a href="https://github.com/on200w/Nattugle-/blob/main/THIRD-PARTY.md">Third-party content</a> · <a href="#problemer">Report a problem</a> · <a href="#forslag">Send a suggestion</a></span></div></footer>
+<script>
+{
+  const blikk = document.getElementById('blikk');
+  if (matchMedia('(prefers-reduced-motion:no-preference) and (hover:hover)').matches) addEventListener('pointermove', (e) => {
+    const r = blikk.getBoundingClientRect(), x = e.clientX - r.x - r.width / 2, y = e.clientY - r.y - r.height / 2, d = Math.max(Math.hypot(x, y), 1), k = Math.min(d / 25, 11) / d;
+    blikk.setAttribute('transform', `translate(${(x * k).toFixed(1)} ${(y * k).toFixed(1)})`);
+  }, { passive: true });
+  // Den som sitter på en Mac, får Mac-knappen og Mac-filene først.
+  const mac = /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
+  if (mac) {
+    const d = document.querySelector('.nedlasting');
+    d.prepend(d.querySelector('[data-mac]'));
+    document.querySelector('.filer').prepend(document.getElementById('last-ned-mac'));
+  }
+  // Guiden åpnes fra knappene i boksene. Eldre lenker til delene som lå her før, åpner den også.
+  const visGuide = (id, sjekk) => { const g = document.getElementById(id); g.querySelector('details').open = !!sjekk; if (!g.open) g.showModal(); g.scrollTop = 0; };
+  document.querySelectorAll('[data-guide]').forEach((k) => k.addEventListener('click', () => visGuide(k.dataset.guide, k.dataset.sjekk)));
+  document.querySelectorAll('.guide').forEach((g) => g.addEventListener('click', (e) => { if (e.target === g || e.target.closest('[data-lukk]')) g.close(); }));
+  const gammel = () => {
+    const til = { '#installer': [mac], '#windows': [false], '#mac': [true], '#kontroll': [mac, true], '#sjekk': [false, true], '#sjekk-mac': [true, true] }[location.hash];
+    if (!til) return;
+    history.replaceState(null, '', '#last-ned'); document.getElementById('last-ned').scrollIntoView(); visGuide(til[0] ? 'guide-mac' : 'guide-windows', til[1]);
+  };
+  addEventListener('hashchange', gammel); gammel();
+  // Installeren kan ikke brukes på mobil, så der sender knappen siden videre til datamaskinen.
+  if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    document.documentElement.classList.add('telefon');
+    document.querySelectorAll('.fil a.knapp').forEach((a) => a.remove());
+    for (const sett of [(b) => document.querySelector('.nedlasting').replaceWith(b), (b) => { b.style.marginTop = '24px'; document.querySelector('.filer').before(b); }]) {
+    const adresse = 'https://on200w.github.io/Nattugle-/en/', b = document.createElement('button'), sagt = document.createElement('span'), boks = document.createElement('div');
+    b.type = 'button'; b.className = 'knapp tilpc'; b.textContent = 'Send the link to your computer';
+    sagt.setAttribute('role', 'status'); sagt.textContent = 'Nattugle works on Windows and Mac, not on phones.';
+    b.onclick = async () => {
+      if (navigator.share) { try { await navigator.share({ title: 'Nattugle', url: adresse }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(adresse); sagt.textContent = 'The link is copied. Paste it into a message to yourself.'; } catch { sagt.textContent = 'Open this address on your computer: ' + adresse; }
+    };
+    boks.className = 'last'; boks.append(b, sagt); sett(boks);
+    }
+  }
+  const alle = (navn, tekst) => document.querySelectorAll(`[data-${navn}]`).forEach((e) => { e.textContent = tekst; });
+  for (const [knapp, linje] of [['kopier', 'linje'], ['kopier-mac', 'linje-mac'], ['kopier-intel', 'linje-intel']]) {
+    const k = document.getElementById(knapp);
+    k.onclick = async () => { await navigator.clipboard.writeText(document.getElementById(linje).textContent); k.textContent = 'Copied'; setTimeout(() => { k.textContent = 'Copy'; }, 2000); };
+  }
+  const melding = document.getElementById('melding'), felt = (id) => document.getElementById(id).value.trim();
+  const forslag = () => document.getElementById('er-forslag').checked;
+  const velg = () => { for (const [id, med] of [['om-problem', !forslag()], ['om-forslag', forslag()]]) { const f = document.getElementById(id); f.hidden = f.disabled = !med; } document.getElementById('svar').textContent = ''; };
+  document.querySelectorAll('[name=type]').forEach((i) => { i.onchange = velg; });
+  const lenket = () => { if (location.hash === '#forslag') document.getElementById('er-forslag').checked = true; velg(); };
+  addEventListener('hashchange', lenket); lenket();
+  document.querySelectorAll('a[href="#forslag"]').forEach((a) => a.addEventListener('click', () => { document.getElementById('er-forslag').checked = true; velg(); }));
+  // Nattugle legger versjonen og feilkoden etter # når skjemaet åpnes derfra. Det vises her, og blir med i meldingen.
+  let fra = '';
+  // Valget er gjort på forhånd når vi vet svaret, men kan endres. På mobil må brukeren velge selv.
+  const system = () => document.querySelector('[name=system]:checked')?.value || 'not given';
+  const velgSystem = (s) => { document.querySelector(`[name=system][value=${s}]`).checked = true; };
+  if (mac) velgSystem('Mac'); else if (/Windows NT/.test(navigator.userAgent)) velgSystem('Windows');
+  const fraNattugle = () => {
+    if (!location.hash.startsWith('#problemer?')) return;
+    const m = new URLSearchParams(location.hash.split('?')[1]), del = (n) => (m.get(n) || '').replace(/[^\p{L}\p{N} .,:()_+-]/gu, '').slice(0, 160), krasj = del('krasj');
+    fra = [del('om'), krasj && `Crash: ${krasj}`].filter(Boolean).join('. ');
+    if (/macOS/.test(fra)) velgSystem('Mac'); else if (/Windows/.test(fra)) velgSystem('Windows');
+    if (krasj) document.getElementById('slag').selectedIndex = 0;
+    const om = document.getElementById('om');
+    om.textContent = `This is included in the message: ${fra}`; om.hidden = !fra;
+    history.replaceState(null, '', '#problemer');
+    document.getElementById('problemer').scrollIntoView();
+  };
+  addEventListener('hashchange', fraNattugle); fraNattugle();
+  const versjon = () => fra || `Latest version when this was written: ${document.querySelector('[data-v]').textContent}`;
+  const tittel = () => (forslag() ? `Suggestion: ${felt('kort')}` : `${system()}: ${felt('slag')}` + (felt('side') ? ': ' + felt('side') : ''));
+  const tekst = () => (forslag() ? `**Suggestion:** ${felt('kort')}\n**Type:** ${felt('forslagsslag')}\n\n${felt('hvorfor')}\n\n${versjon()}` : `**System:** ${system()}\n**About:** ${felt('slag')}\n**Web page:** ${felt('side') || 'not given'}\n\n${felt('hva')}\n\n${versjon()}`);
+  const svar = (t) => { document.getElementById('svar').textContent = t; };
+  melding.onsubmit = (e) => {
+    e.preventDefault();
+    open(`https://github.com/on200w/Nattugle-/issues/new?title=${encodeURIComponent(tittel())}&body=${encodeURIComponent(tekst())}`, '_blank', 'noopener');
+    svar('The message has been opened on GitHub in a new tab. It is not sent until you press the green button there.');
+  };
+  document.getElementById('kopimelding').onclick = async () => {
+    if (!melding.reportValidity()) return;
+    try { await navigator.clipboard.writeText(tekst()); svar('Copied. Paste it into a message to whoever told you about Nattugle.'); } catch { svar('The browser did not let us copy. Select the text in the field and copy it yourself.'); }
+  };
+  // Nedlastingen peker alltid på nyeste utgivelse, så tallene hentes derfra. Uten svar står tallene fra da siden ble laget.
+  // Mac kan ligge etter Windows, og da følger de forrige Mac-filene med videre. En fil har derfor versjonen til den eldste utgivelsen med samme sum.
+  const hent = (del) => fetch('https://api.github.com/repos/on200w/Nattugle-/releases' + del).then((r) => (r.ok ? r.json() : Promise.reject()));
+  Promise.all([hent('/latest'), hent('?per_page=30')]).then(([nyeste, utgivelser]) => {
+    const tall = (u) => u.tag_name.replace(/^v/, '');
+    for (const [navn, slutt] of [['installer.exe', ''], ['Mac-arm64.dmg', '-arm64'], ['Mac-x64.dmg', '-x64']]) {
+      const fil = (u) => u.assets.find((a) => a.name === `Nattugle-Chromium-${navn}`), f = fil(nyeste), sha = /^sha256:([0-9a-f]{64})$/.exec(f?.digest)?.[1];
+      if (!sha) continue;
+      const fra = utgivelser.filter((u) => fil(u)?.digest === f.digest).sort((a, b) => a.published_at.localeCompare(b.published_at))[0] || nyeste;
+      alle(`sha${slutt}`, sha); alle(`v${slutt}`, tall(fra)); alle(`mb${slutt}`, Math.round(f.size / 1e6));
+    }
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>

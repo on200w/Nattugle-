@@ -2,7 +2,7 @@
 name: Bygg
 on:
   push:
-    branches: [main, chromium]
+    branches: [main, chromium, engelsk]
     paths-ignore: ['docs/**', '*.md'] # nettsiden og tekstene endrer ikke programmet
   pull_request:
 permissions:
@@ -11,6 +11,9 @@ permissions:
 concurrency:
   group: bygg-${{ github.sha }}
   cancel-in-progress: true
+# Prøvene leser norsk tekst, og maskinene hos GitHub er engelske.
+env:
+  NATTUGLE_LANG: nb
 jobs:
   windows:
     runs-on: windows-latest
