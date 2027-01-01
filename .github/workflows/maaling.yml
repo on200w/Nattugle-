@@ -14,4 +14,4 @@ jobs:
       - uses: ./.github/actions/klargjor
       - run: node tests/ekte-outlook.mjs
         env:
-          URLS: https://outlook.live.com/mail/0/?prompt=select_account https://outlook.live.com/mail/0/ https://outlook.live.com/mail/0/?nlp=1 https://go.microsoft.com/fwlink/p/?linkid=2125442
+          PLAN: outlook gmail icloud

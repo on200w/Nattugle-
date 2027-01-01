@@ -7,9 +7,9 @@ const check = require('./mail-check');
 const { tr } = require('./lang');
 
 const SERVICES = {
-  gmail: { name: 'Gmail', home: 'https://mail.google.com/mail/u/0/', login: 'https://mail.google.com/mail/u/0/', own: /(^|\.)mail\.google\.com$/ },
+  gmail: { name: 'Gmail', home: 'https://mail.google.com/mail/u/0/', own: /(^|\.)mail\.google\.com$/ },
   outlook: { name: 'Outlook', home: 'https://outlook.live.com/mail/0/', login: 'https://outlook.live.com/mail/0/?prompt=select_account', own: /^outlook\.(live\.com|office\.com|office365\.com|cloud\.microsoft)$/ },
-  icloud: { name: 'iCloud', home: 'https://www.icloud.com/mail/', login: 'https://www.icloud.com/mail/', own: /(^|\.)icloud\.com$/ },
+  icloud: { name: 'iCloud', home: 'https://www.icloud.com/mail/', own: /(^|\.)icloud\.com$/ },
 };
 /** Det tjenestene selv bruker til innlogging og innhold. Her virker informasjonskapslene på tvers, ellers ikke. */
 const FAMILY = /(^|\.)(google\.com|gstatic\.com|googleusercontent\.com|live\.com|live\.net|microsoft\.com|microsoftonline\.com|office\.com|office\.net|office365\.com|cloud\.microsoft|msauth\.net|msftauth\.net|icloud\.com|apple\.com)$/;
@@ -195,7 +195,7 @@ module.exports = (ui, test) => {
     /** Det grensesnittet viser. Uten valgt tjeneste er det ingenting. */
     state: () => { const s = service(); return s ? { name: s.name, open: shown(), unread, out: state === 'out' || state === 'new', failed: state === 'error', loading: !!tab?.loading, width: store.settings.mail_width } : null; },
     reload: () => { if (tab?.wc) tab.move(() => tab.wc.reload()); else if (open) { wake(); refresh(); } },
-    home: () => { const s = service(); if (s) tab?.load(state === 'ok' ? s.home : s.login); },
+    home: () => { const s = service(); if (s) tab?.load(s.home); },
     start: () => soon(test ? 1e9 : 8e3),
     /** Ny tjeneste. Innloggingen til den forrige slettes, så det alltid bare er én. */
     chosen: (before) => (before === store.settings.mail ? null : forget()),

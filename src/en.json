@@ -1009,5 +1009,9 @@
  "Det krypterer disken, så ingen kommer til innloggingene dine hvis Mac-en blir stjålet.": "It encrypts the disk, so nobody can get to your sign-ins if your Mac is stolen.",
  "Åpne innstillingen": "Open the setting",
  "Faner lukker seg ikke selv": "Tabs no longer close themselves",
- "En nettside kan ikke lenger lukke en fane du har åpnet. Noen innloggingssider kunne gjøre det.": "A website can no longer close a tab you have opened. Some sign-in pages could do that."
+ "En nettside kan ikke lenger lukke en fane du har åpnet. Noen innloggingssider kunne gjøre det.": "A website can no longer close a tab you have opened. Some sign-in pages could do that.",
+ "Outlook åpnes i e-postpanelet": "Outlook opens in the email panel",
+ "Var du ikke logget inn, lastet siden seg selv på nytt om og om igjen. Nå kommer du rett til innloggingen.": "If you weren't signed in, the page kept reloading itself. Now you go straight to the sign-in page.",
+ "Velg språk med en gang": "Choose your language right away",
+ "Det første du ser på velkomstsiden, er valget mellom norsk og engelsk.": "The first thing on the welcome page is the choice between Norwegian and English."
 }

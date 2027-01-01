@@ -1,4 +1,8 @@
 [
+  {"v": "0.18.1", "points": [
+    ["Outlook åpnes i e-postpanelet", "Var du ikke logget inn, lastet siden seg selv på nytt om og om igjen. Nå kommer du rett til innloggingen."],
+    ["Velg språk med en gang", "Det første du ser på velkomstsiden, er valget mellom norsk og engelsk."]
+  ]},
   {"v": "0.18.0", "points": [
     ["E-post ved siden av fanen", "Velg Gmail, Outlook eller iCloud, så får du en konvolutt i verktøylinjen. Trykk på den for å åpne e-posten ved siden av siden du er på. Lukker du panelet, frigjøres minnet, men du får fortsatt varsel når det kommer noe nytt mens Nattugle er åpen.", "epost"],
     ["Nattugle på engelsk", "Språket følger maskinen. Du kan bytte mellom norsk og engelsk under Utseende i innstillingene."],

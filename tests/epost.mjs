@@ -17,7 +17,7 @@ async function until(f, ms = 8000) { const end = Date.now() + ms; for (;;) { let
 
 // ---- tjenestene ----
 
-const seen = [], now = { unread: 2, token: 1, out: false };
+const seen = [], now = { unread: 2, token: 1, out: false, refuse: false };
 const html = (r, body, h = {}) => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...h }).end(`<!doctype html><meta charset=utf-8>${body}`);
 const LOOK = '<style>body{margin:0;font:15px system-ui;background:#f6f8fb;color:#1f2a37}header{padding:14px 20px;font-weight:600;background:#fff;border-bottom:1px solid #dde3ea}p{margin:0;padding:14px 20px;background:#fff;border-bottom:1px solid #eef1f5}</style>';
 const inbox = (name, extra = '') => `<title>${name}</title>${LOOK}<header>${name}</header><p><b>Biblioteket</b> Boken du venter på, er klar</p><p><b>Turlaget</b> Søndagens tur går til Vettakollen</p><p>Lenke: <a id=ut href="https://lenke.test/side" target=_blank>lenke.test</a> <a id=vedlegg href="/vedlegg" target=_blank>vedlegg.dat</a></p><textarea id=svar></textarea>${extra}`;
@@ -32,9 +32,11 @@ function serve(q, r) {
     if (key === 'accounts.google.com/ServiceLogin') return r.writeHead(302, { 'Set-Cookie': 'SID=1; Domain=google.com; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=99999', Location: u.searchParams.get('continue') }).end();
     if (key === 'mail.google.com/mail/u/0/') return html(r, inbox('Gmail'));
     if (key === 'mail.google.com/mail/u/0/feed/atom') return c.includes('SID=1') ? r.writeHead(200, { 'Content-Type': 'application/atom+xml' }).end(`<?xml version="1.0"?><feed><fullcount>${now.unread}</fullcount><entry><title>HEMMELIG EMNE</title></entry></feed>`) : r.writeHead(401, { 'WWW-Authenticate': 'Basic realm="New mail feed"' }).end();
-    if (key === 'outlook.live.com/owa/') return r.writeHead(302, { 'Set-Cookie': 'RPSSecAuth=1; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=99999', Location: '/mail/0/' }).end();
-    if (key === 'outlook.live.com/mail/0/') {
-      if (!c.includes('RPSSecAuth=1') || now.out) return r.writeHead(302, { Location: 'https://www.microsoft.com/nb-no/outlook' }).end();
+    // Som den ekte siden 2027-01-01: uten innlogging sender et skript brukeren til reklamesiden, bortsett fra når adressen ber om innlogging.
+    if (key === 'outlook.live.com/owa/') return r.writeHead(302, { Location: '/mail/' }).end();
+    if (key === 'outlook.live.com/mail/0/' && u.searchParams.get('prompt') && !now.refuse) return r.writeHead(302, { 'Set-Cookie': 'RPSSecAuth=1; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=99999', Location: '/mail/0/' }).end();
+    if (key === 'outlook.live.com/mail/0/' || key === 'outlook.live.com/mail/') {
+      if (!c.includes('RPSSecAuth=1') || now.out) return html(r, '<title>Outlook</title><script>setTimeout(() => { location.href = "https://www.microsoft.com/nb-no/outlook"; }, 50)</script>');
       return html(r, inbox('Outlook', `<img src="/bilde.png"><script>fetch('/owa/0/service.svc?action=FindItem&app=Mail', { method: 'POST', headers: { authorization: 'MSAuth1.0 usertoken="${now.token}", type="MSACT"', 'x-anchormailbox': 'PUID:1', action: 'FindItem' }, body: '{}' })</script>`));
     }
     if (key === 'outlook.live.com/owa/0/service.svc') {
@@ -148,6 +150,13 @@ check('er brukeren logget ut, sier knappen fra, og siden åpnes ikke om igjen', 
 now.out = false;
 await act('mail');
 check('  og neste trykk logger inn igjen', await loaded('Outlook') && (await run()).unread === 6, await state());
+
+await act('mail');
+await until(async () => !(await state()).wc);
+now.out = now.refuse = true; pages = count('outlook.live.com/mail/0/');
+await act('mail');
+check('sender også innloggingen til reklamesiden, laster ikke panelet i løkke', await until(async () => (await state()).at?.startsWith('https://www.microsoft.com/')) && await sleep(1500).then(() => count('outlook.live.com/mail/0/') === pages + 2), [await state(), count('outlook.live.com/mail/0/') - pages]);
+now.out = now.refuse = false;
 
 // iCloud
 await main((n) => n.set('mail', 'icloud'));
