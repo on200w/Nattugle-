@@ -167,6 +167,12 @@ impl Core {
             }
             "welcomed" => {
                 st.settings.welcomed = true;
+                st.settings.mail_told = true;
+                st.touch();
+                Value::Null
+            }
+            "mail_told" => {
+                st.settings.mail_told = true;
                 st.touch();
                 Value::Null
             }

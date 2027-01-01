@@ -37,6 +37,7 @@ pub const ACTIONS: &[(&str, &str, &str)] = &[
     ("bookmarks", "Alle bokmerker", "Ctrl+Shift+O"),
     ("history", "Historikk", "Ctrl+H"),
     ("downloads", "Nedlastinger", "Ctrl+J"),
+    ("mail", "Vis eller skjul e-post", "Alt+E"),
     ("hide", "Skjul et element på siden", "Alt+X"),
     ("shield", "Slå blokkering av eller på for nettstedet", "Alt+B"),
     ("settings", "Innstillinger", "Ctrl+,"),

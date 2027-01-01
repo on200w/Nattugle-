@@ -15,7 +15,7 @@ const OWN_IMAGE = /^nattugle:\/\/app\/(nytt\/[a-z-]+|logo\/[a-p]{32}|background)
 const imageKey = crypto.randomUUID();
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
-/** `ui`: { tabOf(webContentsId), tabs(room), ask(title, text, opts), shut(room), changed(), downloads(), started(x), settingsChanged(), dark() } */
+/** `ui`: { tabOf(webContentsId), tabs(room), ask(title, text, opts), shut(room), mail, changed(), downloads(), started(x), settingsChanged(), dark() } */
 function setup(ui) {
   /** Motoren følger ikke omdirigeringer til data-adresser, så erstatningene får egne, tilfeldige adresser. */
   const standIns = new Map();
@@ -150,6 +150,7 @@ function setup(ui) {
           if (r.to) { if (r.upgraded) tab.upgraded = r.upgraded; return done({ redirectURL: r.to }); }
           return done({});
         }
+        if (room === store.MAIL && ui.mail.skip(d.resourceType)) return done({ cancel: true });
         const top = topOf(d);
         let source = top;
         if (d.resourceType !== 'subFrame') { try { if (isWeb(d.frame?.url || '')) source = d.frame.url; } catch {} }
@@ -166,7 +167,7 @@ function setup(ui) {
 
     let known = new Map();
     const foreign = (d) => {
-      if (d.resourceType === 'mainFrame') return false;
+      if (d.resourceType === 'mainFrame' || (room === store.MAIL && ui.mail.family(d.url))) return false;
       const top = topOf(d);
       if (!top) return false;
       const key = hostOf(d.url) + ' ' + hostOf(top);
@@ -180,12 +181,16 @@ function setup(ui) {
       if (store.settings.gpc) { h['Sec-GPC'] = '1'; h.DNT = '1'; }
       if (foreign(d)) drop(h, 'cookie');
       const own = ui.ownName(d.url);
+      // Uten fane er det Nattugle selv som spør om antall uleste.
+      const from = room === store.MAIL && !d.webContentsId && ui.mail.origin(d.url);
+      if (from) { drop(h, 'origin'); drop(h, 'referer'); h.Origin = from; h.Referer = `${from}/`; }
       if (own) { drop(h, 'user-agent'); h['User-Agent'] = own; }
       done({ requestHeaders: h });
     });
     // Det motoren sendte da den ba om filen, sendes likt med når en stor fil hentes i flere deler.
     const sent = new Map(), SAME = ['user-agent', 'cookie', 'referer', 'authorization', 'accept', 'accept-language', 'dnt', 'sec-gpc'];
     ses.webRequest.onSendHeaders(URLS, (d) => {
+      if (room === store.MAIL) ui.mail.seen(d);
       if (!['mainFrame', 'subFrame', 'other'].includes(d.resourceType)) return;
       sent.delete(d.url);
       sent.set(d.url, d.method === 'GET' && { headers: Object.fromEntries(Object.entries(d.requestHeaders).filter(([k]) => SAME.includes(k.toLowerCase()))) });
@@ -239,7 +244,8 @@ function setup(ui) {
       if (many && (burst.no || burst.count > 50)) return e.preventDefault();
       const raw = native.getFilename(), name = clean(raw), url = native.getURL();
       const from = hostOf(url) || hostOf(wc && !wc.isDestroyed() ? wc.getURL() : '');
-      const x = { id: nextId++, room, item: null, name, from, file: free(app.getPath('downloads'), name), hold: '', url, secret: room === store.SECRET };
+      // Et vedlegg vises i området brukeren er i. Det kan ikke fortsette etter omstart, for innloggingen hører til panelet.
+      const x = { id: nextId++, room: room === store.MAIL ? store.room : room, item: null, name, from, file: free(app.getPath('downloads'), name), hold: '', url, secret: [store.SECRET, store.MAIL].includes(room) };
       const scam = op('is_scam', { url }) || (wc && !wc.isDestroyed() && op('is_scam', { url: wc.getURL() })), risk = op('file_risk', { name: raw });
       const risky = scam || (risk !== 'none' && store.settings.check_downloads), wary = risky || many;
       // En liten fil rekker å bli ferdig før brukeren har svart. Til da har den et navn Windows ikke kjører.
@@ -280,7 +286,7 @@ function setup(ui) {
         if (!ok) return tell();
       }
       // Den samme filen står alt halvferdig, med en lenke som ikke virker lenger eller på pause: fortsett den med den nye lenken.
-      const half = x.item === item && known && list.find((y) => y !== x && y.room === room && y.name === name && y.item?.own && !y.item.count && y.item.getTotalBytes() === native.getTotalBytes());
+      const half = x.item === item && room !== store.MAIL && known && list.find((y) => y !== x && y.room === room && y.name === name && y.item?.own && !y.item.count && y.item.getTotalBytes() === native.getTotalBytes());
       if (half) {
         item.pause();
         if (await half.item.renew({ url, headers: known.headers, etag: native.getETag(), modified: native.getLastModifiedTime() })) {
@@ -384,7 +390,7 @@ function setup(ui) {
   let secrets = 0; // hver gang får sin egen økt, som bare finnes i minnet
   /** Trafikken i et arbeidsområde: { session, forgetLater, clearAll, leftover, visited, settingsChanged } */
   const room = (id) => {
-    if (!rooms.has(id)) rooms.set(id, prepare(id === store.SECRET ? session.fromPartition(`inkognito-${++secrets}`) : id ? session.fromPartition(`persist:rom-${id}`) : session.defaultSession, id));
+    if (!rooms.has(id)) rooms.set(id, prepare(id === store.SECRET ? session.fromPartition(`inkognito-${++secrets}`) : id === store.MAIL ? session.fromPartition('persist:epost') : id ? session.fromPartition(`persist:rom-${id}`) : session.defaultSession, id));
     return rooms.get(id);
   };
   /** Sletter alt fra inkognito. Nedlastinger som pågår, fortsetter i området `to`. */

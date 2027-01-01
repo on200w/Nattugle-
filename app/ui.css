@@ -106,6 +106,19 @@ svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-wi
 #note .go{padding:6px 14px;border-radius:8px;background:var(--accent);color:var(--on)}
 
 #page{grid-area:page;pointer-events:none}
+/* E-postpanelet tar plass fra siden, ikke over den. */
+body{--mail:clamp(300px,var(--mailw,640px),62vw)}
+#mail{grid-area:page;justify-self:end;position:relative;display:flex;flex-direction:column;width:var(--mail);min-width:0;margin:0 var(--gap,0px) var(--gap,0px) 0;background:var(--bg);border-left:1px solid var(--line)}
+.frame #mail{border:0;border-radius:10px}
+#mail header{display:flex;align-items:center;gap:8px;height:38px;padding:0 4px 0 14px}
+#mail header .drag{flex:1;-webkit-app-region:no-drag}
+#mail .spin{width:13px;height:13px;visibility:hidden}
+#mail.busy .spin{visibility:visible}
+#mailpage{flex:1;min-height:0}
+#mailgrip{position:absolute;z-index:1;left:-6px;top:0;bottom:0;width:8px;cursor:ew-resize}
+.mail[aria-pressed=true]{background:var(--line)}
+.mail .badge{background:var(--accent);color:var(--on)}
+.mailed :is(#page,#auth,#lock){margin-right:calc(var(--mail) + var(--gap,0px) + var(--gap,0px))!important}
 #rows{position:fixed;z-index:2;margin:0;padding:4px;list-style:none;border-radius:10px;background:var(--bg);border:1px solid var(--line);box-shadow:0 8px 28px rgba(0,0,0,.28)}
 #rows li{display:flex;align-items:center;gap:12px;height:34px;padding:0 12px;border-radius:7px}
 #rows li[aria-selected=true]{background:var(--line)}

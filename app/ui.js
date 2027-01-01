@@ -3,6 +3,7 @@ const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const { send, suggest } = window.app;
 const PATHS = {
+  mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.8"/><path d="m2.6 5 5.4 4 5.4-4"/>',
   back: '<path d="M13 8H3m4.5-4.5L3 8l4.5 4.5"/>', forward: '<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>', reload: '<path d="M13 8a5 5 0 1 1-1.5-3.6M13 2v3h-3"/>',
   stop: '<path d="m4 4 8 8M12 4l-8 8"/>', home: '<path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h8V6.5"/>', shield: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z" fill="currentColor"/>',
   hide: '<path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4ZM3 13 13 3"/>', marks: '<path d="M4.5 2.5h7v11L8 10.8l-3.5 2.7Z"/>', history: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>',
@@ -208,7 +209,7 @@ function drawBar() {
     // Knappene foran adressefeltet er så brede som sidefeltet, så adressefeltet følger kanten til fanene.
     $('#bar').replaceChildren(el('div', { id: 'lead' }, ...all.slice(0, at)), ...all.slice(at));
     pins.remove();
-    (buttons.extensions?.isConnected ? buttons.extensions : buttons.menu).before(pins);
+    (buttons.extensions?.isConnected ? buttons.extensions : buttons.menu).before(mailBtn, pins);
     if (focused) input.focus();
   }
   for (const id of S.set.toolbar) {
@@ -244,6 +245,37 @@ function drawBar() {
   star.setAttribute('aria-pressed', S.marked);
   if (document.activeElement !== input || !document.hasFocus()) input.value = S.url;
 }
+
+// ---- e-post ----
+
+const mailBtn = el('button', { className: 'tool mail', hidden: true, onclick: () => send('act', { act: 'mail' }) }, icon('mail'), el('span', { className: 'badge' }));
+function drawMail() {
+  const m = S.mail, badge = mailBtn.querySelector('.badge'), box = $('#mail');
+  mailBtn.hidden = !m;
+  box.hidden = !m?.open;
+  document.body.classList.toggle('mailed', !!m?.open);
+  if (!m) return;
+  const title = m.out ? tr('{0}: logg inn for å få varsler', m.name) : m.failed ? tr('{0}: får ikke sjekket e-posten nå', m.name) : m.unread ? tr('{0}: {1} uleste', m.name, m.unread) : m.name;
+  mailBtn.title = title + (S.keys.mail ? ` (${S.keys.mail})` : '');
+  mailBtn.setAttribute('aria-label', title);
+  mailBtn.setAttribute('aria-pressed', m.open);
+  badge.hidden = !m.unread;
+  badge.textContent = m.unread > 99 ? '99+' : m.unread || '';
+  document.body.style.setProperty('--mailw', m.width + 'px');
+  $('#mail b').textContent = m.name;
+  for (const [id, text] of [['#mailagain', tr('Last på nytt')], ['#mailclose', tr('Lukk e-posten')]]) { $(id).title = text; $(id).setAttribute('aria-label', text); }
+  $('#mail').classList.toggle('busy', m.loading);
+}
+$('#mailagain').append(icon('reload')); $('#mailclose').append(icon('stop'));
+$('#mailagain').onclick = () => send('mail-reload');
+$('#mailclose').onclick = () => send('act', { act: 'mail' });
+$('#mailgrip').onpointerdown = (e) => {
+  const g = $('#mailgrip'), right = $('#mail').getBoundingClientRect().right;
+  let w = 0;
+  g.setPointerCapture(e.pointerId);
+  g.onpointermove = (m) => { w = Math.max(320, Math.min(1400, right - m.clientX)); document.body.style.setProperty('--mailw', w + 'px'); };
+  g.onpointerup = g.onpointercancel = () => { g.onpointermove = null; if (w) send('mail-width', { value: w }); };
+};
 
 /** Knappene til utvidelsene brukeren har festet. */
 let extsShown = '';
@@ -436,15 +468,18 @@ window.app.on((m) => {
   $('#note').hidden = !m.note;
   if (m.note) { $('#note span').textContent = m.note.text; $('#note .go').textContent = m.note.label; $('#note .go').hidden = !m.note.label; $('#note .other').textContent = m.note.other || ''; $('#note .other').hidden = !m.note.other; }
   $('#new').title = 'Ny fane' + (m.keys.newtab ? ` (${m.keys.newtab})` : '');
-  drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth(); drawLock(); Box.draw(m.box); lift();
+  drawRooms(); drawTabs(); drawBar(); drawMarks(); drawAuth(); drawLock(); drawMail(); Box.draw(m.box); lift();
 });
 // Når siden får fokus, skal feltet vise hvor brukeren faktisk er.
 addEventListener('blur', () => input.blur());
-let was = '';
-new ResizeObserver(() => {
-  const r = $('#page').getBoundingClientRect(), gap = Math.round(innerWidth - r.right), now = `${r.left} ${r.top} ${gap}`;
-  if (now !== was && r.width) { was = now; send('inset', { left: Math.round(r.left), top: Math.round(r.top), gap }); }
+let was = '', mailWas = '';
+const sizes = new ResizeObserver(() => {
+  const r = $('#page').getBoundingClientRect(), gap = Math.round(innerHeight - r.bottom), right = Math.round(innerWidth - r.right), now = `${r.left} ${r.top} ${gap} ${right}`;
+  if (now !== was && r.width) { was = now; send('inset', { left: Math.round(r.left), top: Math.round(r.top), gap, right }); }
+  const q = $('#mailpage').getBoundingClientRect(), at = [q.left, q.top, q.width, q.height].map(Math.round), next = at.join();
+  if (q.width && next !== mailWas) { mailWas = next; send('mail-inset', { x: at[0], y: at[1], w: at[2], h: at[3] }); }
   tight();
-}).observe($('#page'));
+});
+sizes.observe($('#page')); sizes.observe($('#mailpage'));
 addEventListener('resize', () => { marksShown = ''; if (S) drawMarks(); });
 send('ready');

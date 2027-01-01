@@ -32,6 +32,7 @@ fortsetter etter at Nattugle har vært lukket.
 | Ctrl+D / Ctrl+Skift+O | Lagre bokmerke / alle bokmerker |
 | Ctrl+H / Ctrl+J | Historikk / nedlastinger |
 | Alt+L | Lås arbeidsområder som har PIN eller passord |
+| Alt+E | Vis eller skjul e-posten, når du har valgt en tjeneste |
 | Alt+S | Skjul fanene på siden til musepekeren er helt til venstre |
 | Ctrl+F, Ctrl+P, F11, F12 | Søk på siden, skriv ut, fullskjerm, utviklerverktøy |
 

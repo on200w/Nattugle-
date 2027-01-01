@@ -194,7 +194,7 @@ module.exports = (a) => {
 
     /** Høyreklikk på en nettside. */
     page: (t, p, at) => {
-      const wc = t.wc, items = [], can = p.editFlags, nav = wc.navigationHistory;
+      const wc = t.wc, items = [], can = p.editFlags, nav = wc.navigationHistory, mail = t.room === store.MAIL;
       const group = (...x) => { if (x.length) items.push(...(items.length ? [line] : []), ...x); };
       if (p.linkURL && !internal(p.linkURL)) {
         group(...(isWeb(p.linkURL) ? [{ label: 'Åpne lenken i ny fane', click: () => a.open(p.linkURL, { opener: t, background: true }) }, ...(t.room === store.SECRET ? [] : [{ label: 'Åpne lenken i inkognito', click: () => a.openSecret(p.linkURL) }]), ...others('Åpne lenken i arbeidsområde', (room) => a.open(p.linkURL, { room }))] : []),
@@ -215,13 +215,13 @@ module.exports = (a) => {
         group({ label: 'Kopier\tCtrl+C', click: () => wc.copy() }, { label: `Søk etter «${short(q, 30)}»`, click: () => a.open(op('resolve', { q: `${q} ` }), { opener: t }) });
       }
       if (!items.length) {
-        group({ label: 'Tilbake', enabled: nav.canGoBack(), click: () => a.act('back') }, { label: 'Frem', enabled: nav.canGoForward(), click: () => a.act('forward') }, act('Last på nytt', 'reload'));
-        if (!internal(t.url)) group({ label: 'Lagre siden …', click: () => a.savePage(t) }, { label: 'Skriv ut …', click: () => a.act('print') });
+        group({ label: 'Tilbake', enabled: nav.canGoBack(), click: () => (mail ? nav.goBack() : a.act('back')) }, { label: 'Frem', enabled: nav.canGoForward(), click: () => (mail ? nav.goForward() : a.act('forward')) }, mail ? { label: 'Last på nytt', click: () => wc.reload() } : act('Last på nytt', 'reload'));
+        if (!internal(t.url) && !mail) group({ label: 'Lagre siden …', click: () => a.savePage(t) }, { label: 'Skriv ut …', click: () => a.act('print') });
       }
       // Det utvidelsene har lagt til for det brukeren klikket på
       const own = (x) => (x.type === 'separator' ? line : { label: short(x.label), enabled: x.enabled, checked: x.checked, ...(x.type === 'checkbox' || x.type === 'radio' ? { type: x.type } : {}), ...(x.icon && !x.icon.isEmpty() ? { image: x.icon.resize({ width: 32 }).toDataURL() } : {}), ...(x.submenu ? { submenu: x.submenu.items.map(own) } : { click: () => x.click() }) });
-      group(...a.ext.menu(t, p).filter((x) => x.visible).map(own));
-      if (!internal(t.url)) group(act('Skjul et element på siden', 'hide'), { label: 'Undersøk', click: () => wc.inspectElement(p.x, p.y) });
+      if (!mail) group(...a.ext.menu(t, p).filter((x) => x.visible).map(own));
+      if (!internal(t.url)) group(...(mail ? [] : [act('Skjul et element på siden', 'hide')]), { label: 'Undersøk', click: () => wc.inspectElement(p.x, p.y) });
       show(items, at);
     },
 

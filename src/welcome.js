@@ -71,6 +71,7 @@ $('#search').append(...DATA.search.map((n, i) => el('option', { value: i, textCo
 $('#search').onchange = (e) => set('search', +e.target.value);
 
 popular($('#exts'), [], 6);
+const showMail = mailPicker(S.mail);
 
 // Arbeidsområder
 const addRoom = (name) => send({ t: 'room-add', name, color: freeColor(S.rooms) });
@@ -105,7 +106,7 @@ function draw() {
   $('#ideaslabel').hidden = !ideas.length;
 }
 nattugle.on((m) => {
-  if (m.t === 'state') { S = m.settings; draw(); }
+  if (m.t === 'state') { S = m.settings; draw(); showMail(S.mail); }
   if (m.t === 'standard') standard(m.state);
   if (m.t === 'extensions') popular($('#exts'), m.have, 6);
   if (m.t === 'sources') sources(m.list);

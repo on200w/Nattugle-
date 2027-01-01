@@ -245,6 +245,18 @@ button.clock{background:none;color:inherit;padding:0;width:fit-content;max-width
 .line span{color:var(--dim);font-size:13px}
 .line button{background:none;margin-right:6px}
 
+.mailpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 26px}
+.mailpick button{display:grid;gap:3px;padding:16px 12px;border:2px solid transparent;border-radius:12px;background:var(--field);color:var(--fg);text-align:left;align-content:start}
+.mailpick button:hover{background:var(--line)}
+.mailpick button[aria-checked=true]{border-color:var(--accent)}
+.mailpick small{color:var(--dim);overflow-wrap:anywhere}
+.mailhow{display:grid;gap:16px;margin:0 0 30px;padding:0;list-style:none;counter-reset:n}
+.mailhow li{display:grid;grid-template-columns:30px 1fr;column-gap:14px;counter-increment:n}
+.mailhow li::before{content:counter(n);grid-row:span 2;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,var(--bg));color:var(--accent);font-weight:600}
+.mailhow span{color:var(--dim)}
+.nytt .mailnews h2{font-size:20px;color:inherit}
+@media(max-width:560px){.mailpick{grid-template-columns:1fr 1fr}}
+
 /* Passord og utvidelser */
 .login{gap:6px;padding:7px 8px 7px 12px}
 .login>div{flex:1;min-width:0}
@@ -353,7 +365,7 @@ option::checkmark{content:"";width:5px;height:10px;margin:-3px 3px 0 5px;border:
 .nytt section:focus{outline:none}
 .nytt h2{font-size:14px;color:var(--dim);margin:0 0 8px}
 .nytt ul{list-style:none;margin:0;padding:0}
-.nytt li{padding:12px 16px;margin:0 0 8px;border-radius:12px;background:var(--field)}
-.nytt li b{display:block;margin:0 0 2px}
-.nytt li span{color:var(--dim)}
+.nytt ul li{padding:12px 16px;margin:0 0 8px;border-radius:12px;background:var(--field)}
+.nytt ul li b{display:block;margin:0 0 2px}
+.nytt ul li span{color:var(--dim)}
 .nytt li img{display:block;width:100%;height:auto;margin:10px 0 4px;border-radius:8px}

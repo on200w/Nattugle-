@@ -248,6 +248,7 @@ class Tab {
     }
 
     wc.setWindowOpenHandler((d) => {
+      if (this.ui.popup) { this.ui.popup(d.url); return { action: 'deny' }; } // e-postpanelet har ikke faner
       const wanted = Date.now() - this.touched < 1500;
       const own = d.url.startsWith('chrome-extension://') && originExt(d.url) === originExt(wc.getURL()); // en utvidelse åpner sin egen side
       if (internal(d.url) || (d.url && d.url !== 'about:blank' && !isWeb(d.url) && !own)) return { action: 'deny' };
@@ -264,7 +265,7 @@ class Tab {
   }
 
   visited() {
-    if (!isWeb(this.url)) return;
+    if (!isWeb(this.url) || this.room === store.MAIL) return;
     this.track(this.url);
     this.ui.visited(this);
     this.op('visit', { url: this.url, title: '', time: Math.floor(Date.now() / 1000) });

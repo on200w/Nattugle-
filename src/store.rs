@@ -109,6 +109,12 @@ pub struct Settings {
 
     pub keys: BTreeMap<String, String>,
 
+    // E-post
+    /// Tjenesten i e-postpanelet: "gmail", "outlook" eller "icloud". Tom = ikke noe panel.
+    pub mail: String,
+    pub mail_notify: bool,
+    pub mail_width: i32,
+
     // Ikke innstillinger, men tilstand
     /// Nettsteder brukeren har skrevet passord på, og dem som ikke skal huskes.
     pub logins: BTreeSet<String>,
@@ -124,6 +130,8 @@ pub struct Settings {
     pub welcomed: bool,
     /// Fortell hva som er nytt etter en oppdatering.
     pub news: bool,
+    /// Brukeren har fått vist e-postpanelet, på velkomstsiden eller etter oppdateringen som hadde det.
+    pub mail_told: bool,
     /// venstre, topp, høyre, bunn, maksimert
     pub window: Option<(i32, i32, i32, i32, bool)>,
 }
@@ -197,6 +205,9 @@ impl Default for Settings {
             sleep_minutes: 15,
             memory_limit: 1500,
             keys: BTreeMap::new(),
+            mail: String::new(),
+            mail_notify: true,
+            mail_width: 640,
             logins: BTreeSet::new(),
             not_keep: BTreeSet::new(),
             total_blocked: 0,
@@ -205,6 +216,7 @@ impl Default for Settings {
             lock_minutes: 15,
             welcomed: false,
             news: true,
+            mail_told: false,
             window: None,
         }
     }
@@ -232,7 +244,7 @@ pub const BUTTONS: &[(&str, &str)] = &[
 impl Settings {
     /// Setter én verdi fra innstillingssiden. Returnerer false hvis nøkkelen eller verdien ikke er gyldig.
     pub fn set(&mut self, key: &str, value: serde_json::Value) -> bool {
-        if ["total_blocked", "window", "logins", "not_keep", "rooms", "welcomed"].contains(&key) {
+        if ["total_blocked", "window", "logins", "not_keep", "rooms", "welcomed", "mail_told"].contains(&key) {
             return false;
         }
         let Ok(mut all) = serde_json::to_value(&*self) else { return false };
@@ -286,6 +298,10 @@ impl Settings {
         self.keep = self.keep.iter().map(|h| crate::scam::root(h).to_string()).collect();
         self.not_keep = self.not_keep.difference(&self.keep).cloned().collect();
         self.side_width = self.side_width.clamp(56, 400);
+        self.mail_width = self.mail_width.clamp(320, 1400);
+        if !["gmail", "outlook", "icloud"].contains(&self.mail.as_str()) {
+            self.mail.clear();
+        }
         self.tab_width = self.tab_width.clamp(90, 360);
         self.search = self.search.min(SEARCH.len());
         if self.search == SEARCH.len() && !self.search_custom.starts_with("https://") {
@@ -464,6 +480,9 @@ pub fn session(text: &str) -> Session {
 /// Inkognito er et område som bare finnes i minnet. Det står ikke i innstillingene, og historikken derfra skrives aldri.
 pub const SECRET: u32 = u32::MAX;
 
+/// E-postpanelet har sin egen innlogging, utenfor arbeidsområdene. Det har verken historikk eller bokmerker.
+pub const MAIL: u32 = u32::MAX - 1;
+
 impl Store {
     pub fn open(settings: &str, bookmarks: &str, history: &str) -> Store {
         let mut settings = read_settings(settings);
@@ -518,6 +537,8 @@ impl Store {
         s.window = old.window;
         s.rooms = old.rooms;
         s.welcomed = old.welcomed;
+        s.mail = old.mail;
+        s.mail_told = old.mail_told;
         s.start_link_list = old.start_link_list;
         s.start_text = old.start_text;
         self.dirty = true;
@@ -591,7 +612,7 @@ impl Store {
 
     /// Nytt arbeidsområde. Nummeret kan ikke være brukt før, for data på disken er merket med det.
     pub fn add_room(&mut self, id: u32, name: &str, color: &str) -> bool {
-        if id == 0 || id == SECRET || self.settings.rooms.len() >= 20 || self.settings.rooms.iter().any(|r| r.id == id) {
+        if id == 0 || id == SECRET || id == MAIL || self.settings.rooms.len() >= 20 || self.settings.rooms.iter().any(|r| r.id == id) {
             return false;
         }
         self.settings.rooms.push(Room { id, name: name.into(), color: color.into(), ..Default::default() });
@@ -774,6 +795,16 @@ pub fn decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_mail_service() {
+        let mut s = Settings::default();
+        assert!(s.mail.is_empty() && s.mail_notify);
+        assert!(s.set("mail", "gmail".into()) && s.mail == "gmail");
+        assert!(s.set("mail", "https://ond.test".into()) && s.mail.is_empty(), "bare de tre kjente tjenestene");
+        assert!(!s.set("mail_told", true.into()));
+        assert!(!Store::open("", "", "").add_room(MAIL, "E-post", ""), "nummeret til panelet kan ikke bli et arbeidsområde");
+    }
 
     #[test]
     fn addresses() {

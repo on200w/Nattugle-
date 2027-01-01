@@ -41,6 +41,13 @@
 <label class=row><div><b>Forslag i adressefeltet</b><small>Kommer bare fra dine egne bokmerker og din historikk.</small></div><input type=checkbox data-bool=suggest></label>
 </section>
 
+<section id=epost><h2>E-post</h2>
+<p class=dim>E-posten åpnes i et panel ved siden av fanen. Siden er bare i minnet mens panelet er åpent, og Nattugle henter ellers bare antallet uleste.</p>
+<div class=row><div><b>Tjeneste</b><small>Bytter du, blir du logget ut av den forrige.</small></div><div class=seg data-seg=mail><button value="">Ingen</button><button value=gmail>Gmail</button><button value=outlook>Outlook</button><button value=icloud>iCloud</button></div></div>
+<label class=row data-if=mail><div><b>Varsle meg om ny e-post</b><small>Sjekkes omtrent hvert andre minutt mens Nattugle er åpen. Varselet viser bare antallet, ikke hvem det er fra.</small></div><input type=checkbox data-bool=mail_notify></label>
+<div class=row data-if=mail><div><b>Innlogging</b><small>Den er skilt fra fanene og arbeidsområdene dine.</small></div><button class=plain id=mailout>Logg ut av e-posten</button></div>
+</section>
+
 <section id=nedlastinger><h2>Nedlastinger</h2>
 <label class=row><div><b>Hent store filer i flere deler</b><small>Gir ofte bedre fart når nettstedet begrenser hver tilkobling. Tillater det ikke flere, lastes filen ned på vanlig måte. Store filer fortsetter også etter at Nattugle har vært lukket.</small></div><input type=checkbox data-bool=split_downloads></label>
 </section>

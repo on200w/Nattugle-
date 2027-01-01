@@ -57,6 +57,8 @@ const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'p
 let room = 0;
 /** Nummeret til inkognito, det samme som i src/store.rs. */
 const SECRET = 2 ** 32 - 1;
+/** E-postpanelet, som ikke er et arbeidsområde, men har sin egen økt. */
+const MAIL = SECRET - 1;
 /** Gjelder arbeidsområdet brukeren er i, hvis ikke `args.room` sier noe annet. */
 function op(name, args) {
   if (!PURE.has(name)) cached = null;
@@ -83,7 +85,7 @@ function save(session) {
 }
 
 module.exports = {
-  op, open, save, core, trouble, SECRET,
+  op, open, save, core, trouble, SECRET, MAIL,
   /** Tar en ny kopi av innstillingene, så et arbeidsområde ikke mister låsen hvis filen blir skadet. */
   backup() { try { fs.copyFileSync(path.join(dir, 'settings.json'), path.join(dir, 'settings.json.bak')); } catch (e) { console.error(e); } },
   file: (name) => path.join(dir, name),

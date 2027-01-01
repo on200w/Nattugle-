@@ -8,6 +8,7 @@ const store = require('./store');
 const { Tab, internal, isWeb, originOf, pageUrl, plainUrl } = require('./tab');
 const importer = require('./import');
 const standard = require('./standard');
+const { tr } = require('./lang');
 const extensions = require('./extensions');
 const { MAC, bundle, menuBar } = require('./mac');
 const saver = require('./saver');
@@ -57,11 +58,11 @@ for (const e of ['uncaughtException', 'unhandledRejection']) process.on(e, log);
 if (!app.requestSingleInstanceLock()) { app.exit(0); process.exit(0); }
 const crash = require('./crash')(DIR, log);
 
-let win, ui, net, menus, filters, update, ext, passwords;
+let win, ui, net, mail, menus, filters, update, ext, passwords;
 let tabs = [], active = 0; // fanene i alle arbeidsområdene
 const lastIn = new Map(); // arbeidsområde → de to siste fanene som var fremme: [nå, før]
 const closed = [];
-let inset = { left: 0, top: 84, gap: 0 }, raised = false, full = false, pageFull = false, recording = false, picking = 0, quitting = false, pushing = false;
+let inset = { left: 0, top: 84, gap: 0, right: 0 }, mailAt = null, raised = false, full = false, pageFull = false, recording = false, picking = 0, quitting = false, pushing = false;
 let note = null;
 let menu = null; // menyen som er åpen: { run, back }, der `run` er handlingene og `back` siden som hadde fokus
 
@@ -90,11 +91,13 @@ const boxes = require('./ask')({
   },
 });
 const { ask } = boxes;
+/** Fanen eller e-postpanelet en melding kom fra. */
+const owner = (wc) => tabs.find((t) => t.wc === wc) || (wc && mail?.wc === wc ? mail.tab : undefined);
 /** Gir tastaturet til boksen som venter på svar. Den er tegnet når meldingen kommer frem. */
 function focusBox() { ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'boxfocus' })); }
 /** Gir tastaturet til feltet for PIN eller passord. */
 function focusLock() { ui.webContents.focus(); push(); setImmediate(() => ui.webContents.send('ui', { t: 'lockfocus' })); }
-function focusPage() { if (boxes.now()) focusBox(); else if (shut()) focusLock(); else current()?.wc?.focus(); }
+function focusPage() { if (boxes.now()) focusBox(); else if (shut()) focusLock(); else if (mail.focused) mail.wc?.focus(); else current()?.wc?.focus(); }
 
 // ---- det som vises ----
 
@@ -121,7 +124,7 @@ function push() {
       back: !!nav?.canGoBack(), forward: !!nav?.canGoForward(), downloads: closed ? 0 : net.downloads.active(store.room),
       marks: s.marks_bar === 'always' || (s.marks_bar === 'start' && t?.url.startsWith(pageUrl('start'))) ? op('bar') : null,
       exts: ext.buttons(t), keyed: !!site && passwords.match(store.room, originOf(t.url)).length > 0, store: t && t.room !== SECRET && ext.onStore(t.url) && !ext.has(ext.onStore(t.url)) ? ext.onStore(t.url) : '',
-      set: { density: s.density, side: s.side_tabs, tuck: s.side_tabs && s.side_hide, side_width: s.side_width, frame: s.frame, tab_width: s.tab_width, toolbar: s.toolbar }, names: Object.fromEntries(op('buttons')), keys: op('keys'),
+      set: { density: s.density, side: s.side_tabs, tuck: s.side_tabs && s.side_hide, side_width: s.side_width, frame: s.frame, tab_width: s.tab_width, toolbar: s.toolbar }, mail: closed ? null : mail.state(), names: Object.fromEntries(op('buttons')), keys: op('keys'),
     });
   });
 }
@@ -147,17 +150,21 @@ function layout() {
   if (!win || win.isDestroyed()) return;
   const [width, height] = win.getContentSize();
   ui.setBounds({ x: 0, y: 0, width, height });
+  if (mail.view && mailAt) { mail.view.setBounds(mailAt); mail.view.setBorderRadius(inset.gap ? 10 : 0); }
   const v = current()?.view;
   if (!v) return;
-  const { left, top, gap } = inset;
-  v.setBounds(full ? { x: 0, y: 0, width, height } : { x: left, y: top, width: Math.max(0, width - left - gap), height: Math.max(0, height - top - gap) });
+  const { left, top, gap, right } = inset;
+  v.setBounds(full ? { x: 0, y: 0, width, height } : { x: left, y: top, width: Math.max(0, width - left - right), height: Math.max(0, height - top - gap) });
   v.setBorderRadius(gap && !full ? 10 : 0);
 }
 
 /** Legger grensesnittet øverst når forslagslisten skal ligge over siden, ellers siden øverst. */
 function stack() {
   if (boxes.now() || ((raised || menu || current()?.auth) && !full)) win.contentView.addChildView(ui);
-  else if (current()?.view) win.contentView.addChildView(current().view);
+  else {
+    if (current()?.view) win.contentView.addChildView(current().view);
+    if (mail.view) win.contentView.addChildView(mail.view);
+  }
 }
 
 /**
@@ -193,6 +200,7 @@ function hideMenu(n) {
 
 function showActive() {
   for (const t of tabs) if (t.view) t.view.setVisible(t.id === active);
+  if (mail.view) mail.view.setVisible(mail.shown());
   stack();
   layout();
   push();
@@ -204,6 +212,7 @@ function applyTheme() {
   const t = theme();
   win.setBackgroundColor(s.frame ? t.strip : t.bar);
   for (const x of tabs) x.paint();
+  mail.tab?.paint();
   tellPages();
   push();
 }
@@ -212,8 +221,10 @@ function applyTheme() {
 function settingsChanged() { net.settingsChanged(); applyTheme(); menuLine(); }
 
 function set(key, value) {
+  const before = store.settings.mail;
   if (!op('set', { key, value })) return tellPages();
   settingsChanged();
+  if (key === 'mail') { op('mail_told'); mail.chosen(before); }
   if (key === 'lock_leave' && value) for (const r of store.settings.rooms) if (r.id !== store.room) lockRoom(r.id);
   if (key === 'lists_off' || key === 'my_filters') refilter();
   // Åpne startsider viser det nye med en gang.
@@ -273,6 +284,7 @@ const home = () => (store.settings.home ? op('resolve', { q: store.settings.home
 
 /** Åpner en ny fane. Med `webContents` har en side åpnet vinduet selv, og motoren laster adressen. */
 function open(url, { opener = null, background = false, webContents = null, pinned = false, title = '', room = opener?.room ?? store.room } = {}) {
+  if (room === store.MAIL) { opener = null; ({ room } = store); } // en lenke fra e-postpanelet
   const t = new Tab(tabUi, url, title, room);
   if (pinned) t.keep();
   const at = opener ? tabs.indexOf(opener) + 1 : tabs.length;
@@ -629,6 +641,7 @@ function act(id) {
     bookmark: () => { if (t?.room === SECRET && shut(base)) return say(`Bokmerket hører til ${store.settings.rooms.find((r) => r.id === base).name}, som er låst.`); if (t && isWeb(t.url)) { op('mark', { url: t.url, title: t.title }); push(); } },
     marksbar: () => set('marks_bar', s.marks_bar === 'always' ? 'never' : 'always'), sidetabs: () => set('side_tabs', !s.side_tabs), sidehide: () => s.side_tabs && set('side_hide', !s.side_hide),
     history: () => openPage('history'), passwords: () => openPage('passwords'), extensions: () => openPage('extensions'), downloads: () => openPage('downloads'), settings: () => openPage('settings'), nytt: () => openPage('nytt'),
+    mail: () => { if (!mail.toggle()) openPage('settings#epost'); },
     hide: () => { if (wc && isWeb(t.url)) { picking = t.id; wc.focus(); t.post({ t: 'picker', code: op('picker') }); } },
     shield: () => { if (t && isWeb(t.url)) { op('flip', { list: 'allow', url: t.url }); settingsChanged(); reload(false); } },
     fullscreen: () => fullscreen(!full), find: () => { if (!full) { ui.webContents.focus(); ui.webContents.send('ui', { t: 'find' }); } }, print: () => wc?.print({}, () => {}),
@@ -682,6 +695,20 @@ function key(e, i, t) {
   if (r) { e.preventDefault(); goRoom(r.id); }
 }
 
+/** Tastene mens e-postpanelet har fokus. De som gjelder siden, gjelder e-posten, og resten virker som ellers. */
+function mailKey(e, i, t) {
+  if (i.type !== 'keyDown') return;
+  const c = combo(i), id = op('action', { combo: c }) || FIXED[c], { wc } = t;
+  const own = { close: () => mail.toggle(false), reload: mail.reload, hardreload: mail.reload, back: () => wc.navigationHistory.goBack(), forward: () => wc.navigationHistory.goForward(), print: () => wc.print({}, () => {}), devtools: () => wc.toggleDevTools() }[id];
+  const zoom = main(i) && !i.alt && { '+': 1, '=': 1, Add: 1, '-': -1, Subtract: -1, 0: 0 }[i.key];
+  if (boxes.now() || menu) return key(e, i, null);
+  if (typeof zoom === 'number') { e.preventDefault(); return t.zoom(zoom); }
+  if (id === 'find') return; // Nattugles søk gjelder fanen
+  if (MAC && MOVES.test(c)) return; // flytter i teksten på Mac
+  if (own) { e.preventDefault(); return own(); }
+  key(e, i, null);
+}
+
 const MOVES = /^(Ctrl|Alt)\+(Shift\+)?(Left|Right|Up|Down|Home|End)$/;
 if (MAC) ipcMain.on('combo', (e, c) => { if (e.sender === current()?.wc && !boxes.now() && MOVES.test(c)) act(op('action', { combo: c })); });
 
@@ -697,16 +724,25 @@ function menuLine() {
 
 ipcMain.on('script', (e, url) => {
   let code = '';
-  const room = tabs.find((x) => x.wc === e.sender)?.room;
+  const room = owner(e.sender)?.room;
   // Rammen har ikke fått den nye adressen ennå, så den kommer fra preload.js, som siden ikke når.
   try { code = op('script', { room, url, top: e.senderFrame?.parent ? e.senderFrame.top.url : url }) || ''; code = tellGoogle(url) + code; } catch (x) { console.error(x); }
   e.returnValue = code; // sendes med en gang, så den kan bare settes én gang
 });
 
 ipcMain.on('page', (e, m) => {
-  const f = e.senderFrame, t = tabs.find((x) => x.wc === e.sender);
+  const f = e.senderFrame, t = owner(e.sender);
   if (!t || !f || f.parent || !m) return; // bare hovedrammen får snakke med nettleseren
   const url = f.url;
+  if (t.room === store.MAIL) {
+    // Advarsler og feilsider kan også stå i panelet. Resten av Nattugles sider hører hjemme i faner.
+    if (isWeb(url)) { if (m.t === 'css') { const css = op('css', { url, classes: m.classes, ids: m.ids }); if (css) t.post({ t: 'css', css }); } } else if (internal(url)) {
+      if (m.t === 'home') mail.home();
+      if (m.t === 'proceed') t.load(op('proceed', { page: url }));
+      if (m.t === 'retry') t.load(t.url);
+    }
+    return;
+  }
   if (isWeb(url)) {
     if (m.t === 'css') { const css = op('css', { url, classes: m.classes, ids: m.ids }); if (css) t.post({ t: 'css', css }); }
     if (m.t === 'dirty') t.dirty = true;
@@ -727,6 +763,7 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'standard') tellStandard();
     if (m.t === 'choose-standard') standard.choose().catch(() => say(MAC ? 'Åpne Systeminnstillinger, og velg Skrivebord og Dock.' : 'Åpne Innstillinger i Windows, og velg Apper og Standardapper.'));
     if (m.t === 'record') recording = !!m.on;
+    if (m.t === 'mail-out') mail.logout().then(() => say(tr('Du er logget ut av e-posten.')));
   }
   // Startsiden tilpasses på siden selv, og får bare endre det som gjelder den.
   if (on('start') && t.room !== SECRET) {
@@ -755,6 +792,7 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'welcomed') { op('welcomed'); t.load(home()); focusField(); }
   }
   if (on('nytt') && m.t === 'news') set('news', !!m.on);
+  if (on('nytt') && m.t === 'set' && m.key === 'mail') set('mail', m.value);
   if (on('passwords')) passwordPage(t, m);
   if (on('extensions')) {
     if (m.t === 'ext-on') ext.toggle(m.id, !!m.on).then(tell);
@@ -859,7 +897,8 @@ ipcMain.on('ui', (e, m) => {
   if (e.sender !== ui.webContents || (shut() && !WHEN_SHUT.has(m.t))) return;
   const t = tabs.find((x) => x.id === m.id), at = { x: m.x, y: m.y, w: m.w };
   ({
-    ready: push, inset: () => { inset = { left: m.left, top: m.top, gap: m.gap }; layout(); }, raise: () => { raised = m.on; stack(); },
+    ready: push, inset: () => { inset = { left: m.left, top: m.top, gap: m.gap, right: m.right }; layout(); }, 'mail-inset': () => { mailAt = { x: m.x, y: m.y, width: m.w, height: m.h }; layout(); },
+    'mail-reload': () => mail.reload(), 'mail-width': () => set('mail_width', Math.round(m.value)), raise: () => { raised = m.on; stack(); },
     act: () => act(m.act), go: () => { if (m.new) open(op('resolve', { q: m.text })); else go(m.text); }, page: focusPage, box: () => boxes.answer(m),
     tab: () => activate(m.id), close: () => closeTab(m.id), move: () => moveTab(m.id, m.to), pin: () => t && pin(t), mute: () => t?.mute(!t.muted), width: () => set('side_width', Math.round(m.value)),
     mark: () => { const b = op('marks')[m.i]; if (b) { if (m.new) open(b.url, { background: true }); else go(b.url); } },
@@ -904,7 +943,7 @@ const idle = (t, wait) => t.id !== active && t.wc && !t.audio && !t.dirty && !t.
 const canRest = (t) => idle(t, -1);
 
 /** Minnet på maskinen. Prøvene bestemmer det selv, så de går likt på alle maskiner. */
-const TEST = process.env.NATTUGLE_TEST && !app.isPackaged ? { total: 16384, free: 8192 } : null;
+const TEST = process.env.NATTUGLE_TEST && !app.isPackaged ? { total: 16384, free: 8192, told: [], linger: 1500 } : null;
 const machine = () => TEST || saver.machine();
 
 function tick() {
@@ -985,11 +1024,12 @@ async function quit() {
   saveWindow();
   const last = sessionNow();
   win.hide();
+  mail.stop();
   await net.downloads.close().catch(log);
-  if (store.settings.clear_on_exit) { for (const r of store.settings.rooms) await net.room(r.id).clearAll().catch(console.error); last.leftover = []; last.leftovers = {}; }
+  if (store.settings.clear_on_exit) { for (const r of store.settings.rooms) await net.room(r.id).clearAll().catch(console.error); await net.room(store.MAIL).clearAll().catch(console.error); last.leftover = []; last.leftovers = {}; }
   store.save(last);
   await passwords.done();
-  for (const r of store.settings.rooms) await net.room(r.id).session.cookies.flushStore().catch(() => {});
+  for (const id of [...store.settings.rooms.map((r) => r.id), ...(store.settings.mail ? [store.MAIL] : [])]) await net.room(id).session.cookies.flushStore().catch(() => {});
   crash.done();
   if (!update.finish()) app.exit(0);
 }
@@ -1002,7 +1042,7 @@ async function updateFilters() {
 
 async function clearData() {
   const id = store.room, where = store.settings.rooms.length > 1 ? ` i arbeidsområdet ${roomNow().name}` : '';
-  if (await ask('Slett nettleserdata?', `Dette sletter historikk, informasjonskapsler og hurtiglager${where}. Du blir logget ut av alle nettsteder${where && ' der'}. Bokmerkene beholdes.`, { yes: 'Slett', no: 'Avbryt', sign: 'trash', warn: true })) { await net.room(id).clearAll(); say('Nettleserdataene er slettet.'); }
+  if (await ask('Slett nettleserdata?', `Dette sletter historikk, informasjonskapsler og hurtiglager${where}. Du blir logget ut av alle nettsteder${where && ' der'}. Bokmerkene beholdes.${store.settings.mail ? ` ${tr('E-postpanelet røres ikke.')}` : ''}`, { yes: 'Slett', no: 'Avbryt', sign: 'trash', warn: true })) { await net.room(id).clearAll(); say('Nettleserdataene er slettet.'); }
 }
 
 async function savePage(t) {
@@ -1060,9 +1100,14 @@ app.whenReady().then(async () => {
     // En utvidelse som jobber i et låst område, skal ikke hente det frem.
     current, open: (url, o = {}) => open(url, { ...o, background: o.background || shut(o.room) }), activate: (id) => { if (!shut(tabs.find((t) => t.id === id)?.room)) activate(id); }, close: closeTab, ask, say: (text, ms) => say(text, null, '', ms), changed: push,
   });
+  mail = require('./mail')({
+    tab: { ...tabUi, key: mailKey, contextMenu: (t, p) => menus.page(t, p, { x: p.x + mailAt.x, y: p.y + mailAt.y, flip: p.x + mailAt.x }), place: (view, on) => { view.setVisible(on); win.contentView.addChildView(view, 0); stack(); layout(); } },
+    session: () => net.room(store.MAIL).session, clear: () => net.room(store.MAIL).clearAll(), hidden: () => shut() || full, changed: push, layout: () => { stack(); layout(); },
+    front: () => !win.isDestroyed() && win.isFocused(), show, open: (url) => open(url), focusPage, ask,
+  }, TEST);
   net = require('./net').setup({
-    ownName, visitStore: ext.visitStore, extensionOrigins: ext.origins,
-    tabOf: (id) => tabs.find((t) => t.wc?.id === id), tabs: tabsIn, ask, shut, dark, settingsChanged,
+    mail, ownName, visitStore: ext.visitStore, extensionOrigins: ext.origins,
+    tabOf: (id) => tabs.find((t) => t.wc?.id === id) || (mail.wc?.id === id ? mail.tab : undefined), tabs: tabsIn, ask, shut, dark, settingsChanged,
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room && !shut()) say(`Laster ned ${x.name}`, 'downloads', 'Vis'); },
   });
@@ -1093,7 +1138,10 @@ app.whenReady().then(async () => {
   const urls = [...argUrls(process.argv, process.cwd()), ...sent], mine = tabsIn(), was = tabs[keep.indexOf((s.tabs || [])[s.active])];
   // Etter et krasj er det viktigere å si fra om det. Da kommer nyhetene neste gang.
   const updated = crash.told !== app.getVersion() && !crash.crashed && !crash.weak;
-  const news = updated && store.settings.welcomed && op('news', { from: crash.told }) ? pageUrl('nytt?fra=' + crash.told) : '';
+  // E-postpanelet vises én gang for alle som oppdaterer, også dem som har slått av nyhetene.
+  const fresh = op('news', { from: crash.told }), untold = !store.settings.mail_told;
+  const news = updated && store.settings.welcomed && (fresh || untold) ? pageUrl(`nytt?fra=${fresh ? crash.told : app.getVersion()}${untold ? '&epost' : ''}`) : '';
+  if (news) op('mail_told');
   if (urls.length) { urls.forEach((u) => open(u)); if (news) open(news, { background: true }); }
   else if (news) {
     // Siden fra sist hviler til nyhetene lukkes, så det ikke lastes to sider på en gang.
@@ -1114,6 +1162,7 @@ app.whenReady().then(async () => {
   setTimeout(() => ext.update().catch(console.error), 60e3);
   setInterval(() => ext.update().catch(console.error), 12 * 3600e3);
   update.start(crash.soon);
+  mail.start();
   // Rett fra diskfilen eller Nedlastinger kan Nattugle verken oppdateres eller bli standardnettleser.
   if (MAC && app.isPackaged && !app.isInApplicationsFolder() && !process.env.NATTUGLE_DATA) ask('Flytte Nattugle til Programmer?', 'Der kan den holde seg oppdatert og være standardnettleser. Den starter på nytt etterpå.', { yes: 'Flytt', no: 'Ikke nå', sign: 'home' })
     .then((ok) => { if (ok && !app.moveToApplicationsFolder({ conflictHandler: () => true })) say('Nattugle kunne ikke flyttes. Dra den til Programmer selv.'); }).catch(log);
@@ -1127,4 +1176,4 @@ app.whenReady().then(async () => {
   app.exit(1);
 });
 
-if (TEST) globalThis.nattugle = { crash, machine: TEST, realMachine: saver.machine, get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, openSecret, endSecret, goRoom, addRoom, removeRoom, lockRoom, lockUnused, used, passwordNote: () => { const t = current(); t.login = { origin: originOf(t.url), user: 'hemmelig-ny', password: 'x', time: Date.now() }; offerPassword(t); }, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };
+if (TEST) globalThis.nattugle = { crash, get mail() { return mail; }, set, machine: TEST, realMachine: saver.machine, get ext() { return ext; }, get passwords() { return passwords; }, settingsChanged, openSecret, endSecret, goRoom, addRoom, removeRoom, lockRoom, lockUnused, used, passwordNote: () => { const t = current(); t.login = { origin: originOf(t.url), user: 'hemmelig-ny', password: 'x', time: Date.now() }; offerPassword(t); }, sendToRoom, pin, tick, room: () => store.room, state: () => ({ win, ui, tabs, active, net }), act, open, go, op, activate, close: closeTab, settings: () => store.settings };

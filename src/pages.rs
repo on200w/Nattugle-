@@ -148,8 +148,8 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 "Velkommen",
                 "welcome",
                 theme,
-                &own(include_str!("welcome.html")).replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
-                &[&data(serde_json::json!({"mac": keys::mac(), "settings": st.shown_settings(), "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), &own(include_str!("standard.js")), include_str!("anbefalt.js"), &own(include_str!("welcome.js"))].concat(),
+                &own(include_str!("welcome.html")).replace("EPOST", include_str!("mail.html")).replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
+                &[&data(serde_json::json!({"mac": keys::mac(), "settings": st.shown_settings(), "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), &own(include_str!("standard.js")), include_str!("anbefalt.js"), &own(include_str!("mail.js")), &own(include_str!("welcome.js"))].concat(),
             )
         }
         "rooms" => page(
@@ -170,7 +170,9 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
         "nytt" => {
             // `fra` er versjonen brukeren hadde. Uten den er siden åpnet fra menyen, og viser den nyeste versjonen,
             // eller de nyeste til og med den første som er mer enn en ny motor. Resten kommer frem med en knapp.
-            let from = query.strip_prefix("fra=").map(version);
+            // `epost` viser e-postpanelet, også for dem som ikke vil se nyhetene ellers.
+            let mail = query.split('&').any(|q| q == "epost");
+            let from = query.split('&').find_map(|q| q.strip_prefix("fra=")).map(version);
             let all = news();
             let latest = all.iter().position(|n| !n.engine).map_or(all.len(), |i| i + 1);
             let new: String = all
@@ -195,8 +197,9 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             let rest = if from.is_none() && latest < all.len() { "<button id=eldre class=plain>Vis eldre versjoner</button>" } else { "" };
             let off = "<label class=row><div><b>Vis denne siden etter en oppdatering</b></div><input type=checkbox id=vis></label>";
             let more = "<p class=dim>Alle utgivelsene ligger på <a href=\"https://github.com/on200w/Nattugle-/releases\">GitHub</a>.</p>";
+            let intro = if mail { format!("<section class=mailnews><h2>E-posten rett i nettleseren</h2><p class=dim>Velg tjenesten du bruker. Du kan bytte eller slå det av under E-post i innstillingene.</p>{}</section>", include_str!("mail.html")) } else { String::new() };
             let js = format!("vis.checked={};vis.onchange=()=>send({{t:'news',on:vis.checked}});const e=document.getElementById('eldre');if(e)e.onclick=()=>{{const o=document.querySelectorAll('.old');for(const x of o)x.hidden=false;e.remove();o[0].tabIndex=-1;o[0].focus({{preventScroll:true}})}}", st.settings.news);
-            page("Nytt i Nattugle", "nytt", theme, &format!("<div class=logo>{}</div><h1>Nytt i Nattugle</h1>{lead}{new}{rest}{off}{more}", include_str!("../assets/logo/nattugle-liten.svg")), &js)
+            page("Nytt i Nattugle", "nytt", theme, &format!("<div class=logo>{}</div><h1>Nytt i Nattugle</h1>{lead}{intro}{new}{rest}{off}{more}", include_str!("../assets/logo/nattugle-liten.svg")), &if mail { [&data(serde_json::json!({"mail": st.settings.mail})), &own(include_str!("mail.js")), "mailPicker(DATA.mail);", &js].concat() } else { js })
         }
         "passwords" => page("Passord", "bookmarks", theme, &own(include_str!("passwords.html")), &own(include_str!("passwords.js"))),
         "extensions" => page("Utvidelser", "extensions", theme, include_str!("extensions.html"), &[include_str!("anbefalt.js"), include_str!("extensions.js")].concat()),

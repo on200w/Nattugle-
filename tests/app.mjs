@@ -779,7 +779,7 @@ await stop();
   await stop(); before(); app = await start(path.join(dir, 'ny')); await until(async () => (await state()).tabs.length > 0); await sleep(700);
   check('og vises da ikke', !(await news()).length, await news());
   await stop(); rmSync(file); writeFileSync(path.join(dir, 'ny', 'settings.json'), JSON.stringify({ welcomed: true, restore: false })); app = await start(path.join(dir, 'ny'));
-  check('fra en versjon som ikke skrev ned hvem den var: alt vises', await until(async () => (await url()) === 'nattugle://app/nytt?fra=0.0.0' && (await versions()) === all.join()), await url());
+  check('fra en versjon som ikke skrev ned hvem den var: alt vises', await until(async () => (await url()) === 'nattugle://app/nytt?fra=0.0.0&epost' && (await versions()) === all.join()), await url());
   check('startsiden venter bak, også når faner ikke huskes', await main((x) => { const t = x.state().tabs, ok = t.length === 2 && !!t[0].label; x.close(x.state().active); return ok; }) && await until(async () => (await url()) === 'nattugle://app/start'), await state());
   await stop();
 }
