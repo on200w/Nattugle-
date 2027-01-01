@@ -137,7 +137,17 @@ jobs:
         with: { name: windows, path: dist }
       - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with: { subject-path: dist/Nattugle-Chromium-installer.exe }
-      - run: gh release download --pattern 'Nattugle-Chromium-Mac-*' --pattern latest-mac.yml --dir dist
+      # Mac-filene fra forrige gang følger med til de nye er prøvd. Mangler latest-mac.yml i den nyeste utgivelsen, har et
+      # bytte av filene blitt avbrutt, og da hentes alt fra den nyeste som er hel. Ellers stopper også Windows.
+      - run: |
+          set -e
+          hent() { gh release download "$@" --pattern 'Nattugle-Chromium-Mac-*' --pattern latest-mac.yml --dir dist --clobber; }
+          hent
+          if [ ! -f dist/latest-mac.yml ]; then
+            hel=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select((.draft | not) and any(.assets[]; .name == "latest-mac.yml"))][0].tag_name')
+            rm -f dist/Nattugle-Chromium-Mac-*
+            hent "$hel"
+          fi
       - run: bash tools/gi-ut.sh
   utgivelse-mac:
     needs: [utgivelse, mac]
