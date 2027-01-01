@@ -216,10 +216,10 @@ class Tab {
       if (!main || code === -3 || code === -20) return; // avbrutt, eller stoppet av Nattugle selv
       const host = this.op('site', { url }).host;
       if (url.startsWith('https:') && host === this.upgraded) {
-        // Ikke noe svar over https: prøv den opprinnelige http-adressen.
-        this.op('http_ok', { host });
+        // Ikke noe svar over https: prøv den opprinnelige http-adressen. Aldri for banker og andre kjente merker, eller der brukeren
+        // har et lagret passord, for da kan det være noen på nettverket som vil lese med.
         this.upgraded = '';
-        return this.load(url.replace('https:', 'http:'));
+        if (!this.ui.strict(this, url) && this.op('http_ok', { host })) return this.load(url.replace('https:', 'http:'));
       }
       this.load(`${pageUrl('error')}?${encodeURIComponent(name)}&${encodeURIComponent(url)}`);
     });

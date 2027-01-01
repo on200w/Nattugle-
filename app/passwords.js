@@ -20,7 +20,7 @@ module.exports = (file) => {
   const save = () => {
     const text = JSON.stringify(data);
     // Skriver ved siden av og bytter navn, én gang om gangen, så en krasj aldri gir en halv fil.
-    return (writing = writing.then(async () => { fs.writeFileSync(file + '.tmp', await safeStorage.encryptStringAsync(text)); fs.renameSync(file + '.tmp', file); }).catch((e) => console.error('Passordene kunne ikke lagres:', e.message)));
+    return (writing = writing.then(async () => { fs.writeFileSync(file + '.tmp', await safeStorage.encryptStringAsync(text), { mode: 0o600 }); fs.renameSync(file + '.tmp', file); }).catch((e) => console.error('Passordene kunne ikke lagres:', e.message)));
   };
   const find = (room, id) => data.list.find((x) => x.room === room && x.id === id);
   const usable = () => ready && !broken;

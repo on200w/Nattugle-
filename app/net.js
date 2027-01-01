@@ -215,8 +215,8 @@ function setup(ui) {
         if (ui.shut(room)) return done(false); // et låst område får ikke spørre om noe
         if (kind === 'openExternal') {
           const scheme = (d.externalURL || '').split(':')[0];
-          // Disse har vært brukt til å kjøre kommandoer på Windows.
-          if (!/^[a-z][a-z0-9+.-]*$/i.test(scheme) || /^(ms-msdt|search-ms|search|ms-officecmd|file|shell|ms-appinstaller|javascript|vbscript|data)$/i.test(scheme)) return done(false);
+          // Disse har vært brukt til å kjøre kommandoer, eller til å få maskinen til å logge inn hos en fremmed tjener.
+          if (!/^[a-z][a-z0-9+.-]*$/i.test(scheme) || /^(ms-msdt|search-ms|search|ms-officecmd|file|shell|ms-appinstaller|applescript|x-man-page|ssh|telnet|smb|afp|nfs|cifs|ftp|help|javascript|vbscript|data)$/i.test(scheme)) return done(false);
           return done(await ui.ask('Åpne et annet program?', `${from} vil åpne et program på ${PC} som håndterer «${scheme}:»-lenker.`, { yes: 'Åpne', no: 'Avbryt', sign: 'reopen' }));
         }
         if (!NAMES[kind] || (kind === 'notifications' && !store.settings.notifications)) return done(false);

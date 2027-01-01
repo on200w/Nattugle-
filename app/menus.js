@@ -230,7 +230,7 @@ module.exports = (a) => {
       const wc = a.ui(), can = p.editFlags;
       show([
         { label: 'Klipp ut', enabled: can.canCut, click: () => wc.cut() }, { label: 'Kopier', enabled: can.canCopy, click: () => wc.copy() }, { label: 'Lim inn', enabled: can.canPaste, click: () => wc.paste() },
-        { label: 'Lim inn og gå', enabled: can.canPaste, click: () => a.go(clipboard.readText()) }, { label: 'Merk alt', click: () => wc.selectAll() },
+        { label: 'Lim inn og gå', enabled: can.canPaste, click: async () => a.go(await clipboard.readText()) }, { label: 'Merk alt', click: () => wc.selectAll() },
       ], { x: p.x, y: p.y, flip: p.x });
     },
   };

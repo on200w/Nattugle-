@@ -1,7 +1,9 @@
 // At nettsider og utvidelser ikke får mer enn de skal. Kjør: node tests/sikkerhet.mjs
-import { createHash, generateKeyPairSync } from 'node:crypto';
+import { X509Certificate, createHash, generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as tlsServer } from 'node:https';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launch } from './styr.mjs';
@@ -23,6 +25,10 @@ const web = createServer((q, r) => {
   if (q.url.startsWith('/sett/')) { let body = ''; q.on('data', (d) => { body += d; }); return q.on('end', () => { const n = q.url.slice(6); told.set(n, JSON.parse(body)); answers.set(n, (answers.get(n) || 0) + 1); r.end(); }); }
   r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<!doctype html><title>${q.headers.host}</title><h1>side</h1>`);
 }).listen(0, '127.0.0.1');
+await sleep(100);
+execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=test', '-keyout', `${dir}/k.pem`, '-out', `${dir}/c.pem`], { stdio: 'ignore' });
+const cert = readFileSync(`${dir}/c.pem`), pin = createHash('sha256').update(new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
+const tls = tlsServer({ key: readFileSync(`${dir}/k.pem`), cert, requestCert: true, rejectUnauthorized: false }, (q, r) => r.writeHead(200, { 'Content-Type': 'text/html' }).end(`<body>${q.socket.getPeerCertificate().subject?.CN || 'ingen'}`)).listen(0, '127.0.0.1');
 await sleep(100);
 const port = web.address().port, at = (host, p = '/') => `http://${host}:${port}${p}`;
 
@@ -47,7 +53,7 @@ extension('alt', { permissions: ['cookies', 'tabs'], host_permissions: ['<all_ur
 writeFileSync(path.join(data, 'utvidelser', 'liste.json'), JSON.stringify(list));
 writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ welcomed: true, news: false }));
 
-const app = launch(['--no-proxy-server', '--host-resolver-rules=MAP * 127.0.0.1'], { NATTUGLE_DATA: data, LOCALAPPDATA: dir, APPDATA: dir }), { main } = app;
+const app = launch(['--no-proxy-server', '--host-resolver-rules=MAP * 127.0.0.1', `--ignore-certificate-errors-spki-list=${pin}`], { NATTUGLE_DATA: data, LOCALAPPDATA: dir, APPDATA: dir }), { main } = app;
 await until(() => main((n) => n.state().tabs.length && n.settings()), 25000);
 const tabs = () => main((n) => { const s = n.state(); return s.tabs.map((t) => ({ id: t.id, now: t.id === s.active, url: t.url })); });
 const now = async () => (await tabs()).find((t) => t.now);
@@ -113,6 +119,62 @@ const large = await icon('stort'), size = (i) => Buffer.from(i.split(',')[1], 'b
 check('store ikoner krympes', large.startsWith('data:image/png') && size(large) === 64 && large.length < 20000, large.slice(0, 60));
 check('små ikoner beholdes', (await icon('lite')).endsWith(PNG));
 
+// ---- passord på utklippstavlen ----
+
+const FORMATS = { win32: ['ExcludeClipboardContentFromMonitorProcessing', 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard'], darwin: ['org.nspasteboard.ConcealedType'] }[process.platform] || [];
+const clip = () => main((n, _, e) => e.clipboard.readText());
+await main((n) => n.secret.copy('hemmelig-kopi', 1500));
+check('et kopiert passord kan limes inn', await clip() === 'hemmelig-kopi', await clip());
+check('og er merket så det ikke lagres', await main(async (n, list, e) => (await Promise.all(list.map((f) => e.clipboard.has(`electron application/osclipboard;format="${f}"`)))).every(Boolean), FORMATS), FORMATS);
+if (process.platform === 'win32') {
+  const seen = execFileSync('powershell', ['-NoProfile', '-STA', '-Command', "Add-Type -AssemblyName System.Windows.Forms; $d = [Windows.Forms.Clipboard]::GetDataObject(); $d.GetFormats() -join ' '; ($d.GetData('CanIncludeInClipboardHistory').ToArray()) -join ','"]).toString();
+  check('Windows ser merkene', FORMATS.every((f) => seen.includes(f)) && /0,0,0,0/.test(seen), seen);
+  await main((n) => n.secret.copy('hemmelig-kopi', 1500));
+}
+check('det fjernes av seg selv', await until(async () => await clip() === '', 5000), await clip());
+await main((n) => n.secret.copy('hemmelig-kopi', 500));
+await main((n, _, e) => e.clipboard.writeText('noe annet'));
+await sleep(1000);
+check('det brukeren har kopiert etterpå, blir liggende', await clip() === 'noe annet', await clip());
+
+// ---- ukryptert, sertifikater og andre programmer ----
+
+const lands = async (u) => { await main((n, x) => { n.open(x); }, u); await until(async () => main((n) => { const s = n.state(), t = s.tabs.find((x) => x.id === s.active); return t.failed && !t.loading; })); await sleep(300); return (await now()).url; };
+check('svarer ikke banken over https, prøves den ikke ukryptert', await lands('http://www.dnb.no/') === 'https://www.dnb.no/', await now());
+check('andre adresser prøves ukryptert', await lands('http://eksempel.com/') === 'http://eksempel.com/', await now());
+
+const asks = (yes) => main((n, y) => { globalThis.asked = []; n.answer = (o) => { globalThis.asked.push(o.title); return y; }; }, yes), asked = () => main(() => globalThis.asked);
+await visit(at('ond.test', '/lenker'));
+await asks(false);
+const link = (u) => main((n, x) => { const s = n.state(), t = s.tabs.find((y) => y.id === s.active); t.touched = Date.now(); return t.wc.executeJavaScript(`location.href = ${JSON.stringify(x)}; 0`, true); }, u);
+for (const u of ['smb://ond.test/x', 'applescript://x', 'x-man-page://ls', 'ssh://ond.test', 'search-ms:x']) { await link(u); await sleep(250); }
+check('farlige lenker til andre programmer stoppes', (await asked()).length === 0, await asked());
+await link('zoommtg://ond.test/x');
+check('vanlige spør fortsatt', await until(async () => (await asked()).join() === 'Åpne et annet program?'), await asked());
+
+const given = (host, yes) => main((n, [h, y], e) => new Promise((ok) => {
+  globalThis.asked = []; n.answer = (o) => { globalThis.asked.push(o.what); return y; };
+  const s = n.state(), list = [{ fingerprint: 'a', subjectName: 'Kari', issuerName: 'Jobben' }];
+  let first = false;
+  e.app.emit('select-client-certificate', { preventDefault() { first = true; } }, s.tabs.find((x) => x.id === s.active).wc, `https://${h}/`, list, (c) => ok([first, c?.subjectName || '', globalThis.asked.length]));
+}), [host, yes]);
+check('et sertifikat sendes ikke uten ja', (await given('a.test', false)).join() === 'true,,1');
+check('og det huskes til Nattugle lukkes', (await given('a.test', true)).join() === 'true,,0');
+check('med ja sendes det', (await given('b.test', true)).join() === 'true,Kari,1');
+if (process.platform === 'win32') {
+  // Et ekte sertifikat i Windows, og en tjener som ber om det.
+  const ps = (c) => execFileSync('powershell', ['-NoProfile', '-Command', c]).toString().trim();
+  const print = ps("(New-SelfSignedCertificate -Subject 'CN=Nattugle prove' -CertStoreLocation Cert:\\CurrentUser\\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.2')).Thumbprint");
+  try {
+    const open = (host) => visit(`https://${host}:${tls.address().port}/`).then((id) => run(id, 'document.body.innerText'));
+    await asks(false);
+    check('Windows: nettstedet får ikke sertifikatet uten ja', await open('en.test') === 'ingen' && (await asked()).length > 0, await asked());
+    await main((n) => { n.answer = (o) => o.what.includes('Nattugle prove'); });
+    check('Windows: og får det med ja', await open('to.test') === 'Nattugle prove');
+  } finally { ps(`Remove-Item Cert:\\CurrentUser\\My\\${print}`); }
+}
+await main((n) => { n.answer = undefined; });
+
 // ---- utvidelser ----
 
 await main((n, _, e) => e.session.defaultSession.cookies.set({ url: 'https://bank.test/', name: 'okt', value: 'hemmelig', httpOnly: true, secure: true }));
@@ -130,5 +192,18 @@ check('en for ett nettsted får bare kapslene derfra', some?.cookies.length === 
 check('en med tilgang til alt virker som før', all?.cookies.length === 2 && all.one?.value === 'hemmelig' && all.search.length === 1 && all.events.some((e) => e.startsWith('fane') && e.includes('bank.test')), all);
 
 app.kill();
+
+// ---- fjernstyring ----
+
+const remote = async (env, port) => {
+  const a = launch([`--remote-debugging-port=${port}`, '--no-proxy-server'], { LOCALAPPDATA: mkdtempSync(path.join(tmpdir(), 'nattugle-')), NATTUGLE_DATA: '', ...env });
+  await until(() => a.main((n) => n.state().tabs.length), 25000);
+  const open = await until(() => fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.ok), env.NATTUGLE_DATA ? 8000 : 2500);
+  a.kill();
+  return !!open;
+};
+const [mine, other] = await Promise.all([remote({}, 9471), remote({ NATTUGLE_DATA: mkdtempSync(path.join(tmpdir(), 'nattugle-')) }, 9472)]);
+check('andre programmer får ikke fjernstyre Nattugle med brukerens data', !mine);
+check('med en egen mappe går det, som i prøvene', other);
 console.log(bad ? `${bad} feil` : 'Alt i orden');
 process.exit(bad ? 1 : 0);
