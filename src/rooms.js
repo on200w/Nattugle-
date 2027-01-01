@@ -1,5 +1,5 @@
 // Arbeidsområdene, brukt både på velkomstsiden og på siden der de endres.
-const COLORS = [['Standard', ''], ['Blå', '#5b8def'], ['Turkis', '#2fb5b0'], ['Grønn', '#4caf6e'], ['Gul', '#d9a520'], ['Oransje', '#e8803a'], ['Rød', '#dd5a5a'], ['Rosa', '#d9669f'], ['Lilla', '#9a78e0']];
+const COLORS = [[tr('Standard'), ''], [tr('Blå'), '#5b8def'], [tr('Turkis'), '#2fb5b0'], [tr('Grønn'), '#4caf6e'], [tr('Gul'), '#d9a520'], [tr('Oransje'), '#e8803a'], [tr('Rød'), '#dd5a5a'], [tr('Rosa'), '#d9669f'], [tr('Lilla'), '#9a78e0']];
 /** Første farge som ikke er i bruk, så nye områder er lette å skille. */
 const freeColor = (rooms) => (COLORS.slice(1).find(([, c]) => !rooms.some((r) => r.color === c)) || COLORS[1])[1];
 function swatches(value, pick) {
@@ -11,6 +11,6 @@ function swatches(value, pick) {
     return b;
   }));
   box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'Farge');
+  box.setAttribute('aria-label', tr('Farge'));
   return box;
 }

@@ -15,14 +15,14 @@ const typed = (input, key, after = () => {}) => {
 
 // ---- siden ----
 
-const q = label(el('input', { id: 'q', autocomplete: 'off', placeholder: `Søk med ${DATA.search} eller skriv en adresse` }), 'Søk');
+const q = label(el('input', { id: 'q', autocomplete: 'off', placeholder: tr('Søk med {0} eller skriv en adresse', DATA.search) }), tr('Søk'));
 const form = el('form', { id: 'f', onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) send({ t: 'go', q: q.value }); } }, q);
-const note = typed(label(el('textarea', { id: 'note', rows: 5, maxLength: 5000, placeholder: 'Skriv noe du vil huske' }), 'Notat'), 'start_text');
-const clock = el(DATA.secret ? 'div' : 'button', { id: 'clock', title: DATA.secret ? '' : 'Endre klokka', onclick: () => DATA.secret || openPanel('klokke') });
+const note = typed(label(el('textarea', { id: 'note', rows: 5, maxLength: 5000, placeholder: tr('Skriv noe du vil huske') }), tr('Notat')), 'start_text');
+const clock = el(DATA.secret ? 'div' : 'button', { id: 'clock', title: DATA.secret ? '' : tr('Endre klokka'), onclick: () => DATA.secret || openPanel('klokke') });
 const greeting = () => {
   if (S.start_greeting?.trim()) return S.start_greeting.trim();
   const h = new Date().getHours(), name = S.start_name?.trim();
-  return (h < 5 ? 'God natt' : h < 10 ? 'God morgen' : h < 18 ? 'God dag' : 'God kveld') + (name ? `, ${name}` : '');
+  return (h < 5 ? tr('God natt') : h < 10 ? tr('God morgen') : h < 18 ? tr('God dag') : tr('God kveld')) + (name ? `, ${name}` : '');
 };
 const siteOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 const tiles = (id, list) => el('nav', { id, className: 'tiles' }, ...list.map((p) => {
@@ -30,25 +30,25 @@ const tiles = (id, list) => el('nav', { id, className: 'tiles' }, ...list.map((p
   return el('a', { href: p.url, title: name }, el('i', { textContent: (site[0] || '?').toUpperCase() }), el('b', { textContent: name }));
 }));
 const PARTS = {
-  logo: ['Logo', () => el('div', { className: 'logo' }, $('#logo').content.cloneNode(true))],
-  hello: ['Hilsen', () => !DATA.secret && el('p', { id: 'hello', textContent: greeting() })],
-  clock: ['Klokke', () => clock],
-  search: ['Søkefelt', () => form],
-  count: ['Antall blokkerte annonser', () => !DATA.secret && el('p', { className: 'count' }, el('strong', { textContent: DATA.blocked }), ' annonser og sporere blokkert til nå')],
-  links: ['Snarveier', () => !DATA.secret && S.start_link_list.length > 0 && tiles('links', S.start_link_list)],
-  marks: ['Bokmerker', () => !DATA.secret && (DATA.marks.length ? tiles('marks', DATA.marks) : el('p', { className: 'dim', textContent: 'Trykk på stjernen i adressefeltet for å lagre en side her.' }))],
-  note: ['Notat', () => !DATA.secret && note],
+  logo: [tr('Logo'), () => el('div', { className: 'logo' }, $('#logo').content.cloneNode(true))],
+  hello: [tr('Hilsen'), () => !DATA.secret && el('p', { id: 'hello', textContent: greeting() })],
+  clock: [tr('Klokke'), () => clock],
+  search: [tr('Søkefelt'), () => form],
+  count: [tr('Antall blokkerte annonser'), () => !DATA.secret && el('p', { className: 'count' }, el('strong', { textContent: DATA.blocked }), tr(' annonser og sporere blokkert til nå'))],
+  links: [tr('Snarveier'), () => !DATA.secret && S.start_link_list.length > 0 && tiles('links', S.start_link_list)],
+  marks: [tr('Bokmerker'), () => !DATA.secret && (DATA.marks.length ? tiles('marks', DATA.marks) : el('p', { className: 'dim', textContent: tr('Trykk på stjernen i adressefeltet for å lagre en side her.') }))],
+  note: [tr('Notat'), () => !DATA.secret && note],
 };
-const secret = () => el('div', { className: 'secret' }, el('h2', { textContent: 'Du er i inkognito' }),
-  el('p', { textContent: 'Når du lukker inkognito, slettes historikken, informasjonskapslene og innloggingene herfra. Utvidelser og lagrede passord er av.' }),
-  el('p', { textContent: 'Filer du laster ned og bokmerker du lager, blir værende. Nettstedene, jobben eller skolen og nettleverandøren kan fortsatt se hva du gjør.' }));
+const secret = () => el('div', { className: 'secret' }, el('h2', { textContent: tr('Du er i inkognito') }),
+  el('p', { textContent: tr('Når du lukker inkognito, slettes historikken, informasjonskapslene og innloggingene herfra. Utvidelser og lagrede passord er av.') }),
+  el('p', { textContent: tr('Filer du laster ned og bokmerker du lager, blir værende. Nettstedene, jobben eller skolen og nettleverandøren kan fortsatt se hva du gjør.') }));
 
 let picture = 'url(/background?__BILDE__)', tick = 0;
 function time() {
   clearTimeout(tick);
   if (!clock.isConnected || document.hidden) return;
   const now = showClock(clock, S.clock_style, { date: S.clock_date, seconds: S.clock_seconds });
-  label(clock, `Klokka er ${now}${DATA.secret ? '' : '. Endre klokka'}`);
+  label(clock, tr('Klokka er {0}{1}', now, DATA.secret ? '' : tr('. Endre klokka')));
   // En stor klokke krympes til den får plass.
   clock.style.fontSize = '';
   const has = clock.firstChild.scrollWidth, room = clock.parentElement.clientWidth;
@@ -95,7 +95,7 @@ function sorted(list, change, fill) {
     ul.replaceChildren(...all.map((x, i) => {
       const { name, id, rest } = fill(x, i), title = name.textContent || name.value;
       const arrow = (d, text, to) => { const b = label(el('button', { className: 'plain sq', textContent: text, disabled: !all[i + d], onclick: () => move(i, i + d) }), `${to}: ${title}`); b.dataset.f = id + d; return b; };
-      const li = el('li', { draggable: name.tagName !== 'INPUT' }, el('span', { className: 'grip', textContent: '⠿', ariaHidden: 'true' }), name, arrow(-1, '↑', 'Flytt opp'), arrow(1, '↓', 'Flytt ned'), rest);
+      const li = el('li', { draggable: name.tagName !== 'INPUT' }, el('span', { className: 'grip', textContent: '⠿', ariaHidden: 'true' }), name, arrow(-1, '↑', tr('Flytt opp')), arrow(1, '↓', tr('Flytt ned')), rest);
       li.ondragstart = (e) => { drag = i; e.dataTransfer.effectAllowed = 'move'; li.classList.add('drag'); };
       li.ondragend = () => { drag = -1; li.classList.remove('drag'); };
       li.ondragover = (e) => { if (drag >= 0) e.preventDefault(); };
@@ -107,24 +107,24 @@ function sorted(list, change, fill) {
 }
 
 const contents = () => [
-  el('p', { className: 'dim', textContent: 'Velg hva som vises, og dra delene i den rekkefølgen du vil ha.' }),
+  el('p', { className: 'dim', textContent: tr('Velg hva som vises, og dra delene i den rekkefølgen du vil ha.') }),
   sorted(() => S.start_order, (x) => set('start_order', x), (id) => {
-    const on = label(el('input', { type: 'checkbox', checked: S['start_' + id], onchange: (e) => set('start_' + id, e.target.checked) }), `Vis ${PARTS[id][0]}`);
+    const on = label(el('input', { type: 'checkbox', checked: S['start_' + id], onchange: (e) => set('start_' + id, e.target.checked) }), tr('Vis {0}', PARTS[id][0]));
     on.dataset.f = id;
     return { id, name: el('span', { className: 'name', textContent: PARTS[id][0] }), rest: on };
   }),
-  when(() => S.start_hello, el('h3', { textContent: 'Hilsen' }), field('start_name', 'Navnet ditt', { maxLength: 40, placeholder: 'God kveld, …' }), field('start_greeting', 'Egen tekst i stedet', { maxLength: 120, placeholder: 'La stå tom for vanlig hilsen' })),
-  el('h3', { textContent: 'Plassering' }),
-  choose('start_middle', 'Høyde', [[false, 'Øverst'], [true, 'Midt på']]),
-  choose('start_left', 'Justering', [[true, 'Venstre'], [false, 'Midtstilt']]),
-  choose('start_wide', 'Bredde', [[false, 'Vanlig'], [true, 'Bred']]),
+  when(() => S.start_hello, el('h3', { textContent: tr('Hilsen') }), field('start_name', tr('Navnet ditt'), { maxLength: 40, placeholder: tr('God kveld, …') }), field('start_greeting', tr('Egen tekst i stedet'), { maxLength: 120, placeholder: tr('La stå tom for vanlig hilsen') })),
+  el('h3', { textContent: tr('Plassering') }),
+  choose('start_middle', tr('Høyde'), [[false, tr('Øverst')], [true, tr('Midt på')]]),
+  choose('start_left', tr('Justering'), [[true, tr('Venstre')], [false, tr('Midtstilt')]]),
+  choose('start_wide', tr('Bredde'), [[false, tr('Vanlig')], [true, tr('Bred')]]),
 ];
 
 const clocks = () => [
-  toggle('start_clock', 'Vis klokka'),
+  toggle('start_clock', tr('Vis klokka')),
   when(() => S.start_clock,
-    choose('clock_size', 'Størrelse', [[0, 'Liten'], [1, 'Vanlig'], [2, 'Stor'], [3, 'Størst']]),
-    toggle('clock_accent', 'Bruk uthevingsfargen'), toggle('clock_seconds', 'Vis sekunder'), toggle('clock_date', 'Vis datoen'),
+    choose('clock_size', tr('Størrelse'), [[0, tr('Liten')], [1, tr('Vanlig')], [2, tr('Stor')], [3, tr('Størst')]]),
+    toggle('clock_accent', tr('Bruk uthevingsfargen')), toggle('clock_seconds', tr('Vis sekunder')), toggle('clock_date', tr('Vis datoen')),
     ...Object.entries(CLOCKS).flatMap(([group, styles]) => [el('h3', { textContent: group }), el('div', { className: 'clocks' }, ...Object.entries(styles).map(([style, name]) => {
       const sample = el('span', { className: 'clock', ariaHidden: 'true' });
       return live(el('button', { className: 'plain', value: style, onclick: () => set('clock_style', style) }, sample, el('span', { textContent: name })), (b) => {
@@ -134,15 +134,15 @@ const clocks = () => [
 ];
 
 const links = () => {
-  const url = label(el('input', { type: 'text', id: 'newurl', placeholder: 'eksempel.no', autocomplete: 'off', spellcheck: false }), 'Adresse'), name = label(el('input', { type: 'text', placeholder: 'Navn (valgfritt)', maxLength: 60, autocomplete: 'off' }), 'Navn');
+  const url = label(el('input', { type: 'text', id: 'newurl', placeholder: 'eksempel.no', autocomplete: 'off', spellcheck: false }), tr('Adresse')), name = label(el('input', { type: 'text', placeholder: tr('Navn (valgfritt)'), maxLength: 60, autocomplete: 'off' }), tr('Navn'));
   url.oninput = () => url.setCustomValidity('');
   const add = (e) => {
     e.preventDefault();
     let u = null;
     const text = url.value.trim();
     try { u = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`); } catch {}
-    if (!text || !u || !/^https?:$/.test(u.protocol) || !/\.|^localhost$|^\[/.test(u.hostname)) { url.setCustomValidity('Skriv en nettadresse, for eksempel nrk.no'); return url.reportValidity(); }
-    if (S.start_link_list.length >= 60) { url.setCustomValidity('Du kan ha 60 snarveier'); return url.reportValidity(); }
+    if (!text || !u || !/^https?:$/.test(u.protocol) || !/\.|^localhost$|^\[/.test(u.hostname)) { url.setCustomValidity(tr('Skriv en nettadresse, for eksempel nrk.no')); return url.reportValidity(); }
+    if (S.start_link_list.length >= 60) { url.setCustomValidity(tr('Du kan ha 60 snarveier')); return url.reportValidity(); }
     const list = [...S.start_link_list, { url: u.href, title: name.value.trim() }];
     url.value = name.value = '';
     if (!S.start_links) set('start_links', true);
@@ -150,21 +150,21 @@ const links = () => {
     url.focus();
   };
   return [
-    el('p', { className: 'dim', textContent: 'Dine egne snarveier er de samme i alle arbeidsområdene.' }),
-    el('form', { id: 'addlink', className: 'field', onsubmit: add }, el('b', { textContent: 'Ny snarvei' }), url, name, el('button', { textContent: 'Legg til' })),
+    el('p', { className: 'dim', textContent: tr('Dine egne snarveier er de samme i alle arbeidsområdene.') }),
+    el('form', { id: 'addlink', className: 'field', onsubmit: add }, el('b', { textContent: tr('Ny snarvei') }), url, name, el('button', { textContent: tr('Legg til') })),
     sorted(() => S.start_link_list, (x) => set('start_link_list', x), (l, i) => {
-      const title = label(el('input', { type: 'text', value: l.title, placeholder: siteOf(l.url), title: l.url, maxLength: 60 }), `Navn på ${siteOf(l.url)}`);
+      const title = label(el('input', { type: 'text', value: l.title, placeholder: siteOf(l.url), title: l.url, maxLength: 60 }), tr('Navn på {0}', siteOf(l.url)));
       title.onchange = () => set('start_link_list', S.start_link_list.map((x, j) => (j === i ? { ...x, title: title.value.trim() } : x)));
-      return { id: 'l' + i, name: title, rest: label(el('button', { className: 'plain sq', textContent: '×', onclick: () => { set('start_link_list', S.start_link_list.filter((_, j) => j !== i)); url.focus(); } }), `Fjern ${l.title || siteOf(l.url)}`) };
+      return { id: 'l' + i, name: title, rest: label(el('button', { className: 'plain sq', textContent: '×', onclick: () => { set('start_link_list', S.start_link_list.filter((_, j) => j !== i)); url.focus(); } }), tr('Fjern {0}', l.title || siteOf(l.url))) };
     }),
-    el('h3', { textContent: 'Utseende' }),
-    choose('start_tiles', 'Form', [['icons', 'Ikoner'], ['cards', 'Kort'], ['names', 'Bare navn']], 'Gjelder også bokmerkene.'),
+    el('h3', { textContent: tr('Utseende') }),
+    choose('start_tiles', tr('Form'), [['icons', tr('Ikoner')], ['cards', tr('Kort')], ['names', tr('Bare navn')]], tr('Gjelder også bokmerkene.')),
   ];
 };
 
-const BACKS = { '': 'Ingen', accent: 'Utheving', aurora: 'Nordlys', dusk: 'Skumring', sea: 'Hav', forest: 'Skog', berry: 'Bær', sun: 'Sol', stars: 'Stjerner', dots: 'Prikker', grid: 'Ruter', waves: 'Bølger' };
+const BACKS = { '': tr('Ingen'), accent: tr('Utheving'), aurora: tr('Nordlys'), dusk: tr('Skumring'), sea: tr('Hav'), forest: tr('Skog'), berry: tr('Bær'), sun: tr('Sol'), stars: tr('Stjerner'), dots: tr('Prikker'), grid: tr('Ruter'), waves: tr('Bølger') };
 const backs = () => {
-  const file = el('input', { type: 'file', accept: 'image/*', hidden: true }), wrong = el('p', { className: 'error', hidden: true, textContent: 'Bildet kunne ikke åpnes. Prøv en JPG- eller PNG-fil.' });
+  const file = el('input', { type: 'file', accept: 'image/*', hidden: true }), wrong = el('p', { className: 'error', hidden: true, textContent: tr('Bildet kunne ikke åpnes. Prøv en JPG- eller PNG-fil.') });
   wrong.setAttribute('role', 'alert');
   // Bildet krympes her, så startsiden åpner raskt.
   file.onchange = async () => {
@@ -183,21 +183,21 @@ const backs = () => {
       const i = el('i'); i.dataset.back = id;
       return live(el('button', { className: 'plain', value: id, onclick: () => { if (S.start_image) set('start_image', false); set('start_back', id); } }, i, name), (b) => b.setAttribute('aria-pressed', !S.start_image && S.start_back === id));
     })),
-    row('Eget bilde', 'Bildet blir på denne PC-en.', el('div', { className: 'pick' }, file, el('button', { textContent: 'Velg bilde …', onclick: () => file.click() }), live(el('button', { className: 'plain', textContent: 'Fjern', onclick: () => set('start_image', false) }), (b) => { b.hidden = !S.start_image; }))),
+    row(tr('Eget bilde'), tr('Bildet blir på denne PC-en.'), el('div', { className: 'pick' }, file, el('button', { textContent: tr('Velg bilde …'), onclick: () => file.click() }), live(el('button', { className: 'plain', textContent: tr('Fjern'), onclick: () => set('start_image', false) }), (b) => { b.hidden = !S.start_image; }))),
     wrong,
-    when(() => S.start_image, choose('start_plate', 'Felt bak innholdet', [[0, 'Ingen'], [1, 'Glass'], [2, 'Tett']])),
-    row('Farger og tema', 'Gjelder hele nettleseren.', el('a', { className: 'button plain', href: 'nattugle://app/settings#utseende', textContent: 'Endre' })),
+    when(() => S.start_image, choose('start_plate', tr('Felt bak innholdet'), [[0, tr('Ingen')], [1, tr('Glass')], [2, tr('Tett')]])),
+    row(tr('Farger og tema'), tr('Gjelder hele nettleseren.'), el('a', { className: 'button plain', href: 'nattugle://app/settings#utseende', textContent: tr('Endre') })),
   ];
 };
 
-const TABS = { innhold: ['Innhold', contents], klokke: ['Klokke', clocks], snarveier: ['Snarveier', links], bakgrunn: ['Bakgrunn', backs] };
+const TABS = { innhold: [tr('Innhold'), contents], klokke: [tr('Klokke'), clocks], snarveier: [tr('Snarveier'), links], bakgrunn: [tr('Bakgrunn'), backs] };
 function openPanel(tab = 'innhold') {
   if (!panel) {
     let sure = 0;
-    const reset = el('button', { className: 'plain', textContent: 'Tilbake til standard' });
+    const reset = el('button', { className: 'plain', textContent: tr('Tilbake til standard') });
     reset.onclick = () => {
-      if (!sure) { reset.textContent = 'Klikk igjen for å bekrefte'; sure = setTimeout(() => { sure = 0; reset.textContent = 'Tilbake til standard'; }, 4000); return; }
-      clearTimeout(sure); sure = 0; reset.textContent = 'Tilbake til standard';
+      if (!sure) { reset.textContent = tr('Klikk igjen for å bekrefte'); sure = setTimeout(() => { sure = 0; reset.textContent = tr('Tilbake til standard'); }, 4000); return; }
+      clearTimeout(sure); sure = 0; reset.textContent = tr('Tilbake til standard');
       // Snarveiene og notatet er noe brukeren har skrevet, så de beholdes.
       for (const [k, v] of Object.entries(DATA.standard)) if (!['start_link_list', 'start_text'].includes(k) && JSON.stringify(S[k]) !== JSON.stringify(v)) { S[k] = v; send({ t: 'set', key: k, value: v }); }
       for (const i of $$('.field input', panel)) if (i.maxLength === 40) i.value = S.start_name; else if (i.maxLength === 120) i.value = S.start_greeting;
@@ -213,9 +213,9 @@ function openPanel(tab = 'innhold') {
       if (!Number.isNaN(i)) { e.preventDefault(); const b = all.at(i % all.length); b.click(); b.focus(); }
     };
     panel = label(el('aside', { id: 'panel' },
-      el('header', {}, el('h2', { textContent: 'Tilpass startsiden' }), label(el('button', { id: 'done', className: 'plain sq', textContent: '×', onclick: closePanel }), 'Lukk')), tabs,
+      el('header', {}, el('h2', { textContent: tr('Tilpass startsiden') }), label(el('button', { id: 'done', className: 'plain sq', textContent: '×', onclick: closePanel }), tr('Lukk'))), tabs,
       ...Object.entries(TABS).map(([id, [, make]]) => { const p = el('div', { id: 'panel-' + id, className: 'body', role: 'tabpanel' }, ...make()); p.setAttribute('aria-labelledby', 'tab-' + id); return p; }),
-      el('footer', {}, reset)), 'Tilpass startsiden');
+      el('footer', {}, reset)), tr('Tilpass startsiden'));
     document.body.append(panel);
   }
   sync();
@@ -236,7 +236,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel && !panel.h
 
 draw();
 if (!DATA.secret) {
-  document.body.append(el('button', { id: 'edit-start', className: 'plain', textContent: 'Tilpass', onclick: () => openPanel() }));
+  document.body.append(el('button', { id: 'edit-start', className: 'plain', textContent: tr('Tilpass'), onclick: () => openPanel() }));
   // Lenken i innstillingene åpner panelet. Adressen ryddes, så siden er startsiden for resten av nettleseren.
   if (location.hash === '#tilpass') { history.replaceState(null, '', location.pathname); openPanel(); }
 }

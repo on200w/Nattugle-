@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Det som er annerledes på Mac: menylinjen øverst på skjermen, nøkkelringen, merking av nedlastinger og innlegging av nye versjoner.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -28,21 +29,21 @@ function menuBar(Menu, { act, keys, report, checkUpdate }) {
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Nattugle', submenu: [
-      { role: 'about', label: 'Om Nattugle' }, { label: 'Se etter ny versjon', click: checkUpdate }, line, it('Innstillinger …', 'settings'), it('Utvidelser', 'extensions'), it('Passord', 'passwords'), line,
-      { role: 'services', label: 'Tjenester' }, line, { role: 'hide', label: 'Skjul Nattugle' }, { role: 'hideOthers', label: 'Skjul andre' }, { role: 'unhide', label: 'Vis alle' }, line, { role: 'quit', label: 'Avslutt Nattugle' },
+      { role: 'about', label: tr('Om Nattugle') }, { label: tr('Se etter ny versjon'), click: checkUpdate }, line, it(tr('Innstillinger …'), 'settings'), it(tr('Utvidelser'), 'extensions'), it(tr('Passord'), 'passwords'), line,
+      { role: 'services', label: tr('Tjenester') }, line, { role: 'hide', label: tr('Skjul Nattugle') }, { role: 'hideOthers', label: tr('Skjul andre') }, { role: 'unhide', label: tr('Vis alle') }, line, { role: 'quit', label: tr('Avslutt Nattugle') },
     ] },
-    { label: 'Arkiv', submenu: [...Object.entries(FIRST).map(([id, label]) => it(label, id)), line, it('Skriv ut …', 'print', 'Ctrl+P')] },
-    { label: 'Rediger', submenu: [
-      { role: 'undo', label: 'Angre' }, { role: 'redo', label: 'Gjør om' }, line, { role: 'cut', label: 'Klipp ut' }, { role: 'copy', label: 'Kopier' }, { role: 'paste', label: 'Lim inn' },
-      { role: 'pasteAndMatchStyle', label: 'Lim inn som ren tekst' }, { role: 'selectAll', label: 'Marker alt' }, line, it('Søk på siden', 'find', 'Ctrl+F'),
+    { label: tr('Arkiv'), submenu: [...Object.entries(FIRST).map(([id, label]) => it(tr(label), id)), line, it(tr('Skriv ut …'), 'print', 'Ctrl+P')] },
+    { label: tr('Rediger'), submenu: [
+      { role: 'undo', label: tr('Angre') }, { role: 'redo', label: tr('Gjør om') }, line, { role: 'cut', label: tr('Klipp ut') }, { role: 'copy', label: tr('Kopier') }, { role: 'paste', label: tr('Lim inn') },
+      { role: 'pasteAndMatchStyle', label: tr('Lim inn som ren tekst') }, { role: 'selectAll', label: tr('Marker alt') }, line, it(tr('Søk på siden'), 'find', 'Ctrl+F'),
     ] },
-    { label: 'Vis', submenu: [
-      it('Last på nytt', 'reload'), line, it('Større', 'zoomin', 'Ctrl+Plus'), it('Mindre', 'zoomout', 'Ctrl+-'), it('Vanlig størrelse', 'zoom0', 'Ctrl+0'), line,
-      it('Faner øverst eller på siden', 'sidetabs'), it('Bokmerkelinjen', 'marksbar'), it('Fullskjerm', 'fullscreen'),
+    { label: tr('Vis'), submenu: [
+      it(tr('Last på nytt'), 'reload'), line, it(tr('Større'), 'zoomin', 'Ctrl+Plus'), it(tr('Mindre'), 'zoomout', 'Ctrl+-'), it(tr('Vanlig størrelse'), 'zoom0', 'Ctrl+0'), line,
+      it(tr('Faner øverst eller på siden'), 'sidetabs'), it(tr('Bokmerkelinjen'), 'marksbar'), it(tr('Fullskjerm'), 'fullscreen'),
     ] },
-    { label: 'Gå', submenu: [it('Tilbake', 'back'), it('Frem', 'forward'), it('Startsiden', 'home'), line, it('Bokmerker', 'bookmarks'), it('Historikk', 'history'), it('Nedlastinger', 'downloads')] },
-    { role: 'window', label: 'Vindu', submenu: [{ role: 'minimize', label: 'Minimer' }, { role: 'zoom', label: 'Zoom' }, line, it('Neste fane', 'next'), it('Forrige fane', 'prev'), it('Neste arbeidsområde', 'nextroom')] },
-    { role: 'help', label: 'Hjelp', submenu: [it('Velkomstsiden', 'welcome'), it('Nytt i Nattugle', 'nytt'), { label: 'Meld feil eller send forslag', click: report }] },
+    { label: tr('Gå'), submenu: [it(tr('Tilbake'), 'back'), it(tr('Frem'), 'forward'), it(tr('Startsiden'), 'home'), line, it(tr('Bokmerker'), 'bookmarks'), it(tr('Historikk'), 'history'), it(tr('Nedlastinger'), 'downloads')] },
+    { role: 'window', label: tr('Vindu'), submenu: [{ role: 'minimize', label: tr('Minimer') }, { role: 'zoom', label: 'Zoom' }, line, it(tr('Neste fane'), 'next'), it(tr('Forrige fane'), 'prev'), it(tr('Neste arbeidsområde'), 'nextroom')] },
+    { role: 'help', label: tr('Hjelp'), submenu: [it(tr('Velkomstsiden'), 'welcome'), it(tr('Nytt i Nattugle'), 'nytt'), { label: tr('Meld feil eller send forslag'), click: report }] },
   ]));
 }
 
@@ -54,7 +55,7 @@ function menuBar(Menu, { act, keys, report, checkUpdate }) {
  */
 async function secretKey(account = 'passord') {
   const of = ['-s', 'Nattugle', '-a', account];
-  const read = async () => { const k = Buffer.from((await run('/usr/bin/security', ['find-generic-password', ...of, '-w'])).trim(), 'hex'); if (k.length !== 32) throw new Error('Nøkkelen i nøkkelringen er skadet'); return k; };
+  const read = async () => { const k = Buffer.from((await run('/usr/bin/security', ['find-generic-password', ...of, '-w'])).trim(), 'hex'); if (k.length !== 32) throw new Error(tr('Nøkkelen i nøkkelringen er skadet')); return k; };
   try { return await read(); } catch (e) { if (e.code !== 44) throw e; } // 44: den finnes ikke
   await run('/usr/bin/security', ['-i'], `add-generic-password -s Nattugle -a ${account} -l Nattugle -w ${crypto.randomBytes(32).toString('hex')}\n`);
   return read(); // slik vet vi at den faktisk ble lagret
@@ -70,7 +71,7 @@ function safeStorage() {
       return Buffer.concat([Buffer.from('N1'), iv, c.getAuthTag(), body]);
     },
     async decryptStringAsync(b) {
-      if (b.toString('latin1', 0, 2) !== 'N1') throw new Error('Ukjent format');
+      if (b.toString('latin1', 0, 2) !== 'N1') throw new Error(tr('Ukjent format'));
       const d = crypto.createDecipheriv('aes-256-gcm', key, b.subarray(2, 14), { authTagLength: 16 });
       d.setAuthTag(b.subarray(14, 30));
       return { result: Buffer.concat([d.update(b.subarray(30)), d.final()]).toString('utf8'), shouldReEncrypt: false };

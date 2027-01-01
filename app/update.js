@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Oppdateringer. Motoren må holdes fersk, så nye versjoner hentes i bakgrunnen og legges inn når Nattugle lukkes.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -7,7 +8,7 @@ const mac = require('./mac');
 
 module.exports = ({ say }) => {
   let updater = null, ready = '', again = false, asked = false, fresh = ''; // fresh: den nye versjonen, pakket ut på Mac
-  const tell = () => say(`Nattugle ${ready} er klar, og legges inn neste gang du lukker nettleseren.`, 'restart', 'Start på nytt nå', 0);
+  const tell = () => say(tr('Nattugle {0} er klar, og legges inn neste gang du lukker nettleseren.', ready), 'restart', tr('Start på nytt nå'), 0);
   /** `soon`: Nattugle krasjer tidlig, så rettelsen må hentes før det skjer igjen. */
   function start(soon = false) {
     if (!app.isPackaged || (mac.MAC && !mac.replaceable())) return;
@@ -37,16 +38,16 @@ module.exports = ({ say }) => {
     /** Brukeren spør selv, og skal alltid få et svar. */
     async check() {
       if (ready) return tell();
-      if (!updater) return say(mac.MAC && app.isPackaged ? 'Flytt Nattugle til Programmer, så kan den oppdatere seg.' : 'Oppdateringer virker bare i den installerte utgaven.');
+      if (!updater) return say(mac.MAC && app.isPackaged ? tr('Flytt Nattugle til Programmer, så kan den oppdatere seg.') : tr('Oppdateringer virker bare i den installerte utgaven.'));
       if (asked) return;
       asked = true;
-      say('Ser etter ny versjon …', null, '', 0);
+      say(tr('Ser etter ny versjon …'), null, '', 0);
       try {
         const r = await updater.checkForUpdates();
-        if (!r?.isUpdateAvailable) return say(`Du har den nyeste versjonen, ${app.getVersion()}.`);
-        say(`Henter Nattugle ${r.updateInfo.version} …`, null, '', 0);
+        if (!r?.isUpdateAvailable) return say(tr('Du har den nyeste versjonen, {0}.', app.getVersion()));
+        say(tr('Henter Nattugle {0} …', r.updateInfo.version), null, '', 0);
         await r.downloadPromise;
-      } catch { if (!ready) say('Fikk ikke sett etter ny versjon. Prøv igjen senere.'); } finally { asked = false; }
+      } catch { if (!ready) say(tr('Fikk ikke sett etter ny versjon. Prøv igjen senere.')); } finally { asked = false; }
     },
     restart: () => { again = true; },
     /** Kalles helt til slutt. Gir true hvis installeren tar over og avslutter programmet. */

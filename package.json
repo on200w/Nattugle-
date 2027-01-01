@@ -157,8 +157,8 @@
       "oneClick": true,
       "include": "installer/standard.nsh",
       "perMachine": false,
-      "language": "1044",
       "installerLanguages": [
+        "en_US",
         "nb_NO"
       ],
       "artifactName": "Nattugle-Chromium-installer.${ext}",

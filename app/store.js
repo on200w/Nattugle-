@@ -1,4 +1,6 @@
 'use strict';
+const lang = require('./lang');
+const { tr } = lang;
 // Kjernen og filene på disk.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,6 +16,8 @@ const last = {};
 const locked = new Set();
 /** Det brukeren bør få vite om filene ved oppstart. */
 const trouble = [];
+/** Beskjedene lages når språket er kjent, og det er først etter at innstillingene er lest. */
+const later = [];
 
 /** Skriver ved siden av og bytter navn, så en krasj aldri gir en halv fil. `fsync` gjør at det også gjelder når strømmen går. */
 function write(name, text) {
@@ -41,19 +45,19 @@ const sound = (text, list) => { try { const v = JSON.parse(text); return !!v && 
  */
 function readSafe(name, what, list) {
   const f = path.join(dir, name), text = read(name);
-  if (locked.has(name)) { trouble.push(`${what} kunne ikke leses, og endringer lagres ikke nå. Lukk Nattugle og åpne den igjen.`); return ''; }
+  if (locked.has(name)) { later.push(() => tr('{0} kunne ikke leses, og endringer lagres ikke nå. Lukk Nattugle og åpne den igjen.', tr(what))); return ''; }
   if (sound(text, list)) { try { fs.copyFileSync(f, f + '.bak'); } catch (e) { console.error(e); } return text; }
   if (!fs.existsSync(f)) return '';
   try { fs.copyFileSync(f, f + '.skadet'); } catch (e) { console.error(e); }
   const old = read(name + '.bak'), ok = sound(old, list);
-  trouble.push(ok ? `${what} var skadet. Nattugle bruker kopien fra forrige start.` : `${what} var skadet og kunne ikke leses. Filen er tatt vare på som ${name}.skadet.`);
+  later.push(() => (ok ? tr('{0} var skadet. Nattugle bruker kopien fra forrige start.', tr(what)) : tr('{0} var skadet og kunne ikke leses. Filen er tatt vare på som {1}.skadet.', tr(what), name)));
   if (!ok) return '';
   write(name, old);
   return old;
 }
 
 // Disse endrer ikke innstillingene.
-const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'shown', 'defaults', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save', 'bar', 'base', 'lock_get']);
+const PURE = new Set(['settings', 'check', 'nav', 'foreign', 'script', 'css', 'page', 'theme', 'site', 'suggest', 'action', 'keys', 'shown', 'defaults', 'buttons', 'marks', 'resolve', 'is_scam', 'file_risk', 'lists', 'picker', 'visited_sites', 'visit', 'retitle', 'save', 'bar', 'base', 'lock_get', 'words']);
 let room = 0;
 /** Nummeret til inkognito, det samme som i src/store.rs. */
 const SECRET = 2 ** 32 - 1;
@@ -71,7 +75,9 @@ function open(where, older) {
   if (from) for (const f of [...FILES, 'background.jpg']) { try { fs.copyFileSync(path.join(from, f), path.join(dir, f)); } catch {} }
   const settings = readSafe('settings.json', 'Innstillingene', false), bookmarks = readSafe('bookmarks.json', 'Bokmerkene', true);
   const history = read('history.json'), session = read('session.json');
-  const s = op('open', { settings, bookmarks, history, session, mac: process.platform === 'darwin', seed: crypto.randomInt(2 ** 32) });
+  const s = op('open', { settings, bookmarks, history, session, mac: process.platform === 'darwin', system: lang.system(), seed: crypto.randomInt(2 ** 32) });
+  lang.set(op('words'));
+  trouble.push(...later.splice(0).map((f) => f()));
   if (from) op('window', { value: null }); // målt på en annen måte før
   return s;
 }

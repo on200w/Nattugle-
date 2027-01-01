@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Laster Rust-kjernen (src/) som WebAssembly. `op` sender og mottar JSON.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,7 +19,7 @@ function load(file = path.join(__dirname, 'core.wasm')) {
       const n = fs.fstatSync(f).size, p = x.alloc(n) >>> 0, to = new Uint8Array(x.memory.buffer, p, n);
       for (let at = 0; at < n;) {
         const got = fs.readSync(f, to, at, n - at, null);
-        if (!got) throw new Error(`${file} er kortere enn ventet`);
+        if (!got) throw new Error(tr('{0} er kortere enn ventet', file));
         at += got;
       }
       return [p, n];
@@ -33,7 +34,7 @@ function load(file = path.join(__dirname, 'core.wasm')) {
   /** En feil i kjernen skal alltid synes, også der den som spør, tåler den. */
   const run = (what, f) => {
     try { return f(); } catch (e) {
-      const err = new Error(`Kjernen stoppet i «${what}»: ${take(x.fault()) || e.message}`);
+      const err = new Error(tr('Kjernen stoppet i «{0}»: {1}', what, take(x.fault()) || e.message));
       console.error(err);
       throw err;
     }

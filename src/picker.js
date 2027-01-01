@@ -48,8 +48,8 @@
     document.documentElement.append(style);
     port.post({ t: 'pick', sel });
     stop();
-    text.textContent = 'Skjult. Regelen ligger i innstillingene.';
-    btn.textContent = 'Angre';
+    text.textContent = tr('Skjult. Regelen ligger i innstillingene.');
+    btn.textContent = tr('Angre');
     btn.onclick = () => { style.remove(); port.post({ t: 'unpick' }); done(); };
     setTimeout(done, 7000);
   };
@@ -62,7 +62,7 @@
   const done = () => { stop(); host.remove(); };
   window.__nattuglePick = () => { done(); port.post({ t: 'pick', sel: '' }); };
   events.forEach(([n, f]) => window.addEventListener(n, f, true));
-  text.textContent = 'Klikk på det du vil skjule. Pil opp velger et større område.';
-  btn.textContent = 'Avbryt';
+  text.textContent = tr('Klikk på det du vil skjule. Pil opp velger et større område.');
+  btn.textContent = tr('Avbryt');
   btn.onclick = () => window.__nattuglePick();
 })();

@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Lagrede passord, hvert arbeidsområde for seg. Filen er kryptert med nøkkelen Windows har for brukeren (DPAPI, eller nøkkelringen på Mac),
 // så en annen bruker eller en annen PC ikke kan lese den. Passordene er aldri med i innstillingene eller i loggen.
 const crypto = require('node:crypto');
@@ -20,14 +21,14 @@ module.exports = (file) => {
   const save = () => {
     const text = JSON.stringify(data);
     // Skriver ved siden av og bytter navn, én gang om gangen, så en krasj aldri gir en halv fil.
-    return (writing = writing.then(async () => { fs.writeFileSync(file + '.tmp', await safeStorage.encryptStringAsync(text)); fs.renameSync(file + '.tmp', file); }).catch((e) => console.error('Passordene kunne ikke lagres:', e.message)));
+    return (writing = writing.then(async () => { fs.writeFileSync(file + '.tmp', await safeStorage.encryptStringAsync(text)); fs.renameSync(file + '.tmp', file); }).catch((e) => console.error(tr('Passordene kunne ikke lagres:'), e.message)));
   };
   const find = (room, id) => data.list.find((x) => x.room === room && x.id === id);
   const usable = () => ready && !broken;
 
   return {
     async start() {
-      ready = await safeStorage.isAsyncEncryptionAvailable().catch((e) => { console.error('Nøkkelen til passordene:', e.message); return false; });
+      ready = await safeStorage.isAsyncEncryptionAvailable().catch((e) => { console.error(tr('Nøkkelen til passordene:'), e.message); return false; });
       if (!ready || !fs.existsSync(file)) return;
       try {
         const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(fs.readFileSync(file));
@@ -36,7 +37,7 @@ module.exports = (file) => {
       } catch (e) {
         // Filen kan komme fra en annen PC eller en annen Windows-bruker. Den blir liggende, og ingenting skrives over den.
         broken = true;
-        console.error('Passordene kunne ikke leses:', e.message);
+        console.error(tr('Passordene kunne ikke leses:'), e.message);
       }
     },
     state: () => (broken ? 'broken' : ready ? 'ok' : 'off'),

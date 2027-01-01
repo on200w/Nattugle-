@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./lang');
 // Alt som skjer med trafikken: blokkering, informasjonskapsler, tillatelser, nedlastinger og glemming.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -202,9 +203,9 @@ function setup(ui) {
     // ---- tillatelser ----
 
     const FREE = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'speaker-selection']);
-    const NAMES = { media: 'kameraet eller mikrofonen', geolocation: 'posisjonen din', 'clipboard-read': 'det du har kopiert', midi: 'musikkutstyr (MIDI)', midiSysex: 'musikkutstyr (MIDI)', notifications: 'varsler' };
+    const NAMES = { media: tr('kameraet eller mikrofonen'), geolocation: tr('posisjonen din'), 'clipboard-read': tr('det du har kopiert'), midi: tr('musikkutstyr (MIDI)'), midiSysex: tr('musikkutstyr (MIDI)'), notifications: tr('varsler') };
     const answers = new Map(); // til Nattugle lukkes
-    const media = (d) => { const t = d?.mediaTypes || []; return t.length === 1 ? (t[0] === 'video' ? 'kameraet' : 'mikrofonen') : t.length ? 'kameraet og mikrofonen' : NAMES.media; };
+    const media = (d) => { const t = d?.mediaTypes || []; return t.length === 1 ? tr(t[0] === 'video' ? 'kameraet' : 'mikrofonen') : t.length ? tr('kameraet og mikrofonen') : NAMES.media; };
 
     /** macOS spør i tillegg selv, én gang for hele Nattugle. */
     const allowed = async (d) => { for (const t of d?.mediaTypes || []) if (!(await systemPreferences.askForMediaAccess(t === 'video' ? 'camera' : 'microphone'))) return false; return true; };
@@ -217,11 +218,11 @@ function setup(ui) {
           const scheme = (d.externalURL || '').split(':')[0];
           // Disse har vært brukt til å kjøre kommandoer på Windows.
           if (!/^[a-z][a-z0-9+.-]*$/i.test(scheme) || /^(ms-msdt|search-ms|search|ms-officecmd|file|shell|ms-appinstaller|javascript|vbscript|data)$/i.test(scheme)) return done(false);
-          return done(await ui.ask('Åpne et annet program?', `${from} vil åpne et program på ${PC} som håndterer «${scheme}:»-lenker.`, { yes: 'Åpne', no: 'Avbryt', sign: 'reopen' }));
+          return done(await ui.ask(tr('Åpne et annet program?'), tr('{0} vil åpne et program på {1} som håndterer «{2}:»-lenker.', from, tr(PC), scheme), { yes: tr('Åpne'), no: tr('Avbryt'), sign: 'reopen' }));
         }
         if (!NAMES[kind] || (kind === 'notifications' && !store.settings.notifications)) return done(false);
         const what = kind === 'media' ? media(d) : NAMES[kind], key = `${from} ${kind} ${what}`;
-        if (!answers.has(key)) answers.set(key, await ui.ask(`Tillate ${what}?`, kind === 'notifications' ? `${from} vil sende deg varsler.` : `${from} vil bruke ${what}. Svaret gjelder til du lukker Nattugle.`, { yes: 'Tillat', no: 'Ikke tillat', sign: 'shield' }));
+        if (!answers.has(key)) answers.set(key, await ui.ask(tr('Tillate {0}?', what), kind === 'notifications' ? tr('{0} vil sende deg varsler.', from) : tr('{0} vil bruke {1}. Svaret gjelder til du lukker Nattugle.', from, what), { yes: tr('Tillat'), no: tr('Ikke tillat'), sign: 'shield' }));
         if (kind === 'media' && answers.get(key) && wc) wc.usesMedia = true; // en samtale kan være stille, men skal ikke brytes
         done(answers.get(key) && (kind !== 'media' || !MAC || await allowed(d)));
       } catch { done(false); }
@@ -263,16 +264,16 @@ function setup(ui) {
       });
       if (wary) {
         item.pause();
-        const why = scam ? 'Siden den kommer fra, står på en liste over svindel og skadelig programvare.'
-          : risk === 'disguised' ? 'Navnet får filen til å se ut som noe annet enn et program. Det er et vanlig triks for å lure folk.'
-            : `Dette er en programfil. Den kan gjøre endringer på ${PC} når du åpner den. Last den bare ned hvis du kjenner avsenderen.`;
+        const why = scam ? tr('Siden den kommer fra, står på en liste over svindel og skadelig programvare.')
+          : risk === 'disguised' ? tr('Navnet får filen til å se ut som noe annet enn et program. Det er et vanlig triks for å lure folk.')
+            : tr('Dette er en programfil. Den kan gjøre endringer på {0} når du åpner den. Last den bare ned hvis du kjenner avsenderen.', tr(PC));
         let ok = true;
         if (many) {
-          burst.answer ||= ui.ask('Laste ned flere filer?', `${hostOf(wc.getURL()) || from} vil laste ned flere filer på en gang.`, { yes: 'Last ned', no: 'Avbryt', sign: 'downloads' });
+          burst.answer ||= ui.ask(tr('Laste ned flere filer?'), tr('{0} vil laste ned flere filer på en gang.', hostOf(wc.getURL()) || from), { yes: tr('Last ned'), no: tr('Avbryt'), sign: 'downloads' });
           ok = await burst.answer;
           if (!ok) burst.no = true;
         }
-        if (ok && risky) ok = await ui.ask('Vil du laste ned filen?', `Fra ${from}\n\n${why}`, { what: name, yes: 'Last ned likevel', no: 'Avbryt', sign: 'downloads', warn: true });
+        if (ok && risky) ok = await ui.ask(tr('Vil du laste ned filen?'), tr('Fra {0}\n\n{1}', from, why), { what: name, yes: tr('Last ned likevel'), no: tr('Avbryt'), sign: 'downloads', warn: true });
         answered.resolve(ok);
         x.waiting = false;
         // Er den alt ferdig, er det ingenting å fortsette eller avbryte.
@@ -319,7 +320,7 @@ function setup(ui) {
         // Spørsmålet nevner nettstedet, så er området låst, venter det til brukeren har låst opp.
         const later = () => { if (!ui.shut(room)) return false; const wait = gone.filter((g) => g[0] === site); leftover.push(...wait.map((g) => g[1])); gone = gone.filter((g) => g[0] !== site); return true; };
         if (later()) continue;
-        const keep = await ui.ask('Husk innloggingen?', `Du har logget inn på ${site}. Vil du fortsatt være innlogget neste gang?\n\nSvarer du nei, glemmer Nattugle nettstedet hver gang du lukker det.`, { yes: 'Husk meg', no: 'Glem', sign: 'key' });
+        const keep = await ui.ask(tr('Husk innloggingen?'), tr('Du har logget inn på {0}. Vil du fortsatt være innlogget neste gang?\n\nSvarer du nei, glemmer Nattugle nettstedet hver gang du lukker det.', site), { yes: tr('Husk meg'), no: tr('Glem'), sign: 'key' });
         if (!keep && later()) continue; // låsen svarte, ikke brukeren
         op('remember', { list: keep ? 'keep' : 'not_keep', site });
         ui.settingsChanged();

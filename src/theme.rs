@@ -97,7 +97,7 @@ mod tests {
     #[test]
     fn presets_are_clear() {
         let hex = |s: &str| u32::from_str_radix(&s[1..], 16).ok();
-        let sets: Vec<Vec<&str>> = include_str!("presets.js").split("];").next().unwrap().split("['").skip(1).map(|p| p.split('\'').step_by(2).take(3).collect()).collect();
+        let sets: Vec<Vec<&str>> = include_str!("presets.js").split("];").next().unwrap().split('\n').flat_map(|l| l.split("], [")).filter(|l| l.contains('\'')).map(|p| p.split('\'').skip(1).step_by(2).take(3).collect()).collect();
         assert_eq!(sets.len(), 20);
         for p in &sets[1..] {
             let (base, accent) = (hex(p[1]).unwrap(), hex(p[2]).unwrap());
