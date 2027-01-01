@@ -8,7 +8,7 @@ const { tr } = require('./lang');
 
 const SERVICES = {
   gmail: { name: 'Gmail', home: 'https://mail.google.com/mail/u/0/', login: 'https://mail.google.com/mail/u/0/', own: /(^|\.)mail\.google\.com$/ },
-  outlook: { name: 'Outlook', home: 'https://outlook.live.com/mail/0/', login: 'https://outlook.live.com/owa/?nlp=1', own: /^outlook\.(live\.com|office\.com|office365\.com|cloud\.microsoft)$/ },
+  outlook: { name: 'Outlook', home: 'https://outlook.live.com/mail/0/', login: 'https://outlook.live.com/mail/0/?prompt=select_account', own: /^outlook\.(live\.com|office\.com|office365\.com|cloud\.microsoft)$/ },
   icloud: { name: 'iCloud', home: 'https://www.icloud.com/mail/', login: 'https://www.icloud.com/mail/', own: /(^|\.)icloud\.com$/ },
 };
 /** Det tjenestene selv bruker til innlogging og innhold. Her virker informasjonskapslene på tvers, ellers ikke. */
@@ -44,9 +44,18 @@ module.exports = (ui, test) => {
   function watch(wc) {
     wc.on('focus', () => { focused = true; });
     wc.on('blur', () => setImmediate(() => { if (ui.front()) focused = false; }));
+    // Uten innlogging sender Microsoft brukeren til en reklameside. Da vises innloggingen i stedet, men ikke om og om igjen hvis
+    // også den ender der: sidene deres endrer seg, og da ville panelet lastet i en evig løkke.
+    let sent = 0;
+    const lost = (url) => {
+      if (store.settings.mail !== 'outlook' || hostOf(url) !== 'www.microsoft.com' || light || Date.now() - sent < 30e3) return false;
+      sent = Date.now();
+      setImmediate(() => { if (!wc.isDestroyed()) wc.loadURL(SERVICES.outlook.login).catch(() => {}); });
+      return true;
+    };
+    wc.on('will-navigate', (e) => { if (e.isMainFrame && lost(e.url)) e.preventDefault(); });
     wc.on('did-navigate', (_, url) => {
-      // Uten innlogging sender Microsoft brukeren til en reklameside.
-      if (store.settings.mail === 'outlook' && hostOf(url) === 'www.microsoft.com' && !light) wc.loadURL(SERVICES.outlook.login).catch(() => {});
+      lost(url);
       // Ferdig innlogget: finn antallet med en gang, ikke ved neste runde.
       if (state !== 'ok' && service()?.own.test(hostOf(url))) soon(5e3);
       if (!light || !waiting || service()?.own.test(hostOf(url))) return;
@@ -59,7 +68,7 @@ module.exports = (ui, test) => {
     clearTimeout(closing);
     const s = service();
     if (light) { light = false; if (tab) { const old = tab; tab = null; old.sleep(false); } waiting?.(false); } // den stille siden mangler bilder
-    if (!tab) tab = new Tab(mine, state === 'ok' ? s.home : s.login, '', store.MAIL);
+    if (!tab) tab = new Tab(mine, s.home, '', store.MAIL);
     tab.wake();
   }
 
