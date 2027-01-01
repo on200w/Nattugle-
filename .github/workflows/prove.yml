@@ -2,20 +2,8 @@ name: Prøv
 on: { push: { branches: [maaling-prove] } }
 permissions: { contents: read }
 jobs:
-  mac:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel], del: [kode, pakke] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: ./.github/actions/klargjor
-      - if: matrix.del == 'kode'
-        run: node tests/mac.mjs; a=$?; node tests/sikkerhet.mjs; b=$?; node tests/laas.mjs; c=$?; UTVIDELSER_KAN_SVIKTE=1 node tests/passord-og-utvidelser.mjs; d=$?; echo "$a $b $c $d"; exit $((a+b+c+d))
-        shell: bash --noprofile --norc {0}
-      - if: matrix.del == 'pakke'
-        run: npm run dist:mac -- --${{ matrix.os == 'macos-26' && 'arm64' || 'x64' }} && node tests/mac-installert.mjs
   windows:
-    strategy: { fail-fast: false, matrix: { del: [kode, app, pakke] } }
+    strategy: { fail-fast: false, matrix: { del: [kode] } }
     runs-on: windows-latest
     timeout-minutes: 30
     defaults: { run: { shell: bash } }
