@@ -88,7 +88,7 @@ fn settings_data(st: &Store) -> String {
         "settings": st.shown_settings(),
         "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>(),
         "buttons": BUTTONS,
-        "lists": block::LISTS.iter().filter(|l| !l.name.is_empty()).map(|l| (l.file, l.name)).collect::<Vec<_>>(),
+        "lists": block::LISTS.iter().filter(|l| !l.name.is_empty()).map(|l| (l.file, l.name, l.about)).collect::<Vec<_>>(),
         "actions": keys::actions(keys::mac()).collect::<Vec<_>>(),
         "mac": keys::mac(),
     }))

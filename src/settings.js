@@ -64,10 +64,10 @@ function tools() {
 }
 
 // Filterlister
-for (const [file, name] of DATA.lists) {
+for (const [file, name, about] of DATA.lists) {
   const box = el('input', { type: 'checkbox', checked: !S.lists_off.includes(file) });
   box.onchange = () => set('lists_off', box.checked ? S.lists_off.filter((x) => x !== file) : [...S.lists_off, file]);
-  $('#lists').append(el('label', { className: 'row' }, el('div', {}, el('b', { textContent: name })), box));
+  $('#lists').append(el('label', { className: 'row' }, el('div', {}, el('b', { textContent: name }), el('small', { textContent: about })), box));
 }
 function chips(key, none) {
   $('#' + key).replaceChildren(...(S[key].length ? S[key].map((h) => {

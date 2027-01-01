@@ -1,4 +1,8 @@
 [
+  {"v": "0.17.3", "points": [
+    ["Tydeligere innstillinger", "Innstillinger som var lette å misforstå, har fått nytt navn og en kort forklaring. «Norske nettsteder» heter nå «Annonser på norske nettsider», for den fjerner reklame der og blokkerer ikke sidene. Ingen av valgene dine er endret."],
+    ["Færre feil på sider med robotkontroll", "Vernet som gjør PC-en vanskelig å kjenne igjen, ga en feil inne i reCAPTCHA og på noen andre sider. Den er rettet."]
+  ]},
   {"v": "0.17.2", "engine": true, "points": [
     ["Sikkerhetsrettelser", "Motoren er oppdatert."]
   ]},

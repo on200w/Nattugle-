@@ -6,7 +6,7 @@
 <div class="row top"><div><b>Farger</b><small>Velg et ferdig sett, eller lag ditt eget under.</small></div><div id=presets class=presets></div></div>
 <div class=row><div><b>Egen grunnfarge</b><small>Resten av fargene tilpasses så teksten alltid kan leses.</small></div><div class=pick><input type=color data-color=base aria-label=Grunnfarge><button class=plain data-reset=base>Standard</button></div></div>
 <div class=row><div><b>Uthevingsfarge</b></div><div class=pick><input type=color data-color=accent aria-label=Uthevingsfarge><button class=plain data-reset=accent>Standard</button></div></div>
-<div class=row><div><b>Størrelse</b></div><div class=seg data-seg=density><button value=0>Kompakt</button><button value=1>Normal</button><button value=2>Romslig</button></div></div>
+<div class=row><div><b>Størrelse på faner og knapper</b><small>Endrer ikke teksten på nettsidene.</small></div><div class=seg data-seg=density><button value=0>Kompakt</button><button value=1>Normal</button><button value=2>Romslig</button></div></div>
 <label class=row><div><b>Luft rundt nettsiden</b><small>Siden får runde hjørner. Slå av for å bruke hele vinduet.</small></div><input type=checkbox data-bool=frame></label>
 </section>
 
@@ -46,30 +46,31 @@
 </section>
 
 <section id=blokkering><h2>Blokkering</h2>
+<p class=dim>Når en bryter er på, stoppes eller skjules det som står under den.</p>
 <div id=lists></div>
-<label class=row><div><b>Stopp vinduer som åpner seg selv</b></div><input type=checkbox data-bool=block_popups></label>
-<div class=stack><b>Nettsteder uten blokkering</b><div id=allow></div><form id=addallow class=pick><input type=text placeholder=eksempel.no aria-label="Nettsted uten blokkering"><button>Legg til</button></form></div>
+<label class=row><div><b>Stopp vinduer som åpner seg selv</b><small>Vinduer du åpner ved å trykke på noe, virker som før.</small></div><input type=checkbox data-bool=block_popups></label>
+<div class=stack><b>Nettsteder der vernet er slått av</b><small>Her slipper reklame og sporing gjennom. Bruk det når en side ikke virker. Du kan også slå det av fra skjoldet.</small><div id=allow></div><form id=addallow class=pick><input type=text placeholder=eksempel.no aria-label="Nettsted der vernet skal være av"><button>Legg til</button></form></div>
 <div class=stack><b>Egne regler</b><small>Én per linje, samme skrivemåte som i uBlock Origin. Elementer du skjuler på en side, havner også her.</small><textarea id=mine rows=7 spellcheck=false placeholder="||reklame.eksempel.no^&#10;eksempel.no##.reklameboks" aria-label="Egne regler"></textarea><div><button id=savemine>Lagre reglene</button> <span id=minestate class=dim role=status></span></div></div>
 </section>
 
 <section id=svindel><h2>Svindelvern</h2>
 <label class=row><div><b>Advar mot svindelsider</b><small>Sjekker adressen mot en liste på denne PC-en, og ser etter etterligninger av banker, Posten, Vipps og andre. Det stopper mye, men ikke alt.</small></div><input type=checkbox data-bool=scam_guard></label>
-<label class=row><div><b>Spør før programfiler lastes ned</b></div><input type=checkbox data-bool=check_downloads></label>
+<label class=row><div><b>Spør før programfiler lastes ned</b><small>Gjelder filer som kan kjøre noe på PC-en. Bilder, dokumenter og lignende lastes ned uten spørsmål.</small></div><input type=checkbox data-bool=check_downloads></label>
 <label class=row><div><b>La nettsteder spørre om å sende varsler</b><small>Av som standard. Falske virusvarsler kommer ofte denne veien.</small></div><input type=checkbox data-bool=notifications></label>
 </section>
 
 <section id=personvern><h2>Personvern</h2>
-<label class=row><div><b>Si nei til informasjonskapsler for meg</b><small>Trykker på «Avvis» der banneret har en slik knapp.</small></div><input type=checkbox data-bool=reject_cookies></label>
+<label class=row><div><b>Si nei til informasjonskapsler for meg</b><small>Trykker på «Avvis» der boksen har en slik knapp. Informasjonskapsler nettstedet trenger for å virke, blokkeres ikke, så du kan fortsatt logge inn.</small></div><input type=checkbox data-bool=reject_cookies></label>
 <label class=row><div><b>Glem nettsteder når jeg lukker fanen</b><small>Sletter informasjonskapsler og lagrede data når den siste fanen med nettstedet lukkes. Har du logget inn, blir du spurt først.</small></div><input type=checkbox data-bool=forget_sites></label>
 <div class=stack data-if=forget_sites><b>Nettsteder som får huske meg</b><div id=keep></div><form id=addkeep class=pick><input type=text placeholder=eksempel.no aria-label="Nettsted som får huske deg"><button>Legg til</button></form></div>
-<div class=row><div><b>Vern mot gjenkjenning</b><small>Gjør PC-en vanskeligere å kjenne igjen uten informasjonskapsler. Strengt kan ødelegge enkelte sider. Du kan slå det av for ett nettsted fra skjoldet.</small></div><div class=seg data-seg=fingerprint><button value=0>Av</button><button value=1>Vanlig</button><button value=2>Strengt</button></div></div>
-<label class=row><div><b>Prøv alltid HTTPS først</b></div><input type=checkbox data-bool=https_first></label>
+<div class=row><div><b>Gjør PC-en vanskelig å kjenne igjen</b><small>Nettsteder kan følge deg på skjermkort, lyd og annen maskinvare, også uten informasjonskapsler. Vernet gir dem litt endrede svar. Strengt kan ødelegge enkelte sider. Du kan slå det av for ett nettsted fra skjoldet.</small></div><div class=seg data-seg=fingerprint><button value=0>Av</button><button value=1>Vanlig</button><button value=2>Strengt</button></div></div>
+<label class=row><div><b>Prøv alltid kryptert forbindelse først</b><small>Bruker HTTPS når nettstedet har det, så andre på nettverket ikke ser hva du gjør der.</small></div><input type=checkbox data-bool=https_first></label>
 <label class=row><div><b>Fjern sporingskoder fra lenker</b><small>For eksempel utm_source og fbclid.</small></div><input type=checkbox data-bool=clean_links></label>
 <div class=row><div><b>Passord</b><small>Lagres kryptert på denne PC-en. Du velger selv når de fylles inn.</small></div><a class="button plain" href="nattugle://app/passwords">Passord</a></div>
 <div class=row><div><b>Utvidelser</b><small>Fra Chrome Nettmarked. En utvidelse kan lese det du gjør, så installer bare dem du stoler på.</small></div><a class="button plain" href="nattugle://app/extensions">Utvidelser</a></div>
-<label class=row><div><b>Be nettsteder om ikke å selge data om deg</b><small>Sender Global Privacy Control.</small></div><input type=checkbox data-bool=gpc></label>
-<label class=row><div><b>Stopp informasjonskapsler fra fremmede nettsteder</b><small>Gjelder nettsteder du aldri har åpnet selv. Slå av hvis innlogging på tvers av nettsteder ikke virker.</small></div><input type=checkbox data-bool=strict></label>
-<label class=row><div><b>Slett alt når Nattugle lukkes</b><small>Du blir logget ut overalt. Bokmerkene beholdes.</small></div><input type=checkbox data-bool=clear_on_exit></label>
+<label class=row><div><b>Be nettsteder om ikke å selge data om deg</b><small>Sender en beskjed som heter Global Privacy Control. Det er en bønn, ikke en sperre, og nettstedene kan la være å følge den.</small></div><input type=checkbox data-bool=gpc></label>
+<label class=row><div><b>Stopp informasjonskapsler fra nettsteder du ikke har åpnet</b><small>Gjelder annonsører og andre som ligger inne i siden du besøker. Slå av hvis innlogging på tvers av nettsteder ikke virker.</small></div><input type=checkbox data-bool=strict></label>
+<label class=row><div><b>Slett historikk og logg ut når Nattugle lukkes</b><small>Sletter historikken og alt nettstedene har lagret, så du blir logget ut overalt. Faner, bokmerker, lagrede passord, utvidelser og nedlastede filer beholdes.</small></div><input type=checkbox data-bool=clear_on_exit></label>
 </section>
 
 <section id=hurtigtaster><h2>Hurtigtaster</h2>

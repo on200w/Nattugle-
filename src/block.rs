@@ -11,6 +11,8 @@ pub struct List {
     pub file: &'static str,
     /// Navn på innstillingssiden. Tomt = hører til grunnpakken og kan ikke slås av alene.
     pub name: &'static str,
+    /// Hva listen gjør, vist under navnet i innstillingene.
+    pub about: &'static str,
     pub url: &'static str,
     /// Bare uBlock Origins egne lister får bruke de kraftigste skriptene.
     pub trusted: bool,
@@ -30,24 +32,24 @@ pub struct Extras {
 
 macro_rules! list {
     (scam $file:literal, $url:literal) => {
-        List { file: $file, name: "", url: $url, trusted: false, scam: true }
+        List { file: $file, name: "", about: "", url: $url, trusted: false, scam: true }
     };
-    ($file:literal, $name:literal, $url:literal, $trusted:literal) => {
-        List { file: $file, name: $name, url: $url, trusted: $trusted, scam: false }
+    ($file:literal, $name:literal, $about:literal, $url:literal, $trusted:literal) => {
+        List { file: $file, name: $name, about: $about, url: $url, trusted: $trusted, scam: false }
     };
 }
 
 pub static LISTS: &[List] = &[
-    list!("filters.txt", "", "https://ublockorigin.github.io/uAssets/filters/filters.min.txt", true),
-    list!("privacy.txt", "", "https://ublockorigin.github.io/uAssets/filters/privacy.min.txt", true),
-    list!("badware.txt", "Skadelige nettsteder", "https://ublockorigin.github.io/uAssets/filters/badware.min.txt", true),
-    list!("quick-fixes.txt", "", "https://ublockorigin.github.io/uAssets/filters/quick-fixes.min.txt", true),
-    list!("unbreak.txt", "", "https://ublockorigin.github.io/uAssets/filters/unbreak.min.txt", true),
-    list!("removeparam.txt", "", "https://ublockorigin.github.io/uAssets/filters/privacy-removeparam.txt", true),
-    list!("easylist.txt", "Annonser (EasyList)", "https://ublockorigin.github.io/uAssets/thirdparties/easylist.txt", false),
-    list!("easyprivacy.txt", "Sporing (EasyPrivacy)", "https://ublockorigin.github.io/uAssets/thirdparties/easyprivacy.txt", false),
-    list!("cookies.txt", "Informasjonskapselvarsler", "https://ublockorigin.github.io/uAssets/thirdparties/easylist-cookies.txt", false),
-    list!("norwegian.txt", "Norske nettsteder", "https://raw.githubusercontent.com/DandelionSprout/adfilt/master/NorwegianList.txt", false),
+    list!("filters.txt", "", "", "https://ublockorigin.github.io/uAssets/filters/filters.min.txt", true),
+    list!("privacy.txt", "", "", "https://ublockorigin.github.io/uAssets/filters/privacy.min.txt", true),
+    list!("badware.txt", "Skadelige nettsteder", "Stopper sider og filer som er kjent for svindel og skadelig programvare.", "https://ublockorigin.github.io/uAssets/filters/badware.min.txt", true),
+    list!("quick-fixes.txt", "", "", "https://ublockorigin.github.io/uAssets/filters/quick-fixes.min.txt", true),
+    list!("unbreak.txt", "", "", "https://ublockorigin.github.io/uAssets/filters/unbreak.min.txt", true),
+    list!("removeparam.txt", "", "", "https://ublockorigin.github.io/uAssets/filters/privacy-removeparam.txt", true),
+    list!("easylist.txt", "Annonser (EasyList)", "Fjerner reklame på de fleste nettsider i verden.", "https://ublockorigin.github.io/uAssets/thirdparties/easylist.txt", false),
+    list!("easyprivacy.txt", "Sporing (EasyPrivacy)", "Stopper usynlig måling som følger deg fra side til side.", "https://ublockorigin.github.io/uAssets/thirdparties/easyprivacy.txt", false),
+    list!("cookies.txt", "Bokser om informasjonskapsler", "Skjuler boksene som spør om du godtar informasjonskapsler.", "https://ublockorigin.github.io/uAssets/thirdparties/easylist-cookies.txt", false),
+    list!("norwegian.txt", "Annonser på norske nettsider", "Fjerner reklame og sporing på norske sider, som de andre listene ofte overser. Sidene åpnes som før.", "https://raw.githubusercontent.com/DandelionSprout/adfilt/master/NorwegianList.txt", false),
     list!(scam "scam-fake.txt", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/fake.txt"),
     list!(scam "scam-threats.txt", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.mini.txt"),
 ];

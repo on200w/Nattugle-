@@ -186,7 +186,7 @@ module.exports = (a) => {
         line,
         act(off ? `Slå på blokkering på ${site}` : `Slå av blokkering på ${site}`, 'shield'),
         ...(s.forget_sites ? [check(`Husk meg på ${root}`, s.keep.includes(root), flip('keep'))] : []),
-        ...(s.fingerprint ? [check('Vern mot gjenkjenning her', !s.fingerprint_off.includes(root), flip('fingerprint_off', true))] : []),
+        ...(s.fingerprint ? [check(`Gjør ${MAC ? 'Mac' : 'PC'}-en vanskelig å kjenne igjen her`, !s.fingerprint_off.includes(root), flip('fingerprint_off', true))] : []),
         line,
         act('Skjul et element på siden', 'hide'),
       ], at);
