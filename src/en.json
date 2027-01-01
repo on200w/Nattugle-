@@ -1007,5 +1007,7 @@
  "En utvidelse kan ofte lese det du ser og skriver, også i nettbanken. Installer bare dem du stoler på, og fjern dem du ikke bruker.": "An extension can often read what you see and type, including in your online bank. Only install ones you trust, and remove ones you don't use.",
  "Slå på FileVault": "Turn on FileVault",
  "Det krypterer disken, så ingen kommer til innloggingene dine hvis Mac-en blir stjålet.": "It encrypts the disk, so nobody can get to your sign-ins if your Mac is stolen.",
- "Åpne innstillingen": "Open the setting"
+ "Åpne innstillingen": "Open the setting",
+ "Faner lukker seg ikke selv": "Tabs no longer close themselves",
+ "En nettside kan ikke lenger lukke en fane du har åpnet. Noen innloggingssider kunne gjøre det.": "A website can no longer close a tab you have opened. Some sign-in pages could do that."
 }
