@@ -374,7 +374,7 @@ pub struct Room {
     pub tries: u32,
     #[serde(skip_serializing_if = "never")]
     pub tried: u64,
-    /// Tjenesten i e-postpanelet: "gmail", "outlook" eller "icloud". Tom = ikke noe panel i dette området.
+    /// Tjenesten i e-postpanelet: "gmail", "outlook" eller "icloud". Tom = ikke valgt, "none" = brukeren vil ikke ha e-post i dette området.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub mail: String,
     /// E-posten bruker innloggingen fra 0.18, som ligger i en mappe uten nummeret til området.
@@ -388,6 +388,11 @@ fn is_service(s: &str) -> bool {
 }
 
 impl Room {
+    /// E-posttjenesten, eller tomt.
+    fn service(&self) -> &str {
+        if is_service(&self.mail) { &self.mail } else { "" }
+    }
+
     fn first() -> Room {
         Room { id: 0, name: "Privat".into(), ..Default::default() }
     }
@@ -400,7 +405,7 @@ impl Room {
         if parse_color(&self.color).is_none() {
             self.color.clear();
         }
-        if !is_service(&self.mail) {
+        if !is_service(&self.mail) && self.mail != "none" {
             self.mail.clear();
         }
     }
@@ -525,7 +530,7 @@ impl Store {
 
     /// Arbeidsområdene slik resten av programmet og sidene får se dem: om de har lås og er låst, men aldri kontrollverdien.
     pub fn rooms(&self) -> serde_json::Value {
-        self.settings.rooms.iter().map(|r| serde_json::json!({"id": r.id, "name": r.name, "color": r.color, "lock": r.lock.split(' ').next(), "shut": self.shut.contains(&r.id), "mail": r.mail, "mail_shared": r.mail_shared})).collect()
+        self.settings.rooms.iter().map(|r| serde_json::json!({"id": r.id, "name": r.name, "color": r.color, "lock": r.lock.split(' ').next(), "shut": self.shut.contains(&r.id), "mail": r.service(), "mail_off": r.mail == "none", "mail_shared": r.mail_shared})).collect()
     }
 
     /// Innstillingene til resten av programmet og til sidene.
@@ -558,7 +563,7 @@ impl Store {
     /// E-posttjenesten i området brukeren er i. Inkognito bruker den til området brukeren kom fra.
     pub fn mail(&self) -> &str {
         let id = self.mark_room();
-        self.settings.rooms.iter().find(|r| r.id == id && !self.shut.contains(&id)).map_or("", |r| &r.mail)
+        self.settings.rooms.iter().find(|r| r.id == id && !self.shut.contains(&id)).map_or("", Room::service)
     }
 
     pub fn set_mail(&mut self, service: &str) -> bool {
@@ -567,7 +572,7 @@ impl Store {
             return false;
         }
         let Some(r) = self.settings.rooms.iter_mut().find(|r| r.id == id) else { return false };
-        r.mail = service.into();
+        r.mail = if service.is_empty() { "none" } else { service }.into();
         self.dirty = true;
         true
     }
@@ -872,6 +877,7 @@ mod tests {
         s.room = 5;
         assert!(s.mail().is_empty(), "et annet område har sin egen");
         assert!(s.set_mail("icloud") && !s.set_mail("https://ond.test") && s.mail() == "icloud", "bare de tre kjente tjenestene");
+        assert!(s.set_mail("") && s.mail().is_empty() && s.rooms()[1]["mail_off"] == true && s.rooms()[1]["mail"] == "" && s.set_mail("icloud"));
         s.base = 5;
         s.room = SECRET;
         assert!(s.mail() == "icloud", "inkognito bruker området brukeren kom fra");

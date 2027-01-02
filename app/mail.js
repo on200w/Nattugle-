@@ -253,7 +253,12 @@ module.exports = (ui, test) => {
     SERVICES, service,
     toggle: (on) => !!at()?.toggle(on), run: (room) => at(room)?.run(), reload: () => at()?.reload(), shown: () => !!at()?.shown(),
     get wc() { return at()?.wc || null; }, get tab() { return at()?.tab || null; }, get view() { return at()?.view || null; }, get focused() { return !!at()?.focused; },
-    state: () => (ui.shut(ui.room()) ? null : at()?.state() || null),
+    /** Bruker noen e-post i et annet område, vises knappen også der det ikke er valgt noe, til brukeren sier nei. */
+    state: () => {
+      const r = roomOf(ui.room());
+      if (!r || r.shut) return null;
+      return at().state() || (!r.mail_off && used().length ? { name: tr('Velg e-post for {0}', r.name), choose: true, open: false, unread: null, width: store.settings.mail_width } : null);
+    },
     /** Sidene som finnes nå, også dem som er på vei bort. */
     tabs: () => [...all.values()].map((p) => p.tab).filter(Boolean),
     sync: () => { for (const p of all.values()) p.sync(); },

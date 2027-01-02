@@ -953,7 +953,7 @@ ipcMain.on('ui', (e, m) => {
     ext: () => ext.click(m.id, current(), m), 'menu-ext': () => menus.extension(m.id, at), 'menu-extensions': () => menus.extensions(at), store: () => ext.install(m.id, store.room),
     keyed: () => { const x = current(); if (x) passwordMenu(x, at); },
     'menu-main': () => menus.main(at), 'menu-shield': () => { if (current()) menus.shield(current(), at); }, 'menu-tab': () => t && menus.tab(t, at), 'menu-bar': () => menus.bar(at),
-    'menu-mark': () => menus.mark(m.i, at), 'menu-marks': () => menus.marks(m, at), 'menu-rooms': () => menus.rooms(at), room: () => goRoom(m.id), newroom: () => openPage('rooms#ny'),
+    'menu-mark': () => menus.mark(m.i, at), 'menu-marks': () => menus.marks(m, at), 'menu-rooms': () => menus.rooms(at), 'menu-mail': () => menus.mail(at), room: () => goRoom(m.id), newroom: () => openPage('rooms#ny'),
   })[m.t]?.();
 });
 

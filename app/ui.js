@@ -256,7 +256,7 @@ function drawBar() {
 
 // ---- e-post ----
 
-const mailBtn = el('button', { className: 'tool mail', hidden: true, onclick: () => send('act', { act: 'mail' }) }, icon('mail'), el('span', { className: 'badge' }));
+const mailBtn = el('button', { className: 'tool mail', hidden: true, onclick: () => (S.mail?.choose ? send('menu-mail', below(mailBtn)) : send('act', { act: 'mail' })) }, icon('mail'), el('span', { className: 'badge' }));
 function drawMail() {
   const m = S.mail, badge = mailBtn.querySelector('.badge'), box = $('#mail');
   mailBtn.hidden = !m;

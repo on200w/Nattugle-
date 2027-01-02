@@ -583,7 +583,7 @@ mod tests {
         assert_eq!(c.op("room_shut", &json!({"id": 5})), true);
         assert_eq!((see(&mut c, 5), see(&mut c, secret)), (0, 0));
         // Kontrollverdien er bare med i det som lagres, aldri i det sidene får.
-        assert_eq!(c.op("settings", &json!({}))["rooms"][1], json!({"id": 5, "name": "Jobb", "color": "", "lock": "pin", "shut": true, "mail": "", "mail_shared": false}));
+        assert_eq!(c.op("settings", &json!({}))["rooms"][1], json!({"id": 5, "name": "Jobb", "color": "", "lock": "pin", "shut": true, "mail": "", "mail_off": false, "mail_shared": false}));
         for p in ["settings", "welcome", "rooms", "start"] {
             assert!(!c.op("page", &json!({"url": format!("{}{p}", pages::ORIGIN)})).to_string().contains("kontrollverdi"), "{p}");
         }

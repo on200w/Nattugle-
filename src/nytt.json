@@ -1,4 +1,7 @@
 [
+  {"v": "0.19.1", "points": [
+    ["Velg e-post rett fra knappen", "Bruker du e-post i ett arbeidsområde, vises konvolutten nå også i de andre. Trykk på den for å velge tjeneste og logge inn der, eller for å skjule den i det området."]
+  ]},
   {"v": "0.19.0", "points": [
     ["Hver sin e-post", "Hvert arbeidsområde har nå sin egen e-post, så flere som deler maskinen, kan være logget inn med hver sin. Velg tjeneste under E-post i innstillingene mens du står i området. Innloggingen du hadde, blir i det første området."],
     ["E-posten følger låsen", "Er et område låst, vises ikke e-posten der, og det kommer ingen varsler fra den før området låses opp. Lås setter du under Arbeidsområder."]

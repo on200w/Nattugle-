@@ -44,6 +44,12 @@ module.exports = (a) => {
     /** `folder` åpner én mappe, `from` alt som ikke fikk plass på linjen. */
     marks: ({ folder = '', from = 0 }, at) => show([...marks(folder, from), line, act(tr('Alle bokmerker'), 'bookmarks')], at),
 
+    /** Valget av e-posttjeneste i et område som ikke har noen. Et valg åpner innloggingen med en gang. */
+    mail: (at) => show([
+      ...[['gmail', 'Gmail'], ['outlook', 'Outlook'], ['icloud', 'iCloud']].map(([id, label]) => ({ label, sign: 'mail', click: () => { a.set('mail', id); a.act('mail'); } })),
+      { type: 'separator' },
+      { label: tr('Ikke vis e-post her'), click: () => a.set('mail', '') },
+    ], at),
     rooms: (at) => show([
       ...rooms(),
       ...(store.room === store.SECRET ? [{ label: tr('Inkognito'), type: 'radio', checked: true, color: '#b79bff', click: () => {} }] : []),
