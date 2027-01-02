@@ -45,8 +45,8 @@ snarveier, notat, bakgrunn og rekkefølge.
 
 ## Arbeidsområder
 
-Et arbeidsområde har sine egne faner, innlogginger, bokmerker, nedlastinger og historikk, så du kan være logget inn med
-jobbkontoen i ett og din egen i et annet. Innstillingene er felles. Klikk på navnet ved fanene for å bytte eller lage et
+Et arbeidsområde har sine egne faner, innlogginger, bokmerker, nedlastinger, historikk og e-post, så du kan være logget inn med
+jobbkontoen i ett og din egen i et annet. De andre innstillingene er felles. Klikk på navnet ved fanene for å bytte eller lage et
 nytt. Faner og lenker kan flyttes mellom områdene med høyreklikk, men innloggingen følger ikke med.
 
 Et område kan låses med PIN eller passord under Meny, Arbeidsområder. Det er låst når Nattugle starter, og låses når du går

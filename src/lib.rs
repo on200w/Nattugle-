@@ -172,7 +172,7 @@ impl Core {
             "settings" => st.shown_settings(),
             "words" => st.lang().words(),
             "set" => {
-                let ok = st.settings.set(s("key"), m["value"].clone());
+                let ok = if s("key") == "mail" { m["value"].as_str().is_some_and(|v| st.set_mail(v)) } else { st.settings.set(s("key"), m["value"].clone()) };
                 if ok {
                     // Det første arbeidsområdet får navnet på det nye språket, så lenge brukeren ikke har gitt det et eget.
                     if s("key") == "language" && !st.settings.welcomed {
@@ -583,7 +583,7 @@ mod tests {
         assert_eq!(c.op("room_shut", &json!({"id": 5})), true);
         assert_eq!((see(&mut c, 5), see(&mut c, secret)), (0, 0));
         // Kontrollverdien er bare med i det som lagres, aldri i det sidene får.
-        assert_eq!(c.op("settings", &json!({}))["rooms"][1], json!({"id": 5, "name": "Jobb", "color": "", "lock": "pin", "shut": true}));
+        assert_eq!(c.op("settings", &json!({}))["rooms"][1], json!({"id": 5, "name": "Jobb", "color": "", "lock": "pin", "shut": true, "mail": "", "mail_shared": false}));
         for p in ["settings", "welcome", "rooms", "start"] {
             assert!(!c.op("page", &json!({"url": format!("{}{p}", pages::ORIGIN)})).to_string().contains("kontrollverdi"), "{p}");
         }

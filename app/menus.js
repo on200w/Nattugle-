@@ -195,7 +195,7 @@ module.exports = (a) => {
 
     /** Høyreklikk på en nettside. */
     page: (t, p, at) => {
-      const wc = t.wc, items = [], can = p.editFlags, nav = wc.navigationHistory, mail = t.room === store.MAIL;
+      const wc = t.wc, items = [], can = p.editFlags, nav = wc.navigationHistory, mail = store.isMail(t.room);
       const group = (...x) => { if (x.length) items.push(...(items.length ? [line] : []), ...x); };
       if (p.linkURL && !internal(p.linkURL)) {
         group(...(isWeb(p.linkURL) ? [{ label: tr('Åpne lenken i ny fane'), click: () => a.open(p.linkURL, { opener: t, background: true }) }, ...(t.room === store.SECRET ? [] : [{ label: tr('Åpne lenken i inkognito'), click: () => a.openSecret(p.linkURL) }]), ...others(tr('Åpne lenken i arbeidsområde'), (room) => a.open(p.linkURL, { room }))] : []),

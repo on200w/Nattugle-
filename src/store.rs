@@ -112,7 +112,8 @@ pub struct Settings {
     pub keys: BTreeMap<String, String>,
 
     // E-post
-    /// Tjenesten i e-postpanelet: "gmail", "outlook" eller "icloud". Tom = ikke noe panel.
+    /// E-posttjenesten fra 0.18, da alle arbeidsområdene delte én. Den flyttes til det første området, se `own_mail`.
+    #[serde(skip_serializing)]
     pub mail: String,
     pub mail_notify: bool,
     pub mail_width: i32,
@@ -268,6 +269,14 @@ impl Settings {
         true
     }
 
+    /// Innloggingen fra 0.18 blir hos det første arbeidsområdet. De andre velger selv, så ingen får se e-posten til noen andre.
+    fn own_mail(&mut self) {
+        let old = std::mem::take(&mut self.mail);
+        if let Some(r) = self.rooms.first_mut().filter(|_| is_service(&old)) {
+            (r.mail, r.mail_shared) = (old, true);
+        }
+    }
+
     /// Retter opp verdier som ikke gir mening, for eksempel etter at noen har redigert filen for hånd.
     pub fn tidy(&mut self) {
         let mut seen = BTreeSet::new();
@@ -308,9 +317,7 @@ impl Settings {
         self.not_keep = self.not_keep.difference(&self.keep).cloned().collect();
         self.side_width = self.side_width.clamp(56, 400);
         self.mail_width = self.mail_width.clamp(320, 1400);
-        if !["gmail", "outlook", "icloud"].contains(&self.mail.as_str()) {
-            self.mail.clear();
-        }
+        self.own_mail();
         self.tab_width = self.tab_width.clamp(90, 360);
         self.search = self.search.min(SEARCH.len());
         if self.search == SEARCH.len() && !self.search_custom.starts_with("https://") {
@@ -367,6 +374,17 @@ pub struct Room {
     pub tries: u32,
     #[serde(skip_serializing_if = "never")]
     pub tried: u64,
+    /// Tjenesten i e-postpanelet: "gmail", "outlook" eller "icloud". Tom = ikke noe panel i dette området.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub mail: String,
+    /// E-posten bruker innloggingen fra 0.18, som ligger i en mappe uten nummeret til området.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub mail_shared: bool,
+}
+
+/// Tjenestene e-postpanelet kjenner.
+fn is_service(s: &str) -> bool {
+    ["gmail", "outlook", "icloud"].contains(&s)
 }
 
 impl Room {
@@ -381,6 +399,9 @@ impl Room {
         }
         if parse_color(&self.color).is_none() {
             self.color.clear();
+        }
+        if !is_service(&self.mail) {
+            self.mail.clear();
         }
     }
 }
@@ -491,8 +512,8 @@ pub fn session(text: &str) -> Session {
 /// Inkognito er et område som bare finnes i minnet. Det står ikke i innstillingene, og historikken derfra skrives aldri.
 pub const SECRET: u32 = u32::MAX;
 
-/// E-postpanelet har sin egen innlogging, utenfor arbeidsområdene. Det har verken historikk eller bokmerker.
-pub const MAIL: u32 = u32::MAX - 1;
+/// Hvert arbeidsområde kan ha et e-postpanel med egen innlogging. Det har nummeret til området pluss dette, og verken historikk eller bokmerker.
+pub const MAIL: u32 = 1 << 31;
 
 impl Store {
     pub fn open(settings: &str, bookmarks: &str, history: &str) -> Store {
@@ -504,7 +525,7 @@ impl Store {
 
     /// Arbeidsområdene slik resten av programmet og sidene får se dem: om de har lås og er låst, men aldri kontrollverdien.
     pub fn rooms(&self) -> serde_json::Value {
-        self.settings.rooms.iter().map(|r| serde_json::json!({"id": r.id, "name": r.name, "color": r.color, "lock": r.lock.split(' ').next(), "shut": self.shut.contains(&r.id)})).collect()
+        self.settings.rooms.iter().map(|r| serde_json::json!({"id": r.id, "name": r.name, "color": r.color, "lock": r.lock.split(' ').next(), "shut": self.shut.contains(&r.id), "mail": r.mail, "mail_shared": r.mail_shared})).collect()
     }
 
     /// Innstillingene til resten av programmet og til sidene.
@@ -525,6 +546,30 @@ impl Store {
         let mut all = serde_json::to_value(&self.settings).unwrap_or_default();
         all["rooms"] = self.rooms();
         all
+    }
+
+    /// Innstillingene til en side, med e-posten i området siden står i. Er området låst, vises den ikke.
+    pub fn page_settings(&self) -> serde_json::Value {
+        let mut all = self.shown_settings();
+        all["mail"] = self.mail().into();
+        all
+    }
+
+    /// E-posttjenesten i området brukeren er i. Inkognito bruker den til området brukeren kom fra.
+    pub fn mail(&self) -> &str {
+        let id = self.mark_room();
+        self.settings.rooms.iter().find(|r| r.id == id && !self.shut.contains(&id)).map_or("", |r| &r.mail)
+    }
+
+    pub fn set_mail(&mut self, service: &str) -> bool {
+        let id = self.mark_room();
+        if self.shut.contains(&id) || !(service.is_empty() || is_service(service)) {
+            return false;
+        }
+        let Some(r) = self.settings.rooms.iter_mut().find(|r| r.id == id) else { return false };
+        r.mail = service.into();
+        self.dirty = true;
+        true
     }
 
     /// Setter eller fjerner (tom) låsen. Området er åpent etterpå, for brukeren har nettopp vist at det er deres.
@@ -561,7 +606,6 @@ impl Store {
         s.window = old.window;
         s.rooms = old.rooms;
         s.welcomed = old.welcomed;
-        s.mail = old.mail;
         s.mail_told = old.mail_told;
         s.start_link_list = old.start_link_list;
         s.start_text = old.start_text;
@@ -636,7 +680,7 @@ impl Store {
 
     /// Nytt arbeidsområde. Nummeret kan ikke være brukt før, for data på disken er merket med det.
     pub fn add_room(&mut self, id: u32, name: &str, color: &str) -> bool {
-        if id == 0 || id == SECRET || id == MAIL || self.settings.rooms.len() >= 20 || self.settings.rooms.iter().any(|r| r.id == id) {
+        if id == 0 || id >= MAIL || self.settings.rooms.len() >= 20 || self.settings.rooms.iter().any(|r| r.id == id) {
             return false;
         }
         self.settings.rooms.push(Room { id, name: name.into(), color: color.into(), ..Default::default() });
@@ -821,13 +865,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn one_mail_service() {
-        let mut s = Settings::default();
-        assert!(s.mail.is_empty() && s.mail_notify);
-        assert!(s.set("mail", "gmail".into()) && s.mail == "gmail");
-        assert!(s.set("mail", "https://ond.test".into()) && s.mail.is_empty(), "bare de tre kjente tjenestene");
-        assert!(!s.set("mail_told", true.into()));
-        assert!(!Store::open("", "", "").add_room(MAIL, "E-post", ""), "nummeret til panelet kan ikke bli et arbeidsområde");
+    fn mail_in_each_room() {
+        let mut s = Store::open("", "", "");
+        assert!(s.mail().is_empty() && s.settings.mail_notify && s.add_room(5, "Jobb", ""));
+        assert!(s.set_mail("gmail") && s.mail() == "gmail");
+        s.room = 5;
+        assert!(s.mail().is_empty(), "et annet område har sin egen");
+        assert!(s.set_mail("icloud") && !s.set_mail("https://ond.test") && s.mail() == "icloud", "bare de tre kjente tjenestene");
+        s.base = 5;
+        s.room = SECRET;
+        assert!(s.mail() == "icloud", "inkognito bruker området brukeren kom fra");
+        s.set_lock(5, "pin x");
+        s.shut.insert(5);
+        assert!(s.mail().is_empty() && !s.set_mail("") && s.settings.rooms[1].mail == "icloud", "låsen gjelder også e-posten");
+        assert!(!s.settings.set("mail", "gmail".into()) && !s.settings.set("mail_told", true.into()));
+        assert!(!s.add_room(MAIL, "E-post", ""), "nummeret til panelet kan ikke bli et arbeidsområde");
+    }
+
+    #[test]
+    fn mail_from_018_stays_in_the_first_room() {
+        let mut s = Store::open(r#"{"mail":"outlook","rooms":[{"id":0,"name":"Privat"},{"id":5,"name":"Jobb"}]}"#, "", "");
+        let of = |s: &Store| s.settings.rooms.iter().map(|r| (r.mail.clone(), r.mail_shared)).collect::<Vec<_>>();
+        assert_eq!(of(&s), [("outlook".into(), true), (String::new(), false)]);
+        s.touch();
+        let again = Store::open(&s.save().unwrap()["settings.json"].to_string(), "", "");
+        assert_eq!(of(&again), of(&s), "det skjer bare én gang");
     }
 
     #[test]

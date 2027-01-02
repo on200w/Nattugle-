@@ -78,6 +78,7 @@ const url = () => main((n) => { const s = n.state(); return s.tabs.find((t) => t
 const state = () => main((n) => ({ ...n.mail.state(), wc: !!n.mail.wc, at: n.mail.wc?.getURL() }));
 const run = () => main((n) => n.mail.run().then(() => n.mail.state()));
 const told = () => main((n) => n.machine.told);
+const service = (room) => main((n, r) => n.mail.service(r ?? n.room()), room);
 const act = (id) => main((n, id) => n.act(id), id);
 const shot = async (name) => { if (shots) { await sleep(700); screenshot(path.join(shots, `epost-${name}.png`)); } };
 const loaded = (title) => until(async () => (await mail('document.title + document.readyState')) === `${title}complete`);
@@ -91,7 +92,7 @@ await page("show(steps.findIndex((s) => s.dataset.step === 'epost'))");
 await shot('velkomst');
 await page("document.querySelector('[data-mail=outlook]').click()");
 await page("document.querySelector('[data-mail=gmail]').click()");
-check('bare én tjeneste kan velges', await until(async () => (await main((n) => n.settings().mail)) === 'gmail') && (await page("document.querySelectorAll('[data-mail][aria-checked=true]').length")) === 1);
+check('bare én tjeneste kan velges', await until(async () => (await service()) === 'gmail') && (await page("document.querySelectorAll('[data-mail][aria-checked=true]').length")) === 1);
 check('knappen kommer med en gang', await until(async () => (await button()).shown && /logg inn/.test((await button()).title)), await button());
 await main((n) => { n.go('https://lenke.test/'); });
 await until(async () => (await url()) === 'https://lenke.test/');
@@ -131,7 +132,7 @@ check('  og kommer tilbake etterpå', await until(async () => (await button()).s
 
 // Outlook
 await main((n) => n.set('mail', 'outlook'));
-check('ved bytte blir brukeren logget ut av den forrige', await until(async () => !(await main((n, _, e) => e.session.fromPartition('persist:epost').cookies.get({}))).length));
+check('ved bytte blir brukeren logget ut av den forrige', await until(async () => !(await main((n, _, e) => e.session.fromPartition(`persist:epost-${n.room()}`).cookies.get({}))).length));
 await act('mail');
 check('Outlook åpnes', await loaded('Outlook'), await state());
 now.unread = 4;
@@ -178,12 +179,61 @@ await page("document.querySelector('[data-seg=mail] [value=\"\"]').click()");
 check('kan slås helt av', await until(async () => !(await button()).shown));
 app.kill(); await app.gone;
 
+// Flere som deler nettleseren: hvert område har sin egen e-post
+now.unread = 2;
+writeFileSync(path.join(dir, 'ny', 'settings.json'), JSON.stringify({ welcomed: true, mail: 'gmail', rooms: [{ id: 0, name: 'Privat' }, { id: 5, name: 'Kari' }] }));
+await start('ny');
+const kapsler = (p) => main(async (n, p, e) => (await e.session.fromPartition(p).cookies.get({})).map((c) => c.name).join(), p);
+const gmails = () => seen.filter((s) => s.key === 'mail.google.com/mail/u/0/feed/atom');
+const go = (id) => main((n, id) => n.goRoom(id), id);
+check('e-posten fra 0.18 blir hos det første området', (await service(0)) === 'gmail' && (await service(5)) === '' && (await button()).shown);
+await act('mail'); await loaded('Gmail');
+check('  med innloggingen på samme sted som før', (await kapsler('persist:epost')).includes('SID'));
+check('  og antallet hentes', (await run()).unread === 2);
+await go(5);
+check('et annet område viser verken knappen, panelet eller antallet', await until(async () => !(await button()).shown && !(await state()).name && !(await ui("document.body.classList.contains('mailed')"))), await state());
+check('  og siden i det forrige slås av etter en stund', await until(() => main((n) => !n.mail.tabs().length)));
+await main((n) => n.set('mail', 'gmail'));
+const asked = gmails().length;
+check('samme tjeneste i et nytt område er ikke innlogget', (await run()).out === true && !gmails().slice(asked).some((s) => s.cookie.includes('SID')) && (await kapsler('persist:epost-5')) === '', await state());
+await act('mail'); await loaded('Gmail');
+check('  før man logger inn der', (await kapsler('persist:epost-5')).includes('SID') && (await run()).unread === 2);
+await go(0);
+check('tilbake i det første åpnes panelet igjen', await until(async () => (await state()).open && (await loaded('Gmail'))), await state());
+now.unread = 4;
+await main((n) => n.mail.run(5));
+check('et åpent område varsler selv om man er i et annet', JSON.stringify(await main((n) => n.machine.toldIn)) === '[5]', await main((n) => n.machine.toldIn));
+await shot('omrader');
+await main((n) => { n.op('lock_set', { id: 5, lock: 'pin x' }); n.lockRoom(5); });
+now.unread = 6;
+const quiet = gmails().length;
+await main((n) => n.mail.run(5));
+check('et låst område sjekkes ikke og varsler ikke', gmails().length === quiet && (await main((n) => n.machine.toldIn.length)) === 1);
+await main((n) => n.openSecret());
+check('inkognito bruker e-posten til området man kom fra', await until(async () => (await button()).shown && (await state()).open));
+await main((n) => n.endSecret());
+await go(5);
+await main((n) => n.openSecret());
+check('  men ikke når det er låst', await until(async () => !(await button()).shown && !(await state()).name));
+await act('settings'); await until(async () => (await url()).includes('settings'));
+check('  og innstillingene der røper det ikke', (await page("document.querySelector('[data-seg=mail] [aria-pressed=true]').value")) === '');
+await page("send({ t: 'mail-out' }); send({ t: 'set', key: 'mail', value: 'icloud' })"); await sleep(300);
+check('  og kan ikke endre det', (await service(5)) === 'gmail' && (await kapsler('persist:epost-5')).includes('SID'));
+await main((n) => n.endSecret());
+await go(0);
+await main((n) => { n.op('room_open', { id: 5 }); n.op('lock_set', { id: 5, lock: '' }); n.settingsChanged(); });
+await main((n) => n.mail.logout(0));
+check('å logge ut i ett område rører ikke det andre', (await kapsler('persist:epost')) === '' && (await kapsler('persist:epost-5')).includes('SID'));
+await main((n) => n.removeRoom(5));
+check('slettes området, slettes innloggingen der', (await kapsler('persist:epost-5')) === '');
+app.kill(); await app.gone;
+
 // De som oppdaterer
 await start('gammel', { welcomed: true, news: false }, '0.17.0');
 check('etter en oppdatering vises e-postpanelet, også uten nyheter', await until(async () => (await url()).startsWith('nattugle://app/nytt') && (await page("!!document.querySelector('.mailpick')"))), await url());
 await shot('oppdatering');
 await page("document.querySelector('[data-mail=icloud]').click()");
-check('  og tjenesten kan velges der', await until(async () => (await main((n) => n.settings().mail)) === 'icloud'));
+check('  og tjenesten kan velges der', await until(async () => (await service()) === 'icloud'));
 await main((n) => n.tick());
 app.kill(); await app.gone;
 await start('gammel', null, '0.17.0');

@@ -267,7 +267,7 @@ class Tab {
   }
 
   visited() {
-    if (!isWeb(this.url) || this.room === store.MAIL) return;
+    if (!isWeb(this.url) || store.isMail(this.room)) return;
     this.track(this.url);
     this.ui.visited(this);
     this.op('visit', { url: this.url, title: '', time: Math.floor(Date.now() / 1000) });

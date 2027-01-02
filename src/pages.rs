@@ -105,7 +105,7 @@ fn words(l: Lang) -> serde_json::Value {
 fn settings_data(st: &Store) -> String {
     let l = st.lang();
     data(serde_json::json!({
-        "settings": st.shown_settings(),
+        "settings": st.page_settings(),
         "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>(),
         "buttons": BUTTONS.iter().map(|b| (b.0, l.t(b.1))).collect::<Vec<_>>(),
         "lists": block::LISTS.iter().filter(|l| !l.name.is_empty()).map(|x| (x.file, l.t(x.name), l.t(x.about))).collect::<Vec<_>>(),
@@ -172,7 +172,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
                 "welcome",
                 theme,
                 &own(l, &l.html(&include_str!("welcome.html").replace("EPOST", include_str!("mail.html")))).replace("LOGO", include_str!("../assets/logo/nattugle-liten.svg")),
-                &[&data(serde_json::json!({"mac": keys::mac(), "lang": l.code(), "settings": st.shown_settings(), "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), &own(l, include_str!("standard.js")), include_str!("anbefalt.js"), &own(l, include_str!("mail.js")), &own(l, include_str!("welcome.js"))].concat(),
+                &[&data(serde_json::json!({"mac": keys::mac(), "lang": l.code(), "settings": st.page_settings(), "keys": keys, "first": known, "search": SEARCH.iter().map(|s| s.0).collect::<Vec<_>>()})), include_str!("presets.js"), include_str!("rooms.js"), &own(l, include_str!("standard.js")), include_str!("anbefalt.js"), &own(l, include_str!("mail.js")), &own(l, include_str!("welcome.js"))].concat(),
             )
         }
         "rooms" => page(
@@ -180,7 +180,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             "Arbeidsområder",
             "rooms",
             theme,
-            &l.html("<h1>Arbeidsområder</h1><p class=dim>Hvert område har egne faner, innlogginger, bokmerker og historikk. Innstillingene er felles.</p><div id=list></div><div id=autolock hidden></div>\
+            &l.html("<h1>Arbeidsområder</h1><p class=dim>Hvert område har egne faner, innlogginger, bokmerker, historikk og e-post. De andre innstillingene er felles. Deler du maskinen med noen, kan dere ha hvert deres område med lås.</p><div id=list></div><div id=autolock hidden></div>\
              <form id=add class=pick><input type=text id=fresh maxlength=30 placeholder=\"Navn på nytt område\" aria-label=\"Navn på nytt område\"><button>Lag nytt</button></form>"),
             &[&data(serde_json::json!({"rooms": st.rooms(), "room": st.room, "lock_leave": st.settings.lock_leave, "lock_minutes": st.settings.lock_minutes})), include_str!("rooms.js"), &own(l, include_str!("rooms-page.js"))].concat(),
         ),
@@ -224,7 +224,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             let more = l.html("<p class=dim>Alle utgivelsene ligger på <a href=\"https://github.com/on200w/Nattugle-/releases\">GitHub</a>.</p>");
             let intro = if mail { l.html(&format!("<section class=mailnews><h2>E-posten rett i nettleseren</h2><p class=dim>Velg tjenesten du bruker. Du kan bytte eller slå det av under E-post i innstillingene.</p>{}</section>", include_str!("mail.html"))) } else { String::new() };
             let js = format!("vis.checked={};vis.onchange=()=>send({{t:'news',on:vis.checked}});const e=document.getElementById('eldre');if(e)e.onclick=()=>{{const o=document.querySelectorAll('.old');for(const x of o)x.hidden=false;e.remove();o[0].tabIndex=-1;o[0].focus({{preventScroll:true}})}}", st.settings.news);
-            page(l, "Nytt i Nattugle", "nytt", theme, &format!("<div class=logo>{}</div><h1>{}</h1>{lead}{intro}{new}{rest}{off}{more}", include_str!("../assets/logo/nattugle-liten.svg"), l.t("Nytt i Nattugle")), &if mail { [&data(serde_json::json!({"mail": st.settings.mail})), &own(l, include_str!("mail.js")), "mailPicker(DATA.mail);", &js].concat() } else { js })
+            page(l, "Nytt i Nattugle", "nytt", theme, &format!("<div class=logo>{}</div><h1>{}</h1>{lead}{intro}{new}{rest}{off}{more}", include_str!("../assets/logo/nattugle-liten.svg"), l.t("Nytt i Nattugle")), &if mail { [&data(serde_json::json!({"mail": st.mail()})), &own(l, include_str!("mail.js")), "mailPicker(DATA.mail);", &js].concat() } else { js })
         }
         "passwords" => page(l, "Passord", "bookmarks", theme, &own(l, &l.html(include_str!("passwords.html"))), &own(l, include_str!("passwords.js"))),
         "extensions" => page(l, "Utvidelser", "extensions", theme, &l.html(include_str!("extensions.html")), &[include_str!("anbefalt.js"), include_str!("extensions.js")].concat()),

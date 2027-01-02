@@ -1,5 +1,5 @@
 'use strict';
-// E-postpanelet: én tjeneste, med sin egen innlogging, ved siden av fanen. Siden lever bare mens panelet er åpent.
+// E-postpanelet: hvert arbeidsområde har én tjeneste med sin egen innlogging, ved siden av fanen. Siden lever bare mens panelet er åpent.
 const { Notification } = require('electron');
 const store = require('./store');
 const { Tab, isWeb } = require('./tab');
@@ -20,26 +20,34 @@ const LINGER = 60e3;
 const RENEW = 45e3;
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
-/** `ui`: { tab: det en fane trenger av vinduet, session(), clear(), hidden(): skal panelet være skjult nå, changed(), layout(), show(), front(), open(url), focusPage(), ask(title, text, o) } */
-module.exports = (ui, test) => {
+/** Arbeidsområdet med dette nummeret. */
+const roomOf = (id) => store.settings.rooms.find((r) => r.id === id);
+/** Bare én Outlook-side om gangen lages i bakgrunnen, så minnebruken ikke vokser med antall områder. */
+let line = Promise.resolve();
+
+/** E-posten i ett arbeidsområde. `room` er nummeret til området, `mine.room` nummeret til økten. */
+function panel(room, ui, test) {
+  const box = store.mailOf(room);
   let tab = null, open = false, light = false, focused = false, unread = null, state = 'new', given = null, waiting = null;
   let timer = null, closing = null, wait = EVERY, renewAfter = 0, busy = null, clearing = null, round = 0, note = null;
-  const service = () => SERVICES[store.settings.mail];
+  let shut = ui.shut(room);
+  const service = () => SERVICES[roomOf(room)?.mail];
 
   const mine = {
     ...ui.tab,
-    session: () => ui.session(), changed: ui.changed, icon: async () => {}, visited() {}, navigated() {}, found() {}, authEnd() {}, unasked() {}, fullscreen() {}, leave: async () => true,
+    session: () => ui.session(box), changed: ui.changed, icon: async () => {}, visited() {}, navigated() {}, found() {}, authEnd() {}, unasked() {}, fullscreen() {}, leave: async () => true,
     close: () => { open = false; drop(); refresh(); },
     speak: async (_, o) => ({ yes: await ui.ask(o.title, o.text, { yes: o.yes, no: o.no, sign: 'mail' }), mute: false }),
     attach: (t) => { ui.tab.place(t.view, shown()); watch(t.wc); },
     /** Lenker i e-post åpnes i en vanlig fane. Vinduer fra tjenesten selv, som et vedlegg, åpnes i panelet. */
     popup: (url) => {
       if (!isWeb(url)) return;
-      if (service()?.own.test(hostOf(url))) tab?.wc?.loadURL(url).catch(() => {}); else ui.open(url);
+      if (service()?.own.test(hostOf(url))) tab?.wc?.loadURL(url).catch(() => {}); else ui.open(url, box);
     },
   };
 
-  const shown = () => open && !!service() && !ui.hidden();
+  const here = () => ui.room() === room;
+  const shown = () => open && here() && !!service() && !ui.hidden();
 
   function watch(wc) {
     wc.on('focus', () => { focused = true; });
@@ -48,7 +56,7 @@ module.exports = (ui, test) => {
     // også den ender der: sidene deres endrer seg, og da ville panelet lastet i en evig løkke.
     let sent = 0;
     const lost = (url) => {
-      if (store.settings.mail !== 'outlook' || hostOf(url) !== 'www.microsoft.com' || light || Date.now() - sent < 30e3) return false;
+      if (service() !== SERVICES.outlook || hostOf(url) !== 'www.microsoft.com' || light || Date.now() - sent < 30e3) return false;
       sent = Date.now();
       setImmediate(() => { if (!wc.isDestroyed()) wc.loadURL(SERVICES.outlook.login).catch(() => {}); });
       return true;
@@ -66,15 +74,17 @@ module.exports = (ui, test) => {
 
   function wake() {
     clearTimeout(closing);
+    closing = null;
     const s = service();
     if (light) { light = false; if (tab) { const old = tab; tab = null; old.sleep(false); } waiting?.(false); } // den stille siden mangler bilder
-    if (!tab) tab = new Tab(mine, s.home, '', store.MAIL);
+    if (!tab) tab = new Tab(mine, s.home, '', box);
     tab.wake();
   }
 
   /** Lukker siden. Da blir bare antallet igjen. */
   function drop() {
     clearTimeout(closing);
+    closing = null;
     const old = tab;
     tab = null;
     light = focused = false;
@@ -83,8 +93,20 @@ module.exports = (ui, test) => {
     ui.changed();
   }
 
-  function refresh() {
+  /** Tilpasser siden til området brukeren er i, og til låsen. I et annet område lever den like lenge som etter at panelet er lukket. */
+  function sync() {
+    if (shut !== ui.shut(room)) {
+      shut = !shut;
+      if (shut) { note?.close(); waiting?.(false); } else soon(1e3); // mens området er låst, sjekkes ingenting
+    }
+    if (open && !light) {
+      if (shown()) { if (tab) clearTimeout(closing); else wake(); closing = null; } else if (tab && (shut || !here())) closing ??= setTimeout(drop, test?.linger ?? LINGER);
+    } else if (shown()) wake();
     if (tab?.view) tab.view.setVisible(shown());
+  }
+
+  function refresh() {
+    sync();
     ui.layout();
     ui.changed();
   }
@@ -117,11 +139,12 @@ module.exports = (ui, test) => {
   function soon(ms) { clearTimeout(timer); if (service()) timer = setTimeout(run, ms); }
 
   /** Åpner Outlook usynlig og uten bilder til den har laget et nytt bevis, og lukker den igjen. */
-  async function renew() {
-    if (tab || Date.now() < renewAfter) return false;
+  const renew = () => (line = line.then(make, make));
+  async function make() {
+    if (tab || shut || service() !== SERVICES.outlook || Date.now() < renewAfter) return false;
     renewAfter = Date.now() + SLOWEST;
     light = true;
-    tab = new Tab(mine, SERVICES.outlook.home, '', store.MAIL);
+    tab = new Tab(mine, SERVICES.outlook.home, '', box);
     const mineNow = tab;
     tab.muted = true;
     const got = await new Promise((done) => { waiting = done; const t = setTimeout(() => done(false), RENEW); t.unref?.(); tab.wake(); });
@@ -133,14 +156,14 @@ module.exports = (ui, test) => {
   }
 
   async function look() {
-    const which = store.settings.mail;
-    if (which !== 'outlook') return check[which](ui.session());
-    let r = await check.outlook(ui.session(), given);
+    const which = roomOf(room).mail;
+    if (which !== 'outlook') return check[which](ui.session(box));
+    let r = await check.outlook(ui.session(box), given);
     if (r.state !== 'stale') return r;
     given = null;
     // Mens panelet er åpent, kommer beviset av seg selv. Er brukeren logget ut, hjelper det ikke å prøve igjen.
     if (tab || state === 'out' || !(await renew())) return { state: state === 'out' ? 'out' : 'waiting' };
-    r = await check.outlook(ui.session(), given);
+    r = await check.outlook(ui.session(box), given);
     return r.state === 'stale' ? { state: 'error' } : r;
   }
 
@@ -148,7 +171,7 @@ module.exports = (ui, test) => {
     const n = round;
     let r;
     try { r = await look(); } catch { r = { state: 'error' }; }
-    if (n !== round || !service()) return; // tjenesten ble byttet imens
+    if (n !== round || !service() || ui.shut(room)) return; // tjenesten ble byttet, eller området låst, imens
     if (r.state === 'ok') {
       const more = unread !== null && r.unread > unread;
       ({ unread } = r);
@@ -162,16 +185,17 @@ module.exports = (ui, test) => {
     ui.changed();
   }
 
-  const run = () => (busy ??= once().finally(() => { busy = null; soon(wait); }));
+  const run = () => (ui.shut(room) || !service() ? Promise.resolve() : busy ??= once().finally(() => { busy = null; soon(wait); }));
 
   function tell() {
     if (!store.settings.mail_notify) return;
     test?.told.push(unread);
+    test?.toldIn?.push(room);
     // Windows lar den som varsler, skrive om snarveien i Start-menyen. En prøve ville pekt den til utviklingsutgaven.
     if ((test && process.platform === 'win32') || !Notification.isSupported()) return;
     note?.close();
-    note = new Notification({ title: tr('Ny e-post'), body: unread === 1 ? tr('1 ulest i {0}', service().name) : tr('{0} uleste i {1}', unread, service().name) });
-    note.on('click', () => { ui.show(); toggle(true); });
+    note = new Notification({ title: store.settings.rooms.length > 1 ? tr('Ny e-post i {0}', roomOf(room).name) : tr('Ny e-post'), body: unread === 1 ? tr('1 ulest i {0}', service().name) : tr('{0} uleste i {1}', unread, service().name) });
+    note.on('click', () => { ui.show(); ui.go(room); toggle(true); });
     note.show();
   }
 
@@ -185,30 +209,26 @@ module.exports = (ui, test) => {
     drop();
     unread = given = null; state = 'new'; wait = EVERY; renewAfter = 0;
     refresh();
-    const mineNow = clearing = ui.clear().catch(console.error).then(() => { if (clearing === mineNow) clearing = null; });
+    const mineNow = clearing = ui.clear(box).catch(console.error).then(() => { if (clearing === mineNow) clearing = null; });
     return mineNow;
   }
 
   return {
-    SERVICES, toggle, refresh, run, shown,
+    toggle, sync, run, shown,
     get wc() { return tab?.wc || null; }, get tab() { return tab; }, get view() { return tab?.view || null; }, get focused() { return focused && shown(); },
     /** Det grensesnittet viser. Uten valgt tjeneste er det ingenting. */
     state: () => { const s = service(); return s ? { name: s.name, open: shown(), unread, out: state === 'out' || state === 'new', failed: state === 'error', loading: !!tab?.loading, width: store.settings.mail_width } : null; },
     reload: () => { if (tab?.wc) tab.move(() => tab.wc.reload()); else if (open) { wake(); refresh(); } },
     home: () => { const s = service(); if (s) tab?.load(s.home); },
-    start: () => soon(test ? 1e9 : 8e3),
+    start: (ms) => soon(test ? 1e9 : ms),
     /** Ny tjeneste. Innloggingen til den forrige slettes, så det alltid bare er én. */
-    chosen: (before) => (before === store.settings.mail ? null : forget()),
+    chosen: (before) => (before === roomOf(room).mail ? null : forget()),
     logout: forget,
     stop() { clearTimeout(timer); clearTimeout(closing); round++; },
-
-    // Det net.js trenger
-    origin: check.origin,
-    family: (url) => FAMILY.test(hostOf(url)),
     /** Mens beviset hentes i bakgrunnen, lastes ikke bilder, skrifter eller lyd. */
     skip: (kind) => light && ['image', 'font', 'media'].includes(kind),
     seen: (d) => {
-      if (store.settings.mail !== 'outlook') return;
+      if (service() !== SERVICES.outlook) return;
       const p = check.proof(d);
       if (!p) return;
       const first = !given;
@@ -216,5 +236,43 @@ module.exports = (ui, test) => {
       if (state === 'out') state = 'new';
       if (waiting) waiting(true); else if (first) soon(2e3);
     },
+  };
+}
+
+/**
+ * `ui`: { tab: det en fane trenger av vinduet, session(økt), clear(økt), room(): området e-posten hentes fra nå, go(room), shut(room),
+ * hidden(): skal panelet være skjult nå, changed(), layout(), show(), front(), open(url, økt), focusPage(), ask(title, text, o) }
+ */
+module.exports = (ui, test) => {
+  const all = new Map(); // arbeidsområde → panelet der
+  const at = (room = ui.room()) => { if (!all.has(room) && roomOf(room)) all.set(room, panel(room, ui, test)); return all.get(room); };
+  const from = (box) => all.get(store.owner(box));
+  const service = (room) => roomOf(room)?.mail || '';
+  const used = () => store.settings.rooms.filter((r) => r.mail).map((r) => r.id);
+  return {
+    SERVICES, service,
+    toggle: (on) => !!at()?.toggle(on), run: (room) => at(room)?.run(), reload: () => at()?.reload(), shown: () => !!at()?.shown(),
+    get wc() { return at()?.wc || null; }, get tab() { return at()?.tab || null; }, get view() { return at()?.view || null; }, get focused() { return !!at()?.focused; },
+    state: () => (ui.shut(ui.room()) ? null : at()?.state() || null),
+    /** Sidene som finnes nå, også dem som er på vei bort. */
+    tabs: () => [...all.values()].map((p) => p.tab).filter(Boolean),
+    sync: () => { for (const p of all.values()) p.sync(); },
+    start: () => used().forEach((id, i) => at(id).start(8e3 + i * 4e3)),
+    stop: () => { for (const p of all.values()) p.stop(); },
+    /** Ny tjeneste i et område. Innloggingen til den forrige slettes, så det alltid bare er én. */
+    chosen: (room, before) => at(room)?.chosen(before),
+    logout: async (room = ui.room()) => at(room)?.logout(),
+    /** Sletter e-posten til et område som skal bort. Kalles før området er fjernet fra innstillingene. */
+    remove: (room) => { const p = service(room) && at(room), done = p && p.logout(); all.delete(room); return done; },
+    /** Øktene som er i bruk. */
+    rooms: () => used().map(store.mailOf),
+
+    // Det net.js trenger
+    partition: (box) => (roomOf(store.owner(box))?.mail_shared ? 'persist:epost' : `persist:epost-${store.owner(box)}`),
+    origin: check.origin,
+    family: (url) => FAMILY.test(hostOf(url)),
+    home: (box) => from(box)?.home(),
+    skip: (box, kind) => !!from(box)?.skip(kind),
+    seen: (box, d) => from(box)?.seen(d),
   };
 };

@@ -1,4 +1,8 @@
 [
+  {"v": "0.19.0", "points": [
+    ["Hver sin e-post", "Hvert arbeidsområde har nå sin egen e-post, så flere som deler maskinen, kan være logget inn med hver sin. Velg tjeneste under E-post i innstillingene mens du står i området. Innloggingen du hadde, blir i det første området."],
+    ["E-posten følger låsen", "Er et område låst, vises ikke e-posten der, og det kommer ingen varsler fra den før området låses opp. Lås setter du under Arbeidsområder."]
+  ]},
   {"v": "0.18.1", "points": [
     ["Outlook åpnes i e-postpanelet", "Var du ikke logget inn, lastet siden seg selv på nytt om og om igjen. Nå kommer du rett til innloggingen."],
     ["Velg språk med en gang", "Det første du ser på velkomstsiden, er valget mellom norsk og engelsk."]
