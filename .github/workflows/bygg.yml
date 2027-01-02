@@ -2,7 +2,7 @@
 name: Bygg
 on:
   push:
-    branches: [main, chromium]
+    branches: [main, chromium, outlook-lokke]
     paths-ignore: ['docs/**', '*.md'] # nettsiden og tekstene endrer ikke programmet
   pull_request:
 permissions:
