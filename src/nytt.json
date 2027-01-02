@@ -1,4 +1,7 @@
 [
+  {"v": "0.19.3", "points": [
+    ["Dokumenter i Claude åpnes", "Åpnet du et dokument eller en app du hadde laget i Claude, sto det at nettleseren ikke støttes. Nå får slike innebygde sider lagre det de trenger, men bare under nettstedet du er på, så det kan ikke brukes til å følge deg."]
+  ]},
   {"v": "0.19.2", "points": [
     ["Bitwarden fyller inn fra høyreklikkmenyen", "Valgene under Bitwarden når du høyreklikker i et felt, gjorde ingenting. Nå fyller de inn og kopierer som de skal. Det gjelder også andre utvidelser med egne menyer."],
     ["Bitwarden spør om å lagre innloggingen", "Varselet om å legge til eller oppdatere en innlogging i hvelvet kom ikke opp. Nå gjør det det. Så lenge en passordutvidelse er på, spør ikke Nattugle om det samme."],

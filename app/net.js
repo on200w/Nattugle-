@@ -177,11 +177,22 @@ function setup(ui) {
       return known.get(key);
     };
     const drop = (headers, name) => { for (const k of Object.keys(headers)) if (k.toLowerCase() === name) delete headers[k]; };
+    // Kapsler merket «Partitioned» gjelder bare under nettstedet de ble satt på, så de kan ikke følge noen mellom nettsteder.
+    // Claude viser dokumentene sine i en ramme som ikke virker uten. Bare nøyaktig det tjeneren satte der, sendes tilbake.
+    const parted = new Map(); // «fremmed nettsted + nettstedet i fanen» → { navn: verdi }
+    const siteOf = (url) => op('site', { url }).root;
+    const partOf = (d) => `${siteOf(d.url)} ${siteOf(topOf(d))}`;
+    const pairOf = (text) => { const i = text.indexOf('='); return i < 1 ? null : [text.slice(0, i).trim(), text.slice(i + 1).trim()]; };
+    const ownPart = (header) => /;\s*partitioned\s*(;|$)/i.test(header) && /;\s*secure\s*(;|$)/i.test(header);
 
     ses.webRequest.onBeforeSendHeaders(URLS, (d, done) => {
       const h = d.requestHeaders;
       if (store.settings.gpc) { h['Sec-GPC'] = '1'; h.DNT = '1'; }
-      if (foreign(d)) drop(h, 'cookie');
+      const cookie = Object.keys(h).find((k) => k.toLowerCase() === 'cookie');
+      if (cookie && foreign(d)) {
+        const mayGo = parted.get(partOf(d)), left = mayGo ? h[cookie].split(';').map((x) => x.trim()).filter((x) => { const p = pairOf(x); return p && mayGo.get(p[0]) === p[1]; }) : [];
+        if (left.length) h[cookie] = left.join('; '); else delete h[cookie];
+      }
       const own = ui.ownName(d.url);
       // Uten fane er det Nattugle selv som spør om antall uleste.
       const from = mine && !d.webContentsId && ui.mail.origin(d.url);
@@ -202,7 +213,14 @@ function setup(ui) {
       const h = d.responseHeaders, asked = sent.get(d.url);
       if (asked && h) asked.ranges = Object.entries(h).some(([k, v]) => k.toLowerCase() === 'accept-ranges' && /bytes/i.test(v));
       if (!h || !Object.keys(h).some((k) => k.toLowerCase() === 'set-cookie') || !foreign(d)) return done({});
+      const set = Object.entries(h).filter(([k]) => k.toLowerCase() === 'set-cookie').flatMap(([, v]) => v).filter((x) => ownPart(x) && pairOf(x.split(';')[0]));
       drop(h, 'set-cookie');
+      if (set.length) {
+        const part = partOf(d), values = parted.get(part) || new Map();
+        for (const [name, value] of set.map((x) => pairOf(x.split(';')[0]))) values.set(name, value);
+        parted.set(part, values);
+        h['Set-Cookie'] = set;
+      }
       done({ responseHeaders: h });
     });
 
@@ -339,6 +357,8 @@ function setup(ui) {
       const s = store.settings, sites = new Set(gone.map((g) => g[0]));
       const stay = new Set([...open, ...s.keep, ...s.logins.filter((x) => !s.not_keep.includes(x))]);
       const visited = new Set(op('visited_sites'));
+      // Rammene på sidene som fortsatt er åpne, beholder kapslene sine.
+      for (const part of parted.keys()) { const [site, top] = part.split(' '); if (open.has(top)) stay.add(site); else parted.delete(part); }
       for (const c of await ses.cookies.get({})) {
         const host = c.domain.replace(/^\./, ''), url = `${c.secure ? 'https' : 'http'}://${host}${c.path}`, site = root(url);
         if (sites.has(site) || (!stay.has(site) && !visited.has(site))) await ses.cookies.remove(url, c.name).catch(() => {});
@@ -350,6 +370,7 @@ function setup(ui) {
     async function clearAll() {
       op('clear_history');
       known.clear();
+      parted.clear();
       // Utvidelsene beholder innstillingene sine, som i andre nettlesere.
       const excludeOrigins = ui.extensionOrigins();
       if (excludeOrigins.length) await ses.clearData({ excludeOrigins });

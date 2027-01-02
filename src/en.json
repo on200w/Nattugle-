@@ -1014,6 +1014,8 @@
  "En nettside kan ikke lenger lukke en fane du har åpnet. Noen innloggingssider kunne gjøre det.": "A website can no longer close a tab you have opened. Some sign-in pages could do that.",
  "Bitwarden fyller inn fra høyreklikkmenyen": "Bitwarden fills in from the right-click menu",
  "Valgene under Bitwarden når du høyreklikker i et felt, gjorde ingenting. Nå fyller de inn og kopierer som de skal. Det gjelder også andre utvidelser med egne menyer.": "The choices under Bitwarden when you right-click a field did nothing. Now they fill in and copy as they should. This also applies to other extensions with their own menus.",
+ "Dokumenter i Claude åpnes": "Documents in Claude open",
+ "Åpnet du et dokument eller en app du hadde laget i Claude, sto det at nettleseren ikke støttes. Nå får slike innebygde sider lagre det de trenger, men bare under nettstedet du er på, så det kan ikke brukes til å følge deg.": "Opening a document or app you made in Claude said the browser is not supported. Embedded pages like these can now store what they need, but only under the site you are on, so it cannot be used to follow you.",
  "Bitwarden spør om å lagre innloggingen": "Bitwarden offers to save the login",
  "Varselet om å legge til eller oppdatere en innlogging i hvelvet kom ikke opp. Nå gjør det det. Så lenge en passordutvidelse er på, spør ikke Nattugle om det samme.": "The prompt to add or update a login in your vault did not appear. Now it does. While a password extension is on, Nattugle does not ask about the same thing.",
  "Lettere å lese knappene": "Buttons are easier to read",

@@ -52,10 +52,13 @@ const PAGES = {
   'cmp.betalt.test/1': doc('<p>Vi bruker cookies</p><button class="message-button sp_choice_type_12" onclick="parent.postMessage(\'tilpass\',\'*\')">Tilpass cookies</button><div>Betalt tjeneste<button class="message-button sp_choice_type_13" onclick="parent.postMessage(\'betalt\',\'*\')">Avvis personlig tilpassede annonser</button></div><button class="message-button sp_choice_type_11" onclick="parent.postMessage(\'ja\',\'*\')">Godta alle</button><script>parent.postMessage("klar","*")</script>'),
   'skygge.test/': doc('<div id=v></div><script>const r=v.attachShadow({mode:"open"});r.innerHTML="<div>Vi bruker cookies<button id=n>Avslå alle valgfrie cookies</button></div>";r.querySelector("#n").onclick=()=>{window.nei=1}</script>'),
   'consent.youtube.com/m': doc('<h1>Les dette før du går videre</h1><p>Vi bruker informasjonskapsler</p><form action="/save"><button name=v value=ja>Godta alle</button></form><form action="/save"><button name=v value=nei aria-label="Avvis alle"><span>Avvis alle</span></button></form><a href="/innst">Flere alternativer</a>'),
+  'dokument.test/': doc('<iframe src="https://ramme.test/"></iframe>'), 'annet.test/': doc('<iframe src="https://ramme.test/"></iframe>'),
+  'ramme.test/': doc('<script>document.cookie="felles=1; Secure; SameSite=None; Max-Age=999";document.cookie="del=overalt; Secure; SameSite=None; Path=/; Max-Age=999";new Image().src="/kode"</script>'),
   'strict.test/': doc(`<p>csp</p>`),
   'svindel.test/': doc('svindel'), 'vipps-betaling.com/': doc('falsk'), 'www.usikker.example/': doc('uten https'),
 };
 const seen = [];
+let frames = 0;
 const PLAIN_ONLY = 'www.usikker.example';
 function serve(q, r) {
   const url = new URL(q.url, 'http://' + q.headers.host), key = url.hostname + url.pathname;
@@ -70,6 +73,7 @@ function serve(q, r) {
   if (!body) return r.writeHead(404).end();
   const h = { 'Content-Type': 'text/html; charset=utf-8' };
   if (url.hostname === 'www.avis.test') h['Set-Cookie'] = 'besok=1; Max-Age=9999; Path=/';
+  if (key === 'ramme.test/') h['Set-Cookie'] = [`del=${++frames}; Path=/; Secure; HttpOnly; SameSite=None; Max-Age=999; Partitioned`, 'vanlig=1; Path=/; Secure; SameSite=None; Max-Age=999'];
   if (url.hostname === 'strict.test') h['Content-Security-Policy'] = "default-src 'none'";
   r.writeHead(200, h).end(body);
 }
@@ -279,6 +283,23 @@ await answer(true);
 await main((x) => { x.act('newtab'); for (const t of x.state().tabs.filter((y) => y.url.includes('avis'))) x.close(t.id); });
 check('spør om innloggingen skal huskes', await until(() => main((x) => x.settings().keep.includes('avis.test'))) && (await cookies()).join().includes('besok'));
 await answer(false);
+
+// Rammer som trenger egne kapsler under siden de står på, som dokumentene i Claude
+const inFrame = (key) => seen.filter((x) => x.key === key).map((x) => x.headers.cookie);
+await visit('dokument.test', 'https://dokument.test/');
+check('en ramme får tilbake kapselen som bare gjelder på siden', await until(() => inFrame('ramme.test/kode').length === 1) && inFrame('ramme.test/kode')[0] === 'del=1', inFrame('ramme.test/kode'));
+await main((x) => x.act('newtab'));
+await visit('annet.test', 'https://annet.test/');
+check('  men et annet nettsted ser den ikke', await until(() => inFrame('ramme.test/kode').length === 2) && inFrame('ramme.test/')[1] === undefined && inFrame('ramme.test/kode')[1] === 'del=2', [inFrame('ramme.test/'), inFrame('ramme.test/kode')]);
+await main((x) => x.close(x.state().active));
+await sleep(2500);
+await main((x) => x.activate(x.state().tabs.find((t) => t.url.includes('dokument')).id));
+await page('document.querySelector("iframe").src="https://ramme.test/kode"');
+check('  og den blir når en annen fane lukkes', await until(() => inFrame('ramme.test/kode').length >= 3) && inFrame('ramme.test/kode').slice(2).every((x) => x === 'del=1'), inFrame('ramme.test/kode'));
+await main((x) => { const t = x.state().tabs.find((y) => y.url.includes('dokument')); x.act('newtab'); x.close(t.id); });
+check('  og slettes når siden lukkes', await until(async () => !/ramme/.test((await cookies()).join())), await cookies());
+await visit('dokument.test', 'https://dokument.test/');
+check('  så rammen begynner på nytt', await until(() => inFrame('ramme.test/').length === 3) && inFrame('ramme.test/')[2] === undefined, inFrame('ramme.test/'));
 
 // Stavekontroll med ordbøkene som følger med
 await visit('andre.test', 'https://andre.test/');

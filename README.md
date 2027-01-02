@@ -117,7 +117,7 @@ Ingenting sendes av seg selv. «Meld fra» åpner skjemaet på nettsiden med fei
 - uBlock Origins filtre, EasyList, EasyPrivacy, EasyList Cookie og Dandelion Sprouts norske liste, oppdatert annenhver dag.
 - Sporingsparametere som `utm_source` og `fbclid` fjernes fra adresser.
 - HTTPS prøves først, Global Privacy Control sendes, og WebRTC avslører ikke lokale IP-adresser.
-- Nettsteder du aldri har åpnet selv, får verken lese eller lagre informasjonskapsler gjennom andre sider.
+- Nettsteder du aldri har åpnet selv, får verken lese eller lagre informasjonskapsler gjennom andre sider. Unntaket er kapsler merket `Partitioned`, som bare gjelder under nettstedet du er på.
 - Nattugle trykker «Avvis» på samtykkebannere som har en slik knapp. Andre bannere skjules.
 - Når den siste fanen med et nettsted lukkes, slettes det nettstedet har lagret. Har du skrevet passord der, blir du
   spurt om du vil forbli innlogget. «Husk meg på …» finnes også i skjoldmenyen.
