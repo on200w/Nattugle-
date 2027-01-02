@@ -72,7 +72,8 @@ pub fn theme(dark: bool, base: Option<u32>, accent: Option<u32>) -> Theme {
 
 impl Theme {
     pub fn css(&self) -> String {
-        let on = if contrast(self.accent, 0xffffff) > contrast(self.accent, 0x111111) { 0xffffff } else { 0x111111 };
+        // Målingen gir svart på sterk rødt og blått, men der er hvitt lettere å lese. Derfor vinner hvitt når det er tydelig nok.
+        let on = if contrast(self.accent, 0xffffff) >= 3.5 { 0xffffff } else { 0x111111 };
         format!(
             "--bg:#{:06x};--fg:#{:06x};--dim:#{:06x};--field:#{:06x};--line:#{:06x};--accent:#{:06x};--on:#{on:06x};--strip:#{:06x};color-scheme:{}",
             self.bar, self.text, self.dim, self.field, self.hover, self.accent, self.strip, if self.dark { "dark" } else { "light" }
@@ -92,6 +93,11 @@ mod tests {
                 assert!(contrast(t.accent, t.bar) >= 2.9, "{base:06x} {accent:06x}");
             }
         }
+    }
+    #[test]
+    fn button_text() {
+        let on = |a| theme(true, None, Some(a)).css().split("--on:").nth(1).unwrap()[..7].to_string();
+        assert_eq!([on(0xff0000), on(0xff2020), on(0x5fd39c), on(0xffc33d)], ["#ffffff", "#ffffff", "#111111", "#111111"]);
     }
     /// De ferdige fargene skal ha tydelig tekst overalt: på fanene, verktøylinjen, feltene og knappene.
     #[test]

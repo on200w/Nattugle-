@@ -33,7 +33,7 @@ const ext = (version, more = {}, extra = {}) => ({
   'i.png': png, 'valg.html': '<!doctype html><title>Valgene</title>valg', 'popup.html': '<!doctype html><meta charset=utf-8><body style="width:220px;height:120px"><p id=p>…</p><a id=a href="https://ny.test/" target=_blank>lenke</a><script src=popup.js></script>',
   'popup.js': "chrome.tabs.query({active:true,currentWindow:true}).then(async([t])=>{p.textContent=t.url;await chrome.storage.local.set({sett:t.url})})",
   'inne.js': "document.documentElement.dataset.utvidelse='" + version + "';chrome.runtime.sendMessage({hei:1}).then(r=>{document.documentElement.dataset.svar=JSON.stringify(r)})",
-  'sw.js': "chrome.contextMenus.create({id:'m',title:'Prøvevalg',contexts:['page']});chrome.contextMenus.onClicked.addListener((i,t)=>chrome.storage.local.set({klikk:i.menuItemId+' '+t.url}));chrome.contentScripts={};browser.eget={};chrome.action.enable();chrome.webRequest.onBeforeRequest.addListener(()=>{},{urls:['<all_urls>']});let hendelser='';const f=()=>{};chrome.tabs.onUpdated.addListener(f);hendelser+=chrome.tabs.onUpdated.hasListener(f);chrome.tabs.onUpdated.removeListener(f);hendelser+=chrome.tabs.onUpdated.hasListener(f)+' '+(browser.commands.onCommand===chrome.commands.onCommand);\nconst c=new OffscreenCanvas(16,16),g=c.getContext('2d');g.fillStyle='#0a0';g.fillRect(0,0,16,16);chrome.action.setIcon({imageData:{16:g.getImageData(0,0,16,16)}});\nchrome.runtime.onMessage.addListener((m,s,svar)=>{(async()=>{chrome.action.setBadgeText({text:'7',tabId:s.tab?.id});const u=await chrome.storage.local.get();svar({fane:s.tab?.url,hendelser,lagret:u})})();return true});" + (extra.sw || ''),
+  'sw.js': "chrome.contextMenus.create({id:'m',title:'Prøvevalg',contexts:['page']});chrome.contextMenus.create({id:'far',title:'Forelder',contexts:['editable']},()=>chrome.contextMenus.create({id:'barn',parentId:'far',title:'Barn',contexts:['editable']}));chrome.contextMenus.onClicked.addListener((i,t)=>chrome.storage.local.set({klikk:i.menuItemId+' '+t.url,meny:[i.parentMenuItemId,i.menuItemId,i.frameId,i.editable].join()}));const sendt=(d)=>chrome.storage.local.set({trafikk:[d.method,d.type,d.statusCode,d.tabId>0,d.frameId].join()});chrome.webRequest.onCompleted.addListener(sendt,{urls:['https://ny.test/inne*'],types:['main_frame']});chrome.webRequest.onCompleted.addListener(()=>chrome.storage.local.set({feil:1}),{urls:['https://ny.test/bare-her'],types:['main_frame']});chrome.contentScripts={};browser.eget={};chrome.action.enable();chrome.webRequest.onBeforeRequest.addListener(()=>{},{urls:['<all_urls>']});let hendelser='';const f=()=>{};chrome.tabs.onUpdated.addListener(f);hendelser+=chrome.tabs.onUpdated.hasListener(f);chrome.tabs.onUpdated.removeListener(f);hendelser+=chrome.tabs.onUpdated.hasListener(f)+' '+(browser.commands.onCommand===chrome.commands.onCommand);\nconst c=new OffscreenCanvas(16,16),g=c.getContext('2d');g.fillStyle='#0a0';g.fillRect(0,0,16,16);chrome.action.setIcon({imageData:{16:g.getImageData(0,0,16,16)}});\nchrome.runtime.onMessage.addListener((m,s,svar)=>{(async()=>{chrome.action.setBadgeText({text:'7',tabId:s.tab?.id});const u=await chrome.storage.local.get();svar({fane:s.tab?.url,hendelser,lagret:u})})();return true});" + (extra.sw || ''),
 });
 function zip(files) {
   const parts = [], dirs = [];
@@ -238,6 +238,9 @@ check('filen til en annen nettleser kan leses igjen', (await main((n) => n.passw
 
 // ---- utvidelser ----
 
+const { matches } = require('../app/extension-requests');
+check('mønstre for trafikk', matches('<all_urls>', 'https://a.no/x') && matches('*://*.google.com/*', 'https://accounts.google.com/a?b') && matches('https://a.no/inne*', 'https://a.no/inne?x=1') && !matches('https://a.no/inne*', 'https://a.no/ute') && !matches('*://*.google.com/*', 'https://google.com.ond.no/') && !matches('https://a.no/*', 'http://a.no/'));
+
 const install = (packed, room = 0) => main((n, [i, r, b]) => n.ext.install(i, r, b && Buffer.from(b, 'base64')), [id, room, packed?.toString('base64')]);
 const asked = () => main(() => globalThis.asked.splice(0));
 const answer = (n) => main((_, x) => { globalThis.answer = x; }, n);
@@ -282,6 +285,24 @@ await main((n) => { const t = n.state().tabs.find((x) => x.id === n.state().acti
 answers('utvidelsens valg i høyreklikkmenyen', await until(async () => (await menu()).includes('Prøvevalg')), await menu());
 await pick('Prøvevalg');
 answers('valget når utvidelsen', await until(async () => { await visit('https://ny.test/logginn'); return /klikk":"m https:\/\/ny\.test\/enside/.test(await marks()); }), await marks());
+await main((n) => { const t = n.state().tabs.find((x) => x.id === n.state().active); t.wc.emit('context-menu', {}, { x: 20, y: 200, linkURL: '', srcURL: '', mediaType: 'none', misspelledWord: '', selectionText: '', isEditable: true, editFlags: {}, pageURL: t.url, frameURL: '', dictionarySuggestions: [] }); });
+await until(async () => (await menu()).includes('Test')); // to valg samles under navnet til utvidelsen
+await pick('Test');
+await until(async () => (await menu()).includes('Forelder'));
+await pick('Forelder');
+await until(async () => (await menu()).includes('Barn'));
+await pick('Barn');
+answers('utvidelsen får vite hvilken meny valget lå i', await until(async () => { await visit('https://ny.test/logginn'); return /"meny":"far,barn,0,true"/.test(await marks()); }), await marks());
+await main((n, i) => n.ext.keepers.add(i), id);
+await login('https://ny.test/logginn', 'per', 'per-1');
+await click('#b');
+answers('utvidelsen får vite at en innlogging er sendt, og bare det den lytter på', await until(async () => { const m = await marks(); if (/"trafikk":"POST,main_frame,200,true,0"/.test(m) && !/"feil"/.test(m)) return true; await main((n) => n.act('reload')); await sleep(700); }), await marks());
+check('Nattugle spør ikke om passordet når en passordutvidelse er på', !/passordet/.test(await note()), await note());
+await main((n, i) => n.ext.keepers.delete(i), id);
+await login('https://ny.test/logginn', 'per', 'per-1');
+await click('#b');
+check('men spør igjen uten', await until(async () => /for per på ny\.test/.test(await note())), await note());
+await ui('document.querySelector("#note .x").click()');
 await main((n) => n.act('passwords'));
 await until(() => page('document.querySelectorAll(".login").length>0'));
 check('utvidelser når ikke Nattugles egne sider', (await marks()) === '{}', await marks());

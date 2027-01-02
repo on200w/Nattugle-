@@ -9,6 +9,7 @@ const crx = require('./crx');
 const { isWeb, originOf, pageUrl } = require('./tab');
 const { MAC, PC } = require('./mac');
 const { guard } = require('./extension-guard');
+const { requests } = require('./extension-requests');
 
 const STORE = 'https://chromewebstore.google.com', ID = /^[a-p]{32}$/;
 const isExt = (u) => u.startsWith('chrome-extension://');
@@ -23,6 +24,8 @@ const CAN = {
   clipboardRead: 'lese det du har kopiert', clipboardWrite: 'endre det du har kopiert', geolocation: 'se hvor du er', nativeMessaging: 'snakke med programmer på {0}', notifications: 'vise varsler', management: 'styre andre utvidelser',
   debugger: 'lese og endre alt på sidene, som et utviklerverktøy', proxy: 'styre nettforbindelsen', privacy: 'endre personverninnstillinger', desktopCapture: 'ta bilde av skjermen', tabCapture: 'ta opp sidene du ser på',
 };
+/** Utvidelser som tar vare på passord selv. Er en av dem på, spør ikke Nattugle om det samme. */
+const KEEPERS = new Set(['nngceckbapebfimnlniiiahkandclblb', 'aeblfdkhhhdcdjpifhhbdiojplfjncoa', 'ghmbeldphafepmbegfdlkpapadhbakde', 'hdokiejnpimakedhajhdlcegeplioahd', 'fdjamakpfbbddfjaooikfcpapjohcfmg', 'eiaeiblijfjekdanodkjadfinkhbfgcd', 'oboonakemofpalcgghocfoadofidjkkk']); // Bitwarden, 1Password, Proton Pass, LastPass, Dashlane, NordPass, KeePassXC
 /** Det som krever at utvidelsen stopper trafikk selv. Nattugles egen blokkering går foran. */
 const BLOCKS = ['webRequestBlocking', 'declarativeNetRequest', 'declarativeNetRequestWithHostAccess'];
 function wants(m) {
@@ -117,9 +120,20 @@ function setup(ui) {
     ses.registerPreloadScript({ id: 'nattugle-utvidelser', type: 'frame', filePath: path.join(__dirname, 'extension-preload.js') });
     ses.registerPreloadScript({ id: 'nattugle-utvidelser-sw', type: 'service-worker', filePath: path.join(__dirname, 'extension-preload.js') });
     lib.guard = guard(lib, ses);
-    const { router } = lib.api.tabs.ctx, update = router.getHandler('tabs.update').callback;
+    lib.request = requests(lib, ses, lib.guard);
+    const { router } = lib.api.tabs.ctx, { contextMenus } = lib.api, update = router.getHandler('tabs.update').callback;
     router.handle('tabs.update', (e, ...a) => { const p = a.find((x) => x && typeof x === 'object'); if (p?.url && !allowed(new URL(p.url, e.extension.url).href)) throw new Error('Invalid URL'); return update(e, ...a); });
     router.handle('contextMenus.update', ({ extension }, id, props) => { const item = lib.api.contextMenus.menus.get(extension.id)?.get(id); if (item) Object.assign(item, props); });
+    // Biblioteket sier ikke hvilken meny valget lå i, og Bitwarden bruker det til å vite hva det skal gjøre.
+    contextMenus.onClicked = (id, menuItemId, wc, p = {}) => {
+      const tab = !wc.isDestroyed() && contextMenus.ctx.store.tabDetailsCache.get(wc.id), item = contextMenus.menus.get(id)?.get(menuItemId);
+      if (!tab) return;
+      let frameId = 0;
+      try { if (p.frame?.parent) frameId = p.frame.frameTreeNodeId; } catch {}
+      const info = { menuItemId, parentMenuItemId: item?.parentId, editable: !!p.isEditable, pageUrl: p.pageURL, frameId, frameUrl: p.frameURL || undefined, linkUrl: p.linkURL || undefined, srcUrl: p.srcURL || undefined, selectionText: p.selectionText || undefined, mediaType: ['image', 'video', 'audio'].includes(p.mediaType) ? p.mediaType : undefined };
+      if (item?.type === 'checkbox' || item?.type === 'radio') Object.assign(info, { wasChecked: !!item.checked, checked: item.type === 'radio' || !item.checked });
+      router.sendEvent(id, 'contextMenus.onClicked', Object.fromEntries(Object.entries(info).filter(([, v]) => v !== undefined)), tab);
+    };
     lib.api.browserAction.observers.add({ isDestroyed: () => false, send: ui.changed });
     lib.on('browser-action-popup-created', (popup) => {
       const { browserWindow: w, extensionId } = popup;
@@ -366,10 +380,13 @@ function setup(ui) {
 
   return {
     install, remove, askRemove, toggle, update, upgrade, tab, buttons, click, openOptions, shown, onStore, storeUrl,
+    keepers: KEEPERS, keepsPasswords: () => list.some((x) => x.on && !x.error && KEEPERS.has(x.id)),
     has: (id) => !!find(id), any: () => list.some((x) => x.on), blocks: () => list.some((x) => x.on && x.blocks),
     pin: (id, on) => { const x = find(id); if (x) { x.pinned = on; save(); } },
     closePopups: () => { for (const w of popups) if (!w.isDestroyed()) w.destroy(); },
     selected: (t) => { if (t.wc) rooms.get(t.room)?.selectTab(t.wc); },
+    /** Noe skal hentes fra nettet, og utvidelser som lytter, får vite det. */
+    request: (room, d) => rooms.get(room)?.request('onBeforeRequest', d),
     menu: (t, p) => { try { return rooms.get(t.room)?.getContextMenuItems(t.wc, p) || []; } catch (e) { console.error(e); return []; } },
     origins: () => list.map((x) => `chrome-extension://${x.id}`),
     /** Laster utvidelsene i området som vises først, så de er på plass før den første siden. */

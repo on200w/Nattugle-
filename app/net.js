@@ -139,7 +139,8 @@ function setup(ui) {
     /** Siden forespørselen hører til. Service workers har ingen fane, så der brukes avsenderen. */
     const topOf = (d) => { try { const u = d.frame?.top?.url; if (u && isWeb(u)) return u; } catch {} return d.referrer || ''; };
 
-    ses.webRequest.onBeforeRequest(URLS, (d, done) => {
+    ses.webRequest.onBeforeRequest(URLS, (d, answer) => {
+      const done = (r) => { answer(r); if (!r.cancel && !r.redirectURL) try { ui.request(room, d); } catch (e) { console.error(e); } };
       try {
         const tab = d.webContentsId ? ui.tabOf(d.webContentsId) : null;
         if (d.resourceType === 'mainFrame') {

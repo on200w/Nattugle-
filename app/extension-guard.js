@@ -72,7 +72,7 @@ function guard(lib, ses) {
       if (out) send(to, name, ...out);
     }
   };
-  return { grant };
+  return { grant, may, reaches };
 }
 
 module.exports = { guard, covers };

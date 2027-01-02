@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 if (process.type === 'service-worker' || location.protocol === 'chrome-extension:') {
   contextBridge.executeInMainWorld({
-    func: (send) => {
+    func: (send, hear) => {
       if (!globalThis.chrome?.runtime?.id) return;
       // Mens skriptet til bakgrunnsdelen kjører for første gang, holder motoren en lås som hovedtråden kan stå og vente på.
       // Den første tegningen på et lerret venter på hovedtråden, så da stopper begge for godt. Derfor huskes tegningene
@@ -39,6 +39,11 @@ if (process.type === 'service-worker' || location.protocol === 'chrome-extension
       const fill = (o, extra) => { if (o) for (const [k, v] of Object.entries(extra)) if (!(k in o)) try { o[k] = v; } catch {} };
       for (const a of [chrome.action, chrome.browserAction]) fill(a, { enable: answer(), disable: answer(), isEnabled: answer(true), getUserSettings: answer({ isOnToolbar: true }), setBadgeTextColor: answer(), getBadgeTextColor: answer([255, 255, 255, 255]) });
       if (chrome.contextMenus) chrome.contextMenus.update = (id, { onclick, ...rest }, done) => { const p = send(chrome.runtime.id, 'contextMenus.update', id, rest).catch(() => {}); if (done) p.then(() => done()); return done ? undefined : p; };
+      // Beskjedene kommer frem i rekkefølge, så svaret trenger ikke vente. Ellers rekker Bitwarden å tømme menyen midt i at den bygges.
+      if (chrome.contextMenus) for (const k of ['create', 'removeAll']) {
+        const f = chrome.contextMenus[k];
+        chrome.contextMenus[k] = (...a) => { const done = typeof a.at(-1) === 'function' ? a.pop() : null, r = f(...a); if (!done) return r; queueMicrotask(() => done()); return k === 'create' ? r : undefined; };
+      }
       // Et ikon utvidelsen har tegnet selv, sendes som bilde.
       for (const a of [chrome.action, chrome.browserAction]) {
         if (!a?.setIcon || !globalThis.OffscreenCanvas) continue;
@@ -68,9 +73,25 @@ if (process.type === 'service-worker' || location.protocol === 'chrome-extension
       const own = {};
       const m = chrome.runtime.getManifest?.() || {}, asked = [...(m.permissions || []), ...(m.optional_permissions || [])];
       for (const k of Object.keys(chrome)) if (k !== 'cookies' || asked.includes(k)) own[k] = chrome[k];
+      // Trafikken kommer fra Nattugle, for motoren melder ikke fra selv (se extension-requests.js).
+      if (chrome.webRequest) {
+        const heard = new Map(); // nummer → { event, f, … }
+        let last = 0;
+        const tell = () => send(chrome.runtime.id, 'webRequest.listen', [...heard].map(([n, { f, ...l }]) => ({ n, ...l }))).catch(() => {});
+        hear((to, details) => { for (const n of to) try { heard.get(n)?.f(details); } catch (e) { console.error(e); } });
+        const on = (event) => {
+          const of = (f) => [...heard].find(([, l]) => l.event === event && l.f === f)?.[0];
+          return {
+            addListener(f, filter) { if (of(f)) return; heard.set(++last, { event, f, urls: filter?.urls || ['<all_urls>'], types: filter?.types, tabId: filter?.tabId }); tell(); },
+            removeListener(f) { if (heard.delete(of(f))) tell(); }, hasListener: (f) => !!of(f), hasListeners: () => [...heard.values()].some((l) => l.event === event),
+          };
+        };
+        own.webRequest = { ...chrome.webRequest };
+        for (const e of ['onBeforeRequest', 'onBeforeRedirect', 'onResponseStarted', 'onCompleted', 'onErrorOccurred']) own.webRequest[e] = on(e);
+      }
       for (const name of ['chrome', 'browser']) try { Object.defineProperty(globalThis, name, { value: own, configurable: true, writable: true }); } catch {}
       fill(chrome.commands, { update: answer(), reset: answer(), onCommand: event() });
     },
-    args: [(id, name, ...a) => ipcRenderer.invoke('crx-msg', id, name, ...a)],
+    args: [(id, name, ...a) => ipcRenderer.invoke('crx-msg', id, name, ...a), (f) => { ipcRenderer.on('nattugle-trafikk', (_, to, details) => f(to, details)); }],
   });
 }

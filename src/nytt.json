@@ -1,4 +1,9 @@
 [
+  {"v": "0.19.2", "points": [
+    ["Bitwarden fyller inn fra høyreklikkmenyen", "Valgene under Bitwarden når du høyreklikker i et felt, gjorde ingenting. Nå fyller de inn og kopierer som de skal. Det gjelder også andre utvidelser med egne menyer."],
+    ["Bitwarden spør om å lagre innloggingen", "Varselet om å legge til eller oppdatere en innlogging i hvelvet kom ikke opp. Nå gjør det det. Så lenge en passordutvidelse er på, spør ikke Nattugle om det samme."],
+    ["Lettere å lese knappene", "Teksten på røde og andre sterkt fargede knapper er nå hvit i stedet for svart."]
+  ]},
   {"v": "0.19.1", "points": [
     ["Velg e-post rett fra knappen", "Bruker du e-post i ett arbeidsområde, vises konvolutten nå også i de andre. Trykk på den for å velge tjeneste og logge inn der, eller for å skjule den i det området."]
   ]},

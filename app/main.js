@@ -885,7 +885,7 @@ const skipBank = (url) => store.settings.skip_banks && op('site', { url }).bank;
 function offerPassword(t) {
   const { login } = t, room = t.room;
   t.login = null;
-  if (shut(room)) return;
+  if (shut(room) || ext.keepsPasswords()) return;
   if (!login || Date.now() - login.time > 60e3) return;
   const { origin, user, password } = login, kind = passwords.question(room, origin, user, password), host = new URL(origin).host;
   if (!kind || (kind === 'new' && skipBank(origin))) return;
@@ -1162,7 +1162,7 @@ app.whenReady().then(async () => {
     front: () => !win.isDestroyed() && win.isFocused(), show, open: (url, room) => open(url, { room, background: store.owner(room) !== mailRoom() }), focusPage, ask,
   }, TEST);
   net = require('./net').setup({
-    mail, ownName, visitStore: ext.visitStore, extensionOrigins: ext.origins,
+    mail, ownName, visitStore: ext.visitStore, request: ext.request, extensionOrigins: ext.origins,
     tabOf: (id) => tabs.find((t) => t.wc?.id === id) || mail.tabs().find((t) => t.wc?.id === id), tabs: tabsIn, ask, shut, dark, settingsChanged,
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room && !shut()) say(tr('Laster ned {0}', x.name), 'downloads', tr('Vis')); },
