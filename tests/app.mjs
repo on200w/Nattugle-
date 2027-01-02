@@ -171,6 +171,28 @@ check('ufarlig erstatning kjører', (await page('window.standin === 1 && typeof 
 check('annonser over WebSocket stoppet', (await page('window.ws')) === 'stoppet');
 check('innhold synlig, annonser skjult', (await shown('main')) && !(await shown('ad')) && !(await shown('late')) && !(await shown('f')), [await shown('main'), await shown('ad'), await shown('late'), await shown('f')]);
 check('antall blokkerte vises', Number(await ui('document.querySelector(".shield span").textContent')) >= 3);
+// Listen over alt som er blokkert, med regelen og listen bak hver forespørsel. Av til den slås på under PC-geek.
+await ui('document.querySelector(".shield").click()');
+await sleep(400);
+check('detaljlisten er av som standard', await ui('![...document.querySelectorAll(".menu .item")].some((x) => x.textContent.includes("Vis alt som er blokkert"))'));
+await main((n) => { n.set('geek_requests', true); n.act('reload'); });
+await sleep(2500);
+await ui('document.querySelector(".shield").click()');
+await sleep(400);
+await ui('[...document.querySelectorAll(".menu .item")].find((x) => x.textContent.includes("Vis alt som er blokkert")).click()');
+await sleep(6000);
+const list = await page('[document.querySelectorAll(".hit").length, document.getElementById("list").textContent]');
+check('blokkert-listen viser hver forespørsel med regel og liste', list[0] >= 3 && /google-analytics\.com[^]*\.txt: /.test(list[1]) && !list[1].includes('Leter etter'), list);
+await shot('blokkert');
+await main((n) => { n.act('close'); n.act('settings'); });
+await sleep(1500);
+await page('document.getElementById("geekshow").click()');
+await sleep(800);
+const geek = await page('document.getElementById("geekinfo").textContent');
+check('PC-geek viser minne, filterlister og versjoner', /MB[^]*easylist\.txt[^]*Chromium/.test(geek), geek);
+await page('document.getElementById("geek").scrollIntoView()');
+await shot('geek');
+await main((n) => n.act('close'));
 check('Global Privacy Control', (await page('navigator.globalPrivacyControl')) === true && seen.find((x) => x.key === 'www.avis.test/').headers['sec-gpc'] === '1');
 check('siden ser ikke forbindelsen til nettleseren', (await page('window.seen.length + (window.nattugle ? 1 : 0)')) === 0, await page('window.seen'));
 check('nettleseren oppgir seg som vanlig Chromium', !/electron|nattugle/i.test(seen[0].headers['user-agent']) && /Chrome\/\d+\.0\.0\.0/.test(seen[0].headers['user-agent']), seen[0].headers['user-agent']);

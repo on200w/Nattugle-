@@ -158,7 +158,7 @@ function setup(ui) {
         if (d.resourceType !== 'subFrame') { try { if (isWeb(d.frame?.url || '')) source = d.frame.url; } catch {} }
         const r = op('check', { url: d.url, top, source, kind: KINDS[d.resourceType] || 'other', method: d.method });
         if (r === null) return done({});
-        tab?.count(hostOf(d.url));
+        tab?.count(hostOf(d.url), { url: d.url.slice(0, 2000), source: source.slice(0, 500), type: d.resourceType, method: d.method, time: Date.now(), replaced: typeof r === 'string' });
         if (typeof r === 'string') return done({ redirectURL: standIn(r) });
         if (d.resourceType === 'subFrame' || d.resourceType === 'image') tab?.post({ t: 'gone', url: d.url });
         return done({ cancel: true });
@@ -426,4 +426,4 @@ function setup(ui) {
   return { downloads, room, endSecret, settingsChanged: () => { for (const r of rooms.values()) r.settingsChanged(); } };
 }
 
-module.exports = { setup, hostOf };
+module.exports = { setup, hostOf, KINDS };

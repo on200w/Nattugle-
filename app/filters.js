@@ -15,19 +15,23 @@ function read() {
   try { return store.core.loadFilters(file('filters'), file('scam')); } catch { return false; }
 }
 
-const runBuilder = () => new Promise((done) => {
+const runBuilder = (job) => new Promise((done) => {
   const p = utilityProcess.fork(path.join(__dirname, 'builder.js'), [], { serviceName: 'Filterbygger' });
   p.once('message', done);
   p.once('exit', () => done(false));
-  p.postMessage({ lists: store.op('lists'), listDir: listDir(), mine: store.settings.my_filters, engineFile: file('filters'), scamFile: file('scam') });
+  p.postMessage({ lists: store.op('lists'), listDir: listDir(), mine: store.settings.my_filters, ...job });
 });
+const buildJob = () => runBuilder({ engineFile: file('filters'), scamFile: file('scam') });
+
+/** Regelen og listen bak hver av forespørslene, eller null for dem ingen regel passer på. */
+const explain = async (requests) => (await runBuilder({ requests })) || null;
 
 /** Bygger og tar i bruk. Endres noe underveis, bygges det én gang til. */
 function rebuild() {
   if (running) { again = true; return running; }
   return (running = (async () => {
     let ok;
-    do { again = false; ok = (await runBuilder()) && read(); } while (again);
+    do { again = false; ok = (await buildJob()) && read(); } while (again);
     return ok;
   })().finally(() => { running = null; }));
 }
@@ -61,4 +65,4 @@ async function update(force) {
   return { n, of: lists.length };
 }
 
-module.exports = { start, rebuild, update };
+module.exports = { start, rebuild, update, explain };

@@ -268,7 +268,7 @@ function say(text, act = null, label = '', ms = 6000, other = null) {
 const shrink = (data) => ui.webContents.executeJavaScript(`(async (i) => { i.src = ${JSON.stringify(data)}; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: 64, height: Math.max(1, Math.min(256, Math.round(64 * i.height / i.width))) }), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/png'); })(new Image())`).then(String, () => '');
 
 const tabUi = {
-  theme, changed: push, close: (id) => closeTab(id), open: (url, o) => open(url, o), fullscreen: (on, page) => fullscreen(on, page), key: (e, i, t) => key(e, i, t),
+  theme, geek: () => store.settings.geek_requests, changed: push, close: (id) => closeTab(id), open: (url, o) => open(url, o), fullscreen: (on, page) => fullscreen(on, page), key: (e, i, t) => key(e, i, t),
   attach: (t) => { t.view.setVisible(t.id === active); win.contentView.addChildView(t.view, 0); if (t.id === active) showActive(); ext.tab(t); },
   unfocus: () => { if (!win.isDestroyed()) ui.webContents.focus(); },
   detach: (view) => { if (!win.isDestroyed()) win.contentView.removeChildView(view); },
@@ -601,6 +601,43 @@ function openPage(name) {
   if (t?.url.startsWith(pageUrl('start'))) { ui.webContents.send('ui', { t: 'left' }); t.load(url); t.wc.focus(); } else open(url, { opener: t });
 }
 
+/** PC-geek i innstillingene: minnet fordelt på faner og prosesser, og versjonene. Måles bare når noen ber om det. */
+function geekInfo() {
+  const left = new Map(app.getAppMetrics().map((p) => [p.pid, p])), mb = (p) => (p.memory.privateBytes ?? p.memory.workingSetSize) / 1024;
+  const size = (n) => `${Math.round(n)} MB`, rows = [];
+  let asleep = 0;
+  for (const t of tabs) {
+    if (shut(t.room) || t.room === SECRET) continue; // låste områder og inkognito vises ikke
+    if (!t.wc) { asleep++; continue; }
+    const p = left.get(t.wc.getOSProcessId());
+    if (p) rows.push([t.title || t.url, size(mb(p))]);
+    left.delete(p?.pid);
+  }
+  const kinds = new Map();
+  for (const p of left.values()) {
+    const kind = { Browser: tr('Selve nettleseren'), GPU: tr('Skjermkortet'), Tab: tr('Verktøylinje, rammer og utvidelser') }[p.type] || p.serviceName || p.name || p.type;
+    kinds.set(kind, (kinds.get(kind) || 0) + mb(p));
+  }
+  if (asleep) rows.push([tr('Faner i dvale: {0}', asleep), '']);
+  const lists = op('lists').filter((l) => l.used).map(({ file }) => {
+    let when = tr('fulgte med programmet');
+    try { when = fs.statSync(store.file(path.join('lists', file))).mtime.toISOString().slice(0, 10); } catch {}
+    return [file, when];
+  });
+  return [
+    [tr('Faner'), rows],
+    [tr('Andre prosesser'), [...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, size(n)])],
+    [tr('Filterlister'), lists],
+    [tr('Versjoner'), [['Nattugle', app.getVersion()], ['Chromium', process.versions.chrome], ['Electron', process.versions.electron], ['V8', process.versions.v8]]],
+  ];
+}
+
+/** Alt som er blokkert i fanen, slik det var da valget ble gjort, på en egen side. */
+function showTraffic(from, host = '') {
+  const t = tabOf(open(pageUrl('traffic'), { opener: from }));
+  if (t) t.report = { page: shownUrl(from), total: from.blocked, host, items: from.log.slice() };
+}
+
 /** En nettside eller PDF på PC-en, som file-adresse. Aldri fra en nettverksmappe, for da ville Windows sendt påloggingen dit. */
 function localFile(text, from = '') {
   let file = text.trim().replace(/^"(.*)"$/, '$1');
@@ -792,6 +829,7 @@ ipcMain.on('page', (e, m) => {
     if (m.t === 'vault') vault().then((yes) => t.post({ t: 'vault', on: yes }));
     if (m.t === 'vault-open' && MAC) shell.openExternal('x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?FileVault').catch(log);
     if (m.t === 'record') recording = !!m.on;
+    if (m.t === 'geek') t.post({ t: 'geek', groups: geekInfo() });
     if (m.t === 'mail-out' && !shut(mailRoom(t.room))) mail.logout(mailRoom(t.room)).then(() => say(tr('Du er logget ut av e-posten.')));
   }
   // Startsiden tilpasses på siden selv, og får bare endre det som gjelder den.
@@ -822,6 +860,12 @@ ipcMain.on('page', (e, m) => {
   }
   if (on('nytt') && m.t === 'news') set('news', !!m.on);
   if (on('nytt') && m.t === 'set' && m.key === 'mail') set('mail', m.value, t.room);
+  if (on('traffic') && m.t === 'report' && t.report) {
+    const { report } = t;
+    t.post({ t: 'report', report });
+    filters.explain(report.items.map((x) => ({ url: x.url, source: x.source, kind: require('./net').KINDS[x.type] || 'other', method: x.method }))).then((rules) => { if (t.report === report) t.post({ t: 'rules', rules }); });
+  }
+  if (on('traffic') && m.t === 'copy') clipboard.writeText(String(m.text));
   if (on('passwords')) passwordPage(t, m);
   if (on('extensions')) {
     if (m.t === 'ext-on') ext.toggle(m.id, !!m.on).then(tell);
@@ -1167,7 +1211,7 @@ app.whenReady().then(async () => {
     changed: push, downloads: () => { push(); for (const t of tabs) if (t.url.startsWith(pageUrl('downloads'))) t.post({ t: 'downloads', list: net.downloads.list(t.room) }); },
     started: (x) => { if (x.item && x.room === store.room && !shut()) say(tr('Laster ned {0}', x.name), 'downloads', tr('Vis')); },
   });
-  menus = require('./menus')({ ext, shut: () => shut(), menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, openSecret, endSecret, sendToRoom, open, go, close: closeTab, rest, canRest, idle: () => tabs.filter(canRest), free, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say(tr('Nattugle bruker skjermkortet fra neste gang den starter.')); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
+  menus = require('./menus')({ ext, shut: () => shut(), traffic: showTraffic, menu: showMenu, color: (r) => r.color || op('theme', { dark: dark(), room: r.id }).accent, ui: () => ui.webContents, tabs: () => tabsIn(), current, act, goRoom, openSecret, endSecret, sendToRoom, open, go, close: closeTab, rest, canRest, idle: () => tabs.filter(canRest), free, activate, pin, addFavorite, set, memory, settingsChanged, updateFilters, clearData, savePage, checkUpdate: () => update.check(), report: () => open(reportUrl()), gpuOff: () => crash.gpuOff, useGpu: () => { crash.useGpu(); say(tr('Nattugle bruker skjermkortet fra neste gang den starter.')); }, licenses: () => open(pathToFileURL(app.isPackaged ? path.join(process.resourcesPath, 'lisenser', 'LICENSES.chromium.html') : path.join(path.dirname(process.execPath), 'LICENSES.chromium.html')).href), marks: (name, args) => { op(name, args); push(); } });
   createWindow();
   for (const n of ['lock-screen', 'suspend']) powerMonitor.on(n, lockAll);
   menuLine();

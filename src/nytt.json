@@ -1,4 +1,7 @@
 [
+  {"v": "0.19.4", "points": [
+    ["PC-geek i innstillingene", "Slå på «Detaljert blokkeringsliste» under PC-geek i innstillingene, og last siden på nytt. Da kan du trykke på skjoldet og se hver blokkerte forespørsel med full adresse, type, tidspunkt og regelen og filterlisten som stoppet den. Der finner du også minnet per fane og versjonene."]
+  ]},
   {"v": "0.19.3", "points": [
     ["Dokumenter i Claude åpnes", "Åpnet du et dokument eller en app du hadde laget i Claude, sto det at nettleseren ikke støttes. Nå får slike innebygde sider lagre det de trenger, men bare under nettstedet du er på, så det kan ikke brukes til å følge deg."]
   ]},

@@ -227,6 +227,7 @@ pub fn render(url: &str, st: &Store, theme: &str) -> Option<String> {
             page(l, "Nytt i Nattugle", "nytt", theme, &format!("<div class=logo>{}</div><h1>{}</h1>{lead}{intro}{new}{rest}{off}{more}", include_str!("../assets/logo/nattugle-liten.svg"), l.t("Nytt i Nattugle")), &if mail { [&data(serde_json::json!({"mail": st.mail()})), &own(l, include_str!("mail.js")), "mailPicker(DATA.mail);", &js].concat() } else { js })
         }
         "passwords" => page(l, "Passord", "bookmarks", theme, &own(l, &l.html(include_str!("passwords.html"))), &own(l, include_str!("passwords.js"))),
+        "traffic" => page(l, "Blokkert på siden", "traffic", theme, &l.html(include_str!("traffic.html")), include_str!("traffic.js")),
         "extensions" => page(l, "Utvidelser", "extensions", theme, &l.html(include_str!("extensions.html")), &[include_str!("anbefalt.js"), include_str!("extensions.js")].concat()),
         "warning" => {
             let target = decode(query);
@@ -315,7 +316,7 @@ mod tests {
         if let Ok(dir) = std::env::var("NATTUGLE_PAGES") {
             let st = Store::open("", "", "");
             let css = crate::theme::theme(false, None, None).css();
-            for (name, u) in [("start", START.to_string()), ("settings", SETTINGS.to_string()), ("warning", warning_url("https://vipps-betaling.com/x")), ("listed", warning_url("https://falsk.example/")), ("error", error_url("ERR_NAME_NOT_RESOLVED", "https://finnesikke.no/")), ("downloads", DOWNLOADS.to_string()), ("welcome", format!("{ORIGIN}welcome")), ("rooms", format!("{ORIGIN}rooms")), ("bookmarks", format!("{ORIGIN}bookmarks")), ("passwords", format!("{ORIGIN}passwords")), ("extensions", format!("{ORIGIN}extensions"))] {
+            for (name, u) in [("start", START.to_string()), ("settings", SETTINGS.to_string()), ("warning", warning_url("https://vipps-betaling.com/x")), ("listed", warning_url("https://falsk.example/")), ("error", error_url("ERR_NAME_NOT_RESOLVED", "https://finnesikke.no/")), ("downloads", DOWNLOADS.to_string()), ("welcome", format!("{ORIGIN}welcome")), ("rooms", format!("{ORIGIN}rooms")), ("bookmarks", format!("{ORIGIN}bookmarks")), ("passwords", format!("{ORIGIN}passwords")), ("extensions", format!("{ORIGIN}extensions")), ("traffic", format!("{ORIGIN}traffic"))] {
                 std::fs::write(format!("{dir}/{name}.html"), render(&u, &st, &css).unwrap()).unwrap();
             }
         }

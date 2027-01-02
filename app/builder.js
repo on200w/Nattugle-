@@ -28,12 +28,28 @@ function build({ lists, listDir, mine, engineFile, scamFile }) {
   }
 }
 
+/** Finner regelen og listen bak hver blokkerte forespørsel. Motoren i bruk husker ikke reglene, for det koster minne. */
+function explain({ lists, listDir, mine, requests }) {
+  const core = load(), found = requests.map(() => null);
+  const all = [{ file: '', text: () => mine }, ...lists.filter((x) => x.used).map(({ file }) => ({ file, text: () => {
+    const text = bundled(file);
+    try { const fresh = fs.readFileSync(path.join(listDir, file), 'utf8'); if (looksValid(fresh, text.length)) return fresh; } catch {}
+    return text;
+  } }))];
+  for (const list of all) {
+    const left = requests.map((_, i) => i).filter((i) => !found[i]);
+    if (!left.length) break;
+    core.op('explain', { text: list.text(), requests: left.map((i) => requests[i]) }).forEach((rule, n) => { if (rule) found[left[n]] = { rule, list: list.file }; });
+  }
+  return found;
+}
+
 if (process.parentPort) {
   process.parentPort.once('message', ({ data }) => {
     let ok = true;
-    try { build(data); } catch (e) { ok = false; console.error(e); }
+    try { if (data.requests) ok = explain(data); else build(data); } catch (e) { ok = false; console.error(e); }
     process.parentPort.postMessage(ok);
     setTimeout(() => process.exit(0), 50);
   });
 }
-module.exports = { build, bundled, looksValid };
+module.exports = { build, explain, bundled, looksValid };

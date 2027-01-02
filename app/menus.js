@@ -189,7 +189,8 @@ module.exports = (a) => {
       const flip = (list, reload) => () => { op('flip', { list, url }); a.settingsChanged(); if (reload && t.wc) t.move(() => t.wc.reload()); };
       show([
         { label: off ? tr('Blokkering er av på {0}', site) : tr('{0} blokkert på denne siden', t.blocked), enabled: false },
-        ...[...t.hosts].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([h, n]) => ({ label: `${h}\t${n}`, enabled: false })),
+        ...[...t.hosts].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([h, n]) => ({ label: `${h}\t${n}`, enabled: s.geek_requests, click: () => a.traffic(t, h) })),
+        ...(s.geek_requests && t.log.length ? [{ label: tr('Vis alt som er blokkert'), click: () => a.traffic(t) }] : []),
         line,
         act(off ? tr('Slå på blokkering på {0}', site) : tr('Slå av blokkering på {0}', site), 'shield'),
         ...(s.forget_sites ? [check(tr('Husk meg på {0}', root), s.keep.includes(root), flip('keep'))] : []),

@@ -14,7 +14,7 @@ const plainUrl = (u) => u.replace(/^(https?:\/\/)[^/?#]*@/i, '$1');
 const originExt = (u) => u.split('/').slice(0, 3).join('/');
 const pageUrl = (name) => ORIGIN + name;
 
-const NAMES = { settings: 'Innstillinger', welcome: 'Velkommen', rooms: 'Arbeidsområder', bookmarks: 'Bokmerker', passwords: 'Passord', extensions: 'Utvidelser', history: 'Historikk', downloads: 'Nedlastinger' };
+const NAMES = { settings: 'Innstillinger', welcome: 'Velkommen', rooms: 'Arbeidsområder', bookmarks: 'Bokmerker', passwords: 'Passord', extensions: 'Utvidelser', history: 'Historikk', traffic: 'Blokkert på siden', downloads: 'Nedlastinger' };
 
 const PREFS = {
   preload: path.join(__dirname, 'preload.js'),
@@ -78,9 +78,11 @@ class Tab {
     if (this.wc) this.wc.focus();
   }
 
-  resetTraffic() { this.blocked = 0; this.hosts = new Map(); }
+  resetTraffic() { this.blocked = 0; this.hosts = new Map(); this.log = []; }
 
-  count(host) {
+  count(host, request) {
+    // Til listen over alt som er blokkert. Taket holder minnet nede på sider som spør uten stans.
+    if (this.ui.geek() && this.log.length < 500) this.log.push({ host, ...request });
     this.blocked++;
     this.hosts.set(host, (this.hosts.get(host) || 0) + 1);
     this.ui.changed();
