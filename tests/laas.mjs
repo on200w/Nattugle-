@@ -71,6 +71,13 @@ check('for kort kode avvises', (await error()).includes('minst fire'));
 await fill('lcode', '4826'); await fill('lagain', '4827'); await page('document.querySelector(".lock").requestSubmit()');
 check('to ulike koder avvises', (await error()).includes('ikke like'));
 await shot('sett');
+// Et virusprogram kan holde filen et øyeblikk på Windows. Låsen skal være lagret likevel.
+await main(() => {
+  const fs = process.getBuiltinModule('node:fs'), real = fs.renameSync;
+  let n = 0;
+  globalThis.held = () => n;
+  fs.renameSync = (a, b) => { if (String(b).endsWith('settings.json') && n < 3) { n++; throw Object.assign(new Error('holdt'), { code: 'EPERM' }); } return real(a, b); };
+});
 await fill('lagain', '4826'); await page('document.querySelector(".lock").requestSubmit()');
 check('låsen settes', await until(() => main((n, id) => n.settings().rooms.find((r) => r.id === id).lock === 'pin', jobb)));
 check('området er åpent til brukeren går fra det', !(await isShut(jobb)) && await until(() => page('!document.querySelector(".lock")')));
@@ -80,7 +87,8 @@ await page('document.querySelector("[data-f=m5]").click()');
 check('tiden kan velges der', await until(() => main((n) => n.settings().lock_minutes === 5)));
 await set('lock_minutes', 15);
 const saved = () => readFileSync(path.join(data, 'settings.json'), 'utf8');
-check('PIN-en lagres ikke, bare en kontrollverdi', !saved().includes('4826') && /"lock":"pin scrypt 32768 8 1 \S+ \S+"/.test(saved()), saved().slice(-600));
+check('PIN-en lagres ikke, bare en kontrollverdi', !saved().includes('4826') && /"lock":"pin scrypt 32768 8 1 \S+ \S+"/.test(saved()), { lås: /"lock":"[^"]{0,24}/g[Symbol.match](saved()), kode: saved().includes('4826') });
+check('låsen lagres selv om filen er opptatt et øyeblikk', (await main(() => globalThis.held())) === 3);
 check('sidene får ikke kontrollverdien', !(await page('JSON.stringify(DATA) + document.documentElement.outerHTML')).includes('scrypt') && !JSON.stringify(await main((n) => n.settings())).includes('scrypt') && !(await shown()).includes('scrypt'));
 await main((n) => n.close(n.state().active));
 

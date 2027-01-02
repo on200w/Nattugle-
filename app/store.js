@@ -19,11 +19,21 @@ const trouble = [];
 /** Beskjedene lages når språket er kjent, og det er først etter at innstillingene er lest. */
 const later = [];
 
+/** Et virusprogram kan holde filen et øyeblikk på Windows. Da prøver vi litt, ellers ville for eksempel en ny lås ikke vært lagret før neste runde. */
+function swap(from, to) {
+  for (let n = 0; ; n++) {
+    try { return fs.renameSync(from, to); } catch (e) {
+      if (n >= 10 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+}
+
 /** Skriver ved siden av og bytter navn, så en krasj aldri gir en halv fil. `fsync` gjør at det også gjelder når strømmen går. */
 function write(name, text) {
   if (last[name] === text || locked.has(name)) return;
   const f = path.join(dir, name);
-  try { fs.writeFileSync(f + '.tmp', text, { flush: true }); fs.renameSync(f + '.tmp', f); last[name] = text; } catch (e) { console.error(e); }
+  try { fs.writeFileSync(f + '.tmp', text, { flush: true }); swap(f + '.tmp', f); last[name] = text; } catch (e) { console.error(e); }
 }
 
 /** Teksten i en fil, tom hvis den ikke finnes. Et virusprogram kan holde filen et øyeblikk, så vi prøver litt. */
