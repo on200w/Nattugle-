@@ -192,6 +192,7 @@ check('  med innloggingen på samme sted som før', (await kapsler('persist:epos
 check('  og antallet hentes', (await run()).unread === 2);
 await go(5);
 check('et annet område viser verken knappen, panelet eller antallet', await until(async () => !(await button()).shown && !(await state()).name && !(await ui("document.body.classList.contains('mailed')"))), await state());
+check('  og siden i det forrige er skjult med en gang', await main((n) => n.mail.tabs().every((t) => !t.view?.getVisible())));
 check('  og siden i det forrige slås av etter en stund', await until(() => main((n) => !n.mail.tabs().length)));
 await main((n) => n.set('mail', 'gmail'));
 const asked = gmails().length;
