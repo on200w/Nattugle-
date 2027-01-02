@@ -408,6 +408,10 @@ impl Core {
                 let off = &st.settings.lists_off;
                 LISTS.iter().map(|l| json!({"file": l.file, "url": l.url, "used": Builder::wants(l, off)})).collect()
             }
+            "explain" => {
+                let all: Vec<[&str; 4]> = m["requests"].as_array().map(|v| v.iter().map(|r| ["url", "source", "kind", "method"].map(|k| r[k].as_str().unwrap_or(""))).collect()).unwrap_or_default();
+                json!(block::explain(s("text"), &all))
+            }
             "build_add" => {
                 let Some(l) = LISTS.iter().find(|l| l.file == s("file")) else { return false.into() };
                 self.builder.get_or_insert_with(Builder::new).add(l, s("text").into());

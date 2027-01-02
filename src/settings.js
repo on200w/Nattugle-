@@ -10,6 +10,7 @@ const ICONS = {
   epost: '<rect x="2" y="3.5" width="12" height="9" rx="1.8"/><path d="m2.6 5 5.4 4 5.4-4"/>',
   nedlastinger: '<path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.2h10"/>',
   blokkering: '<path d="M8 1.8 13 3.5V8c0 3-2.2 5.2-5 6.3C5.2 13.2 3 11 3 8V3.5Z"/>', svindel: '<path d="M8 2.5 14 13H2ZM8 6.5v3M8 11.2v.1"/>', personvern: '<rect x="3" y="7" width="10" height="6.5" rx="1.6"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"/>',
+  geek: '<rect x="1.8" y="3" width="12.4" height="10" rx="1.8"/><path d="m4.5 6 2 2-2 2M8.5 10.5h3"/>',
   hurtigtaster: '<rect x="1.8" y="4" width="12.4" height="8" rx="1.8"/><path d="M4.5 7h.1M7 7h.1M9.5 7h.1M11.7 7h.1M5.5 9.6h5"/>', nullstill: '<path d="M3 8a5 5 0 1 0 1.5-3.6M3 2v3h3"/>',
 };
 for (const s of $$('section')) {
@@ -19,6 +20,12 @@ for (const s of $$('section')) {
   $('#nav').append(a);
   // Valgene i hvert kapittel ligger samlet på et kort, med overskriften og en eventuell forklaring over.
   s.append(el('div', { className: 'card' }, ...[...s.children].filter((e) => !e.matches('h2, p'))));
+}
+
+$('#geekshow').onclick = () => send({ t: 'geek' });
+function geek(groups) {
+  $('#geekinfo').hidden = false;
+  $('#geekinfo').replaceChildren(...groups.map(([title, rows]) => el('div', {}, el('b', { textContent: title }), el('table', { className: 'geek' }, ...rows.map(([a, b]) => el('tr', {}, el('td', { textContent: a }), el('td', { textContent: b })))))));
 }
 
 $('#mailout').onclick = () => send({ t: 'mail-out' });
@@ -156,6 +163,7 @@ function draw() {
 send({ t: 'standard' });
 nattugle.on((m) => {
   if (m.t === 'standard') standard(m.state);
+  if (m.t === 'geek') geek(m.groups);
   if (m.t === 'theme') { document.documentElement.style.cssText = m.css; draw(); }
   if (m.t === 'state') { S = m.settings; draw(); }
   if (m.t === 'key') gotKey(m.key);

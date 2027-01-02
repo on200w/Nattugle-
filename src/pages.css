@@ -371,3 +371,15 @@ option::checkmark{content:"";width:5px;height:10px;margin:-3px 3px 0 5px;border:
 .nytt ul li b{display:block;margin:0 0 2px}
 .nytt ul li span{color:var(--dim)}
 .nytt li img{display:block;width:100%;height:auto;margin:10px 0 4px;border-radius:8px}
+
+/* Alt som er blokkert */
+.traffic main{max-width:980px;padding-top:6vh}
+.traffic .hit{padding:10px 0;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.traffic .hit code{display:block;font:13px/1.45 Consolas,ui-monospace,monospace;user-select:all}
+.traffic .hit small code{display:inline}
+.traffic .pick{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.traffic .pick input{flex:1;min-width:180px}
+
+table.geek{width:100%;margin:4px 0 12px;border-collapse:collapse;font-size:13px}
+table.geek td{padding:3px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+table.geek td+td{text-align:right;padding-left:16px;white-space:nowrap;font-variant-numeric:tabular-nums}

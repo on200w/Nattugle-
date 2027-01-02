@@ -137,6 +137,8 @@ pub struct Settings {
     pub news: bool,
     /// Brukeren har fått vist e-postpanelet, på velkomstsiden eller etter oppdateringen som hadde det.
     pub mail_told: bool,
+    /// PC-geek: husk hver blokkerte forespørsel til en liste. Av, så det ikke koster minne for andre.
+    pub geek_requests: bool,
     /// venstre, topp, høyre, bunn, maksimert
     pub window: Option<(i32, i32, i32, i32, bool)>,
 }
@@ -224,6 +226,7 @@ impl Default for Settings {
             language: "auto".into(),
             news: true,
             mail_told: false,
+            geek_requests: false,
             window: None,
         }
     }

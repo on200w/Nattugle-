@@ -92,6 +92,21 @@ impl Builder {
     }
 }
 
+/// Regelen i `text` som stopper hver forespørsel, gitt som adresse, side, type og metode. Bare til listen over
+/// det som er blokkert: motoren bygges med reglene som tekst, og det koster for mye minne til daglig bruk.
+pub fn explain(text: &str, requests: &[[&str; 4]]) -> Vec<Option<String>> {
+    let mut set = FilterSet::new(true);
+    set.add_filter_list(text.to_string(), ParseOptions { permissions: TRUSTED, ..Default::default() });
+    let engine = Engine::new_with_filter_set(set);
+    requests
+        .iter()
+        .map(|[url, source, kind, method]| {
+            let req = Request::new(url, source, kind, method).ok()?;
+            engine.check_network_request(&req).filter?.raw_line
+        })
+        .collect()
+}
+
 pub struct Blocker {
     engine: Engine,
 }
@@ -221,6 +236,12 @@ mod tests {
             b.check("https://www.googletagservices.com/tag/js/gpt.js", "https://example.com/", "script", "GET"),
             Verdict::Replace(..)
         ));
+    }
+
+    #[test]
+    fn explains() {
+        let r = [["https://min-regel.test/x.js", "https://a.no/", "script", "GET"], ["https://a.no/app.js", "https://a.no/", "script", "GET"]];
+        assert_eq!(explain("||min-regel.test^$script", &r), vec![Some("||min-regel.test^$script".to_string()), None]);
     }
 
     #[test]
